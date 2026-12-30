@@ -178,8 +178,8 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       });
 
       assert.ok(
-        tier0Audit.visibleButtonCount <= 14,
-        `Frame-0 button budget exceeded: expected <= 14, got ${tier0Audit.visibleButtonCount}`
+        tier0Audit.visibleButtonCount <= 16,
+        `Frame-0 button budget exceeded: expected <= 16 (incl. A-/A+), got ${tier0Audit.visibleButtonCount}`
       );
       assert.ok(
         tier0Audit.topbarOverflowX <= 1,
@@ -393,6 +393,97 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       await page.waitForTimeout(200);
       await page.keyboard.press('Escape');
       await page.waitForTimeout(250);
+
+      // Right-click pan & contextmenu suppression (no browser context menu, smooth pan, no accidental peak select)
+      const ctxPrevented = await page.evaluate(() => {
+        const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+        const gl = document.querySelector('[data-testid="holo-canvas"]');
+        const e1 = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+        const e2 = new MouseEvent('contextmenu', { bubbles: true, cancelable: true, button: 2 });
+        hud?.dispatchEvent(e1);
+        gl?.dispatchEvent(e2);
+        return { hudPrevented: e1.defaultPrevented, glPrevented: e2.defaultPrevented };
+      });
+      assert.equal(ctxPrevented.hudPrevented, true, 'hudCanvas must preventDefault() on contextmenu');
+      assert.equal(ctxPrevented.glPrevented, true, 'glCanvas must preventDefault() on contextmenu');
+
+      await page.keyboard.press('1');
+      await page.keyboard.press('0');
+      await page.waitForTimeout(450);
+      const beforePanBuf = await canvas.screenshot({ type: 'png' });
+      const stageBox = await canvas.boundingBox();
+      assert.ok(stageBox, 'Canvas bounding box required for right-click pan check');
+      const panStartX = stageBox.x + stageBox.width * 0.5;
+      const panStartY = stageBox.y + stageBox.height * 0.5;
+      await page.mouse.move(panStartX, panStartY);
+      await page.mouse.down({ button: 'right' });
+      await page.mouse.move(panStartX + 150, panStartY + 60, { steps: 10 });
+      await page.mouse.up({ button: 'right' });
+      await page.waitForTimeout(300);
+      assert.equal(
+        await page.locator('[data-testid="peak-glance-card"]').count(),
+        0,
+        'Right-click pan must never accidentally select a peak'
+      );
+      const afterPanBuf = await canvas.screenshot({ type: 'png' });
+      const panDiff = await compareScreenshotBuffers(page, beforePanBuf, afterPanBuf);
+      assert.ok(
+        panDiff.changedPixelRatio > 0.01 || panDiff.meanDelta > 1.0,
+        `Expected visible camera pan on right-click drag, got ${JSON.stringify(panDiff)}`
+      );
+      await page.keyboard.press('0');
+      await page.waitForTimeout(400);
+
+      // Persistent A- / A+ Text Scale (scales both DOM chrome & 3D canvas labels with 0px TopBar overflow)
+      await page.locator('[data-testid="text-scale-group"]').waitFor({ state: 'visible' });
+      assert.equal(
+        await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
+        '100'
+      );
+      assert.equal(await page.locator('[data-testid="text-scale-reset"]').count(), 0);
+      const dockFont100 = await page
+        .locator('[data-testid="float-open-pulse-btn"]')
+        .evaluate((el) => Number.parseFloat(window.getComputedStyle(el).fontSize));
+
+      await page.locator('[data-testid="text-scale-inc"]').click();
+      await page.locator('[data-testid="text-scale-inc"]').click();
+      await page.waitForTimeout(250);
+      assert.equal(
+        await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
+        '130'
+      );
+      assert.match(
+        (await page.locator('[data-testid="text-scale-reset"]').innerText()).trim(),
+        /130%/
+      );
+      const dockFont130 = await page
+        .locator('[data-testid="float-open-pulse-btn"]')
+        .evaluate((el) => Number.parseFloat(window.getComputedStyle(el).fontSize));
+      assert.ok(
+        dockFont130 > dockFont100 * 1.15,
+        `Expected Command Dock font size to scale cleanly at 130% (100%=${dockFont100}px, 130%=${dockFont130}px)`
+      );
+      const overflow130 = await page
+        .locator('[data-testid="top-strip"]')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      assert.ok(overflow130 <= 1, `TopBar overflow at 130% text scale: ${overflow130}px`);
+
+      // Reload & verify localStorage persistence, then reset cleanly to 100%
+      await page.reload({ waitUntil: 'networkidle' });
+      await waitForCockpitReady(page);
+      assert.equal(
+        await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
+        '130',
+        'Text scale 130% must persist across reload via localStorage'
+      );
+      await page.locator('[data-testid="text-scale-reset"]').click();
+      await page.waitForTimeout(200);
+      assert.equal(
+        await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
+        '100',
+        'Clicking text-scale-reset must restore 100%'
+      );
+      assert.equal(await page.locator('[data-testid="text-scale-reset"]').count(), 0);
 
       assertNoLegacyBrandInText(await page.locator('body').innerText(), 'Tier 0 Cockpit');
       assert.deepEqual(collectors.apiRequests, [], 'Static Preview must never trigger /api/* requests');

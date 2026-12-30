@@ -238,3 +238,19 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`0` TS errors, rebuilt post-hero refresh)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **21 / 21 PASS**
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `152` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 11. HoloTopo v2.3 — Right-Click Camera Pan, Synchronized `A- / A+` Text Scaling & Apache License 2.0 (`44 / 44` Automated + Zero Leaks)
+
+- **Right-Click Camera Pan (`holoTerrainEngine.ts`, `HoloStage.tsx`):**
+  - Suppressed native browser `contextmenu` on both `hudCanvas`, `glCanvas`, and `.holo-stage`; wired right-click, middle-click, and `Shift + Left-click` dragging to smooth ground-plane camera panning (`tx`/`tz` clamped safely) without accidental peak selection on release.
+- **Persistent `A- / A+` Text Scale (`CockpitView.tsx`, `TopBar.tsx`, `cockpit.css`, `holoTerrainEngine.ts`):**
+  - Added compact `A- / A+` segmented control right next to `Menu ▾` (`90%`, `100%`, `115%`, `130%`, `150%`, persisted in `localStorage` under `'holotopo-text-scale-v1'`) scaling BOTH all DOM HUD chrome (`--ui-scale`) AND all 2D canvas 3D repo nameplates, sea-floor markers, and step pills (`engine.setTextScale(scale)`) with `0px` TopBar overflow across all 5 steps at `1440×900`.
+- **Apache License 2.0 Migration (`LICENSE`, `NOTICE`, `package.json`, `frontend/package.json`, `README.md`, `SiteFooter.tsx`, `llms.txt`, `docs/GUIDE.html`, `social-preview-1200x630.png`):**
+  - Replaced `LICENSE` with verbatim Apache License, Version 2.0 (`Copyright 2026 Steppe Integrations (Derek Ciula)`), added `NOTICE` (allowlisted in `scripts/audit_zero_leak.py`), updated all license metadata/links, and regenerated the Apache 2.0 OpenGraph card.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` TS errors, rebuilt post-OG card refresh)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **21 / 21 PASS** (including live right-click pan + `contextmenu` suppression, `A+` `100% -> 130%` reload persistence + reset, and Apache 2.0 Footer check)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

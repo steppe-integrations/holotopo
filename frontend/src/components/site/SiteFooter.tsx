@@ -17,7 +17,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           <strong>HoloTopo</strong>
           <p>
             Live 3D relief map for multi-repo workspaces and AI agents. Runs locally,
-            read-only by default, MIT Licensed.
+            read-only by default, Apache 2.0 Licensed.
           </p>
           <p className="site-footer-attribution">
             Published by{' '}
@@ -73,7 +73,7 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                   target="_blank"
                   rel="noreferrer"
                 >
-                  MIT License
+                  Apache 2.0 License
                 </a>
               </li>
             </ul>

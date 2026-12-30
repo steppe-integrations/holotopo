@@ -664,7 +664,7 @@ async function captureSocialPreviewCard(browser, baseUrl) {
       </div>
       <div class="footer">
         <div class="repo-url">github.com/steppe-integrations/holotopo</div>
-        <div class="meta-right">Steppe Integrations · MIT License</div>
+        <div class="meta-right">Steppe Integrations · Apache 2.0 License</div>
       </div>
     </div>
   </div>

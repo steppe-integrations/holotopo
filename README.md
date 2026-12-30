@@ -2,7 +2,7 @@
 
 **3D Holographic Topography, Trace Theatre, and À La Carte Agent-Onboarding Cockpit for Multi-Repo Estates.**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-0f766e.svg)](LICENSE)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-0f766e.svg)](LICENSE)
 [![Python 3.10+ Stdlib Only](https://img.shields.io/badge/Python-3.10%2B%20Zero%20Pip-0f766e.svg)](#under-60-second-quickstart)
 [![WebGL2 + 2.5D Fallback](https://img.shields.io/badge/Renderer-Vanilla%20WebGL2%20%2B%202.5D-1d4ed8.svg)](docs/ARCHITECTURE.md)
 [![Live 3D Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0f766e.svg)](https://steppe-integrations.github.io/holotopo/#/demo)
@@ -147,6 +147,6 @@ The live browser demo at [`steppe-integrations.github.io/holotopo/#/demo`](https
 
 ## Attribution & License
 
-Released under the [MIT License](LICENSE).
+Released under the [Apache License 2.0](LICENSE) (see [NOTICE](NOTICE)).
 
 Created by **[Derek Ciula](https://steppeintegrations.com/about/)** and published by **[Steppe Integrations](https://steppeintegrations.com)**.

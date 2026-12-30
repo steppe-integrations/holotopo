@@ -27,6 +27,9 @@ interface TopBarProps {
   busyAction: string | null;
   confirmReset: boolean;
   shareCopied: boolean;
+  textScale: number;
+  canDecreaseTextScale: boolean;
+  canIncreaseTextScale: boolean;
   onNavigate: (view: AppView, query?: string) => void;
   onSetDrape: (drape: DrapeMode) => void;
   onSetFilter: (filter: TopographyFilter) => void;
@@ -42,6 +45,9 @@ interface TopBarProps {
   onTakeSnapshot: () => void;
   onResetSandbox: () => void;
   onCancelReset: () => void;
+  onDecreaseTextScale: () => void;
+  onIncreaseTextScale: () => void;
+  onResetTextScale: () => void;
 }
 
 const DRAPES: Array<{ key: number; id: DrapeMode; label: string; title: string }> = [
@@ -101,6 +107,9 @@ export function TopBar({
   busyAction,
   confirmReset,
   shareCopied,
+  textScale,
+  canDecreaseTextScale,
+  canIncreaseTextScale,
   onNavigate,
   onSetDrape,
   onSetFilter,
@@ -116,6 +125,9 @@ export function TopBar({
   onTakeSnapshot,
   onResetSandbox,
   onCancelReset,
+  onDecreaseTextScale,
+  onIncreaseTextScale,
+  onResetTextScale,
 }: TopBarProps) {
   const [openDropdown, setOpenDropdown] = useState<'menu' | 'more' | null>(null);
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
@@ -151,6 +163,7 @@ export function TopBar({
   const similarityEnabled = modules?.['structural-similarity'] !== false;
   const traceEnabled = modules?.['trace-theatre-otel'] !== false;
   const isTraceTheatre = traceTier === 'theatre';
+  const scalePct = Math.round(textScale * 100);
 
   const alertCount =
     online && state
@@ -296,6 +309,48 @@ export function TopBar({
               </button>
             </div>
           )}
+        </div>
+
+        <div
+          className="text-scale-group"
+          data-testid="text-scale-group"
+          role="group"
+          aria-label="Text size"
+        >
+          <button
+            type="button"
+            className="ui-fam-a text-scale-btn"
+            data-testid="text-scale-dec"
+            disabled={!canDecreaseTextScale}
+            onClick={onDecreaseTextScale}
+            data-tooltip={`Smaller text (currently ${scalePct}%)`}
+            aria-label={`Smaller text (currently ${scalePct}%)`}
+          >
+            A-
+          </button>
+          {textScale !== 1.0 && (
+            <button
+              type="button"
+              className="ui-fam-a text-scale-btn text-scale-reset"
+              data-testid="text-scale-reset"
+              onClick={onResetTextScale}
+              data-tooltip="Reset text size to 100%"
+              aria-label="Reset text size to 100%"
+            >
+              {scalePct}%
+            </button>
+          )}
+          <button
+            type="button"
+            className="ui-fam-a text-scale-btn"
+            data-testid="text-scale-inc"
+            disabled={!canIncreaseTextScale}
+            onClick={onIncreaseTextScale}
+            data-tooltip={`Larger text (currently ${scalePct}%)`}
+            aria-label={`Larger text (currently ${scalePct}%)`}
+          >
+            A+
+          </button>
         </div>
       </div>
 

@@ -4306,3 +4306,336 @@ html[data-surface='cockpit'] #root {
   font-size: 10px;
   padding: 3px 8px;
 }
+
+/* =========================================================================
+   v2.3 PERSISTENT A- / A+ TEXT SCALE CONTROL & --ui-scale RESPONSIVE SCALING
+   ========================================================================= */
+.cockpit-shell {
+  --ui-scale: 1;
+  --topbar-scale: min(var(--ui-scale), 1.18);
+  grid-template-rows: calc(48px * var(--topbar-scale)) 1fr;
+  font-size: calc(12.5px * var(--ui-scale));
+}
+.cockpit-shell.has-status-strip {
+  grid-template-rows: calc(48px * var(--topbar-scale)) auto 1fr;
+}
+
+.cockpit-shell .topbar {
+  height: calc(48px * var(--topbar-scale));
+}
+
+/* Compact segmented A- / [%] / A+ control beside Menu ▾ */
+.cockpit-shell .text-scale-group {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+.cockpit-shell .text-scale-btn {
+  padding: 4px 6px;
+  font-size: calc(10px * var(--topbar-scale));
+  border-radius: 0;
+  min-width: 26px;
+}
+.cockpit-shell .text-scale-btn:first-child {
+  border-top-left-radius: var(--fam-a-radius);
+  border-bottom-left-radius: var(--fam-a-radius);
+}
+.cockpit-shell .text-scale-btn:last-child {
+  border-top-right-radius: var(--fam-a-radius);
+  border-bottom-right-radius: var(--fam-a-radius);
+}
+.cockpit-shell .text-scale-btn + .text-scale-btn {
+  margin-left: -1px;
+}
+.cockpit-shell .text-scale-btn:hover:not(:disabled),
+.cockpit-shell .text-scale-btn:focus-visible {
+  position: relative;
+  z-index: 2;
+}
+.cockpit-shell .text-scale-reset {
+  padding: 4px 5px;
+  color: var(--cyan);
+  background: var(--fam-a-bg-active);
+  border-color: var(--fam-a-border-active);
+}
+
+/* TopBar gentle scaling (preserves 0px overflow at 1280px@100% and 1440px@130%) */
+.cockpit-shell .topbar .brand-title {
+  font-size: calc(11.5px * var(--topbar-scale));
+}
+.cockpit-shell .topbar .ui-fam-a,
+.cockpit-shell .topbar .drape-btn,
+.cockpit-shell .topbar .overlay-btn {
+  font-size: calc(10.8px * var(--topbar-scale));
+  padding: calc(4px * var(--topbar-scale)) calc(8px * min(var(--topbar-scale), 1.05));
+}
+.cockpit-shell .topbar .drape-btn kbd,
+.cockpit-shell .topbar .overlay-btn kbd {
+  font-size: calc(9.5px * var(--topbar-scale));
+}
+.cockpit-shell .topbar .ui-fam-b-label {
+  font-size: calc(9px * var(--topbar-scale));
+}
+.cockpit-shell .topbar .ui-fam-b-val {
+  font-size: calc(11px * var(--topbar-scale));
+}
+.cockpit-shell .topbar .topbar-alerts-btn {
+  font-size: calc(10.5px * var(--topbar-scale));
+}
+.cockpit-shell .topbar .text-scale-btn {
+  padding: calc(4px * var(--topbar-scale)) 5.5px;
+  font-size: calc(10px * var(--topbar-scale));
+}
+@media (max-width: 1320px) {
+  .cockpit-shell .topbar {
+    gap: 6px;
+    padding: 0 8px;
+  }
+  .cockpit-shell .topbar-left {
+    gap: 6px;
+  }
+  .cockpit-shell .topbar .drape-btn,
+  .cockpit-shell .topbar .overlay-btn {
+    padding: 4px 6.5px;
+    font-size: calc(10.2px * min(var(--topbar-scale), 1.04));
+  }
+  .cockpit-shell .topbar .telemetry-readout {
+    gap: 7px;
+    margin-right: 2px;
+  }
+}
+
+/* Full --ui-scale scaling across all floating overlays, menus, tooltips, rails & bottom dock */
+.cockpit-shell .ui-fam-a-menuitem {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .ui-fam-a-drop-section,
+.cockpit-shell .drop-meta {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .ui-fam-a-dropdown {
+  min-width: calc(224px * min(var(--ui-scale), 1.25));
+}
+.cockpit-shell .ui-fam-b[data-tooltip]::after,
+.cockpit-shell .ui-fam-a[data-tooltip]::after {
+  font-size: calc(10px * var(--ui-scale));
+  max-width: calc(280px * min(var(--ui-scale), 1.3));
+}
+.cockpit-shell .ui-fam-c {
+  min-width: calc(22px * min(var(--ui-scale), 1.25));
+  height: calc(22px * min(var(--ui-scale), 1.25));
+  font-size: calc(10.5px * min(var(--ui-scale), 1.25));
+}
+
+/* Command Dock */
+.cockpit-shell .stage-floating-dock .float-pill {
+  height: calc(30px * var(--ui-scale));
+  padding: 0 calc(11px * min(var(--ui-scale), 1.2));
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .float-pill-kicker {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .float-pill-route {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .float-pill-cta {
+  font-size: calc(10.5px * var(--ui-scale));
+}
+.cockpit-shell .float-pill-sub,
+.cockpit-shell .float-alert-badge {
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .ui-fam-c-info.is-dock-info {
+  height: calc(30px * var(--ui-scale));
+  min-width: calc(30px * var(--ui-scale));
+}
+
+/* Hover Reticle */
+.cockpit-shell .hud-reticle {
+  max-width: calc(360px * var(--ui-scale));
+  padding: calc(5px * var(--ui-scale)) calc(8px * var(--ui-scale));
+}
+.cockpit-shell .reticle-l1 {
+  font-size: calc(10.5px * var(--ui-scale));
+}
+.cockpit-shell .reticle-l2 {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+
+/* Rewind Banner & Active Filter Chip */
+.cockpit-shell .stage-timeshift-banner {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .stage-timeshift-banner .ui-fam-a,
+.cockpit-shell .timeshift-tag {
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .active-filter-chip {
+  font-size: calc(10.5px * var(--ui-scale));
+}
+
+/* Tier 1 Peak Glance Card */
+.cockpit-shell .peak-glance-card {
+  width: min(calc(328px * var(--ui-scale)), calc(100% - 28px));
+}
+.cockpit-shell .peak-glance-name {
+  font-size: calc(13.5px * var(--ui-scale));
+}
+.cockpit-shell .peak-glance-slug {
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .peak-glance-zone {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .peak-glance-summary {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .peak-glance-action-btn {
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .pile-stat-val {
+  font-size: calc(13px * var(--ui-scale));
+}
+.cockpit-shell .pile-stat-lbl {
+  font-size: calc(9px * var(--ui-scale));
+}
+
+/* Tier 1 Floating Trace Ribbon */
+.cockpit-shell .trace-ribbon {
+  width: min(calc(780px * min(var(--ui-scale), 1.25)), calc(100% - 28px));
+}
+.cockpit-shell .trace-ribbon-btn {
+  height: calc(24px * min(var(--ui-scale), 1.25));
+  font-size: calc(10.5px * var(--ui-scale));
+}
+.cockpit-shell .trace-ribbon-route,
+.cockpit-shell .trace-ribbon-why {
+  font-size: calc(11px * var(--ui-scale));
+}
+
+/* Glance-First (i) InfoPopover */
+.cockpit-shell .info-pop-panel {
+  width: min(calc(340px * var(--ui-scale)), calc(100vw - 24px));
+}
+.cockpit-shell .info-pop-eyebrow {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .info-pop-title {
+  font-size: calc(13px * var(--ui-scale));
+}
+.cockpit-shell .info-pop-glance-row dt,
+.cockpit-shell .info-pop-subhead {
+  font-size: calc(9px * var(--ui-scale));
+}
+.cockpit-shell .info-pop-glance-row dd {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .info-pop-foldout-summary,
+.cockpit-shell .info-pop-cfg-row,
+.cockpit-shell .info-pop-prompt-text,
+.cockpit-shell .info-pop-copy-btn,
+.cockpit-shell .info-pop-link,
+.cockpit-shell .info-pop-guide-btn {
+  font-size: calc(10px * var(--ui-scale));
+}
+
+/* 4-Step Live Tour Card */
+.cockpit-shell .hud-briefing-card {
+  width: min(calc(440px * min(var(--ui-scale), 1.25)), calc(100vw - 48px));
+}
+.cockpit-shell .hud-briefing-eyebrow,
+.cockpit-shell .hud-briefing-cue,
+.cockpit-shell .hud-briefing-spec-link {
+  font-size: calc(10.5px * var(--ui-scale));
+}
+.cockpit-shell .hud-briefing-title {
+  font-size: calc(13.5px * var(--ui-scale));
+}
+.cockpit-shell .hud-briefing-body {
+  font-size: calc(11.8px * var(--ui-scale));
+}
+
+/* Tier 2 Right Rail (Radar Watchlist, Plot Microscope, Trace Playlist) */
+.cockpit-shell .cockpit-grid.has-rail {
+  grid-template-columns: minmax(0, 1fr) clamp(320px, calc(340px * var(--ui-scale)), 460px);
+}
+.cockpit-shell .stage-label {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .rail-title {
+  font-size: calc(14px * var(--ui-scale));
+}
+.cockpit-shell .rail-subtitle,
+.cockpit-shell .small {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .section-title {
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .repo-card-title {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .repo-card-foot,
+.cockpit-shell .pill {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .wear-bar-row {
+  font-size: calc(9px * var(--ui-scale));
+}
+.cockpit-shell .trace-explainer-text {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .trace-hop-top {
+  font-size: calc(10.5px * var(--ui-scale));
+}
+.cockpit-shell .trace-hop-label,
+.cockpit-shell .trace-hop-prev,
+.cockpit-shell .trace-hop-time {
+  font-size: calc(10px * var(--ui-scale));
+}
+
+/* Tier 2 Bottom Dock (ActivityRiver, PulseWaveform, TimelineScrubber, TraceDeck) */
+.cockpit-shell .instrument-column[data-detent='compact'] {
+  --river-h: calc(72px * min(var(--ui-scale), 1.2));
+}
+.cockpit-shell .instrument-column[data-detent='std'] {
+  --river-h: calc(164px * min(var(--ui-scale), 1.22));
+}
+.cockpit-shell .instrument-column[data-detent='tall'] {
+  --river-h: calc(264px * min(var(--ui-scale), 1.2));
+}
+.cockpit-shell .river-header {
+  height: calc(30px * min(var(--ui-scale), 1.25));
+}
+.cockpit-shell .river-tabs .river-tab-btn {
+  height: calc(22px * min(var(--ui-scale), 1.25));
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .river-pulse-legend,
+.cockpit-shell .pulse-scale-badge {
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .timeline-ctrl-btn {
+  height: calc(20px * min(var(--ui-scale), 1.25));
+  font-size: calc(9.5px * var(--ui-scale));
+}
+.cockpit-shell .timeline-day-btn {
+  height: calc(20px * min(var(--ui-scale), 1.25));
+  font-size: calc(9px * var(--ui-scale));
+}
+.cockpit-shell .timeline-date-label,
+.cockpit-shell .timeline-headline {
+  font-size: calc(10px * var(--ui-scale));
+}
+.cockpit-shell .trace-pane-repo {
+  font-size: calc(12px * var(--ui-scale));
+}
+.cockpit-shell .trace-pane-body {
+  font-size: calc(11px * var(--ui-scale));
+}
+.cockpit-shell .trace-pane-foot,
+.cockpit-shell .trace-hdr-time,
+.cockpit-shell .trace-inspect-btn {
+  font-size: calc(9.5px * var(--ui-scale));
+}

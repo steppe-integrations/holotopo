@@ -81,6 +81,7 @@ export interface TerrainSceneData {
   traceTheatre: TraceTheatreInput;
   selectedRepoId: string | null;
   hoverBeaconRepoId?: string | null;
+  textScale?: number;
   mode3am: boolean;
   theme: ThemeMode;
 }
@@ -198,6 +199,7 @@ export class HoloTerrainEngine {
   private hitTargets: HitTarget[] = [];
   private hoveredHit: HitTarget | null = null;
   private hoverBeaconRepoId: string | null = null;
+  private textScale = 1.0;
 
   // Camera
   private cam: CameraTarget = { ...DEFAULT_CAMERA };
@@ -226,9 +228,11 @@ export class HoloTerrainEngine {
   private renderedFrames = 0;
   private arcsDirty = true;
 
-  // Pointer orbit state
+  // Pointer orbit & ground-plane pan state
   private dragging = false;
   private pointerDown = false;
+  private dragMode: 'none' | 'orbit' | 'pan' = 'none';
+  private activePointerId: number | null = null;
   private downX = 0;
   private downY = 0;
   private lastX = 0;
@@ -524,6 +528,9 @@ export class HoloTerrainEngine {
           ? data.hoverBeaconRepoId
           : null;
     }
+    if (data.textScale !== undefined && Number.isFinite(data.textScale)) {
+      this.textScale = clamp(data.textScale, 0.85, 1.6);
+    }
     const tt = data.traceTheatre;
 
     if (tt.active && !this.lastTraceActive) {
@@ -655,6 +662,13 @@ export class HoloTerrainEngine {
     }
   }
 
+  public setTextScale(scale: number): void {
+    const next = Number.isFinite(scale) ? clamp(scale, 0.85, 1.6) : 1.0;
+    if (Math.abs(this.textScale - next) < 1e-4) return;
+    this.textScale = next;
+    this.renderNow();
+  }
+
   public flyToRepo(repoId: string, closeUp = false): void {
     const peak = this.peaks.get(repoId);
     if (!peak) return;
@@ -693,9 +707,12 @@ export class HoloTerrainEngine {
   private bindEvents(): void {
     const canvas = this.hudCanvas;
     this.glCanvas.addEventListener('webglcontextlost', this.onContextLost);
+    this.glCanvas.addEventListener('contextmenu', this.onContextMenu);
+    canvas.addEventListener('contextmenu', this.onContextMenu);
     canvas.addEventListener('pointerdown', this.onPointerDown);
     window.addEventListener('pointermove', this.onPointerMove);
     window.addEventListener('pointerup', this.onPointerUp);
+    window.addEventListener('pointercancel', this.onPointerCancel);
     canvas.addEventListener('pointerleave', this.onPointerLeave);
     canvas.addEventListener('wheel', this.onWheel, { passive: false });
     canvas.addEventListener('dblclick', this.onDoubleClick);
@@ -709,6 +726,10 @@ export class HoloTerrainEngine {
     }
     window.addEventListener('resize', this.onWindowResize);
   }
+
+  private onContextMenu = (e: MouseEvent): void => {
+    e.preventDefault();
+  };
 
   private onWindowResize = (): void => {
     this.syncSize();
@@ -756,37 +777,92 @@ export class HoloTerrainEngine {
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 
+  private releaseActivePointerCapture(): void {
+    if (this.activePointerId !== null) {
+      try {
+        if (this.hudCanvas.hasPointerCapture(this.activePointerId)) {
+          this.hudCanvas.releasePointerCapture(this.activePointerId);
+        }
+      } catch {
+        // Ignore capture release errors on detached elements
+      }
+      this.activePointerId = null;
+    }
+  }
+
   private onPointerDown = (e: PointerEvent): void => {
-    if (e.button !== 0) return;
+    let mode: 'none' | 'orbit' | 'pan' = 'none';
+    if (e.button === 2 || e.button === 1 || (e.button === 0 && e.shiftKey)) {
+      mode = 'pan';
+      e.preventDefault();
+    } else if (e.button === 0) {
+      mode = 'orbit';
+    }
+    if (mode === 'none') return;
+
     this.pointerDown = true;
     this.dragging = false;
+    this.dragMode = mode;
     this.downX = e.clientX;
     this.downY = e.clientY;
     this.lastX = e.clientX;
     this.lastY = e.clientY;
+
+    if (mode === 'pan') {
+      this.activePointerId = e.pointerId;
+      try {
+        this.hudCanvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore if pointer capture is unavailable in synthetic test events
+      }
+    }
   };
 
   private onPointerMove = (e: PointerEvent): void => {
-    if (this.pointerDown) {
+    if (this.pointerDown && this.dragMode !== 'none') {
       const dx = e.clientX - this.lastX;
       const dy = e.clientY - this.lastY;
       this.lastX = e.clientX;
       this.lastY = e.clientY;
 
-      if (!this.dragging && Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 4) {
+      const threshold = this.dragMode === 'pan' ? 3 : 4;
+      if (!this.dragging && Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > threshold) {
         this.dragging = true;
         this.userAdjustedCamera = true;
         this.hudCanvas.classList.add('dragging');
+        if (this.dragMode === 'pan') {
+          this.hudCanvas.classList.add('panning');
+        }
         if (this.scene?.traceTheatre.active) {
           this.userOrbitedInTrace = true;
         }
       }
 
       if (this.dragging) {
-        this.camTarget.yaw = clamp(this.camTarget.yaw - dx * 0.006, -1.25, 1.25);
-        this.camTarget.pitch = clamp(this.camTarget.pitch + dy * 0.005, 0.28, 1.22);
-        this.cam.yaw = this.camTarget.yaw;
-        this.cam.pitch = this.camTarget.pitch;
+        if (this.dragMode === 'pan') {
+          const panSpeed = this.cam.dist * 0.00145;
+          const cosY = Math.cos(this.cam.yaw);
+          const sinY = Math.sin(this.cam.yaw);
+          const nextTx = clamp(
+            this.camTarget.tx - (dx * cosY + dy * sinY) * panSpeed,
+            -5.4,
+            5.4
+          );
+          const nextTz = clamp(
+            this.camTarget.tz - (-dx * sinY + dy * cosY) * panSpeed,
+            -4.0,
+            4.0
+          );
+          this.camTarget.tx = nextTx;
+          this.camTarget.tz = nextTz;
+          this.cam.tx = nextTx;
+          this.cam.tz = nextTz;
+        } else {
+          this.camTarget.yaw = clamp(this.camTarget.yaw - dx * 0.006, -1.25, 1.25);
+          this.camTarget.pitch = clamp(this.camTarget.pitch + dy * 0.005, 0.28, 1.22);
+          this.cam.yaw = this.camTarget.yaw;
+          this.cam.pitch = this.camTarget.pitch;
+        }
         this.callbacks.onHoverReticle({ visible: false, x: 0, y: 0, l1: '', l2: '' });
         return;
       }
@@ -812,11 +888,12 @@ export class HoloTerrainEngine {
     const hit = hitTestTargets(this.hitTargets, localX, localY);
     this.hoveredHit = hit;
     if (hit) {
+      const reticleScale = Math.max(1, this.textScale);
       this.hudCanvas.classList.add('hovering');
       this.callbacks.onHoverReticle({
         visible: true,
-        x: Math.min(this.cssW - 260, localX + 14),
-        y: Math.max(12, localY - 46),
+        x: Math.min(this.cssW - Math.round(260 * reticleScale), localX + 14),
+        y: Math.max(12, localY - Math.round(48 * reticleScale)),
         l1: hit.reticleL1,
         l2: hit.reticleL2,
       });
@@ -829,11 +906,14 @@ export class HoloTerrainEngine {
   private onPointerUp = (e: PointerEvent): void => {
     if (!this.pointerDown) return;
     const wasDragging = this.dragging;
+    const finishedMode = this.dragMode;
     this.pointerDown = false;
     this.dragging = false;
-    this.hudCanvas.classList.remove('dragging');
+    this.dragMode = 'none';
+    this.releaseActivePointerCapture();
+    this.hudCanvas.classList.remove('dragging', 'panning');
 
-    if (!wasDragging) {
+    if (!wasDragging && finishedMode === 'orbit') {
       const { x, y } = this.getLocalPointer(e);
       if (x >= 0 && y >= 0 && x <= this.cssW && y <= this.cssH) {
         const hit = hitTestTargets(this.hitTargets, x, y);
@@ -847,6 +927,15 @@ export class HoloTerrainEngine {
         }
       }
     }
+  };
+
+  private onPointerCancel = (): void => {
+    if (!this.pointerDown) return;
+    this.pointerDown = false;
+    this.dragging = false;
+    this.dragMode = 'none';
+    this.releaseActivePointerCapture();
+    this.hudCanvas.classList.remove('dragging', 'panning');
   };
 
   private onPointerLeave = (): void => {
@@ -1303,25 +1392,27 @@ export class HoloTerrainEngine {
     H: number,
     obstacles: ScreenRect[]
   ): { x: number; y: number } {
+    const ts = this.textScale;
+    const pad = Math.round(6 * ts);
     const minX = 14;
     const maxX = Math.max(minX, W - boxW - 14);
-    const minY = 50;
-    const maxY = Math.max(minY, H - boxH - 76);
+    const minY = Math.round(50 * Math.max(1, Math.min(ts, 1.2)));
+    const maxY = Math.max(minY, H - boxH - Math.round(76 * Math.max(1, ts)));
 
     const offsets: Array<[number, number]> = [
-      [0, -44],
-      [0, -68],
-      [0, -92],
-      [0, 26],
-      [0, 50],
-      [-(boxW * 0.55 + 16), -36],
-      [boxW * 0.55 + 16, -36],
-      [-(boxW * 0.55 + 16), 24],
-      [boxW * 0.55 + 16, 24],
-      [0, -116],
-      [0, 74],
-      [-(boxW * 0.8 + 20), -64],
-      [boxW * 0.8 + 20, -64],
+      [0, Math.round(-44 * ts)],
+      [0, Math.round(-68 * ts)],
+      [0, Math.round(-92 * ts)],
+      [0, Math.round(26 * ts)],
+      [0, Math.round(50 * ts)],
+      [-(boxW * 0.55 + Math.round(16 * ts)), Math.round(-36 * ts)],
+      [boxW * 0.55 + Math.round(16 * ts), Math.round(-36 * ts)],
+      [-(boxW * 0.55 + Math.round(16 * ts)), Math.round(24 * ts)],
+      [boxW * 0.55 + Math.round(16 * ts), Math.round(24 * ts)],
+      [0, Math.round(-116 * ts)],
+      [0, Math.round(74 * ts)],
+      [-(boxW * 0.8 + Math.round(20 * ts)), Math.round(-64 * ts)],
+      [boxW * 0.8 + Math.round(20 * ts), Math.round(-64 * ts)],
     ];
 
     const overlapArea = (a: ScreenRect, b: ScreenRect): number => {
@@ -1331,7 +1422,7 @@ export class HoloTerrainEngine {
     };
 
     let bestX = clamp(anchorX - boxW * 0.5, minX, maxX);
-    let bestY = clamp(anchorY - 44, minY, maxY);
+    let bestY = clamp(anchorY - Math.round(44 * ts), minY, maxY);
     let bestScore = Infinity;
 
     for (let i = 0; i < offsets.length; i++) {
@@ -1343,9 +1434,9 @@ export class HoloTerrainEngine {
       let touches = false;
       let area = 0;
       for (let j = 0; j < obstacles.length; j++) {
-        if (rectsOverlap(cand, obstacles[j], 6)) {
+        if (rectsOverlap(cand, obstacles[j], pad)) {
           touches = true;
-          area += overlapArea(padRect(cand, 6)!, obstacles[j]);
+          area += overlapArea(padRect(cand, pad)!, obstacles[j]);
         }
       }
       if (!touches) {
@@ -1361,9 +1452,10 @@ export class HoloTerrainEngine {
     }
 
     // Final upward sweep if all local offsets were dense
-    for (let y = bestY - 22; y >= minY; y -= 22) {
+    const sweepStep = Math.max(20, Math.round(boxH + 4 * ts));
+    for (let y = bestY - sweepStep; y >= minY; y -= sweepStep) {
       const cand: ScreenRect = { x0: bestX, y0: y, x1: bestX + boxW, y1: y + boxH };
-      if (!obstacles.some((o) => rectsOverlap(cand, o, 6))) {
+      if (!obstacles.some((o) => rectsOverlap(cand, o, pad))) {
         return { x: bestX, y };
       }
     }
@@ -1866,18 +1958,25 @@ export class HoloTerrainEngine {
     // Hidden in Tier 0 ambient mode to guarantee zero peak nameplate clutter; positioned with
     // explicit screen-space collision avoidance against all projected peak nameplates.
     if (tt.active && captionAnchor) {
+      const ts = this.textScale;
+      const capPx = Number((11.5 * ts).toFixed(2));
+      const stepPx = Number((9.5 * ts).toFixed(2));
+      const padX = Math.round(8 * ts);
+      const gapX = Math.round(6 * ts);
+      const stepPadX = Math.round(5.5 * ts);
+      const stepPadY = Math.round(3.5 * ts);
       const hopTitle =
         curr.isCrossRepo && curr.prevRepoId
           ? `${curr.prevRepoId} → ${curr.repoId}`
           : `${curr.repoId}`;
       const stepTag = `${idx + 1}/${total}`;
-      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = `600 ${capPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       const capW = ctx.measureText(hopTitle).width;
-      ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-      const stepW = ctx.measureText(stepTag).width + 10;
+      ctx.font = `700 ${stepPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const stepW = ctx.measureText(stepTag).width + stepPadX * 2;
 
-      const boxW = capW + stepW + 22;
-      const boxH = 22;
+      const boxW = Math.ceil(padX + capW + gapX + stepW + padX);
+      const boxH = Math.round(24 * ts);
       const { x: cx, y: cy } = this.placeNonCollidingPill(
         captionAnchor.sx,
         captionAnchor.sy,
@@ -1902,25 +2001,25 @@ export class HoloTerrainEngine {
         ctx.setLineDash([]);
       }
 
-      drawRoundedRect(ctx, cx, cy, boxW, boxH, 4);
+      drawRoundedRect(ctx, cx, cy, boxW, boxH, Number((4 * ts).toFixed(2)));
       ctx.fillStyle = 'rgba(6, 14, 24, 0.94)';
       ctx.fill();
       ctx.strokeStyle = isErr ? 'rgba(229, 72, 77, 0.90)' : 'rgba(94, 234, 212, 0.78)';
       ctx.lineWidth = 1.15;
       ctx.stroke();
 
-      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = `600 ${capPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f0fdfa';
-      ctx.fillText(hopTitle, cx + 8, cy + boxH * 0.5 + 0.5);
+      ctx.fillText(hopTitle, cx + padX, cy + boxH * 0.5 + 0.5);
 
-      const sx = cx + 8 + capW + 6;
-      const sy = cy + 3.5;
-      drawRoundedRect(ctx, sx, sy, stepW, boxH - 7, 3);
+      const sx = cx + padX + capW + gapX;
+      const sy = cy + stepPadY;
+      drawRoundedRect(ctx, sx, sy, stepW, Math.max(10, boxH - stepPadY * 2), Number((3 * ts).toFixed(2)));
       ctx.fillStyle = isErr ? 'rgba(229, 72, 77, 0.24)' : 'rgba(45, 212, 191, 0.22)';
       ctx.fill();
-      ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = `700 ${stepPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'center';
       ctx.fillStyle = isErr ? '#f28b8e' : '#5eead4';
       ctx.fillText(stepTag, sx + stepW * 0.5, cy + boxH * 0.5 + 0.5);
@@ -2011,9 +2110,12 @@ export class HoloTerrainEngine {
       }
     }
 
-    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    const fallbackLabel = '2.5D FALLBACK (WebGL2 unavailable)';
+    const fallbackPx = Number((11 * this.textScale).toFixed(2));
+    ctx.font = `600 ${fallbackPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const fallbackW = ctx.measureText(fallbackLabel).width;
     ctx.fillStyle = 'rgba(217, 155, 67, 0.9)';
-    ctx.fillText('2.5D FALLBACK (WebGL2 unavailable)', Math.max(12, W - 216), 22);
+    ctx.fillText(fallbackLabel, Math.max(12, W - fallbackW - 14), Math.round(22 * this.textScale));
   }
 
   private renderHud2D(): void {
@@ -2491,12 +2593,16 @@ export class HoloTerrainEngine {
         }
 
         if (crewAgents.length > 4 && lastAnchor) {
+          const ts = this.textScale;
+          const extraPx = Number((9.5 * ts).toFixed(2));
+          const extraPadX = Math.round(4.5 * ts);
+          const extraH = Math.round(15 * ts);
           const extraText = `+${crewAgents.length - 4}`;
-          ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-          const tw = ctx.measureText(extraText).width + 8;
+          ctx.font = `700 ${extraPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          const tw = Math.ceil(ctx.measureText(extraText).width + extraPadX * 2);
           const bx = lastAnchor.sx + 7;
-          const by = lastAnchor.sy - 7;
-          drawRoundedRect(ctx, bx, by, tw, 13, 3);
+          const by = lastAnchor.sy - Math.round(extraH * 0.5);
+          drawRoundedRect(ctx, bx, by, tw, extraH, Number((3 * ts).toFixed(2)));
           ctx.fillStyle = 'rgba(10, 18, 30, 0.92)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
@@ -2504,7 +2610,7 @@ export class HoloTerrainEngine {
           ctx.stroke();
           ctx.fillStyle = '#a7f3d0';
           ctx.textBaseline = 'middle';
-          ctx.fillText(extraText, bx + 4, by + 6.5);
+          ctx.fillText(extraText, bx + extraPadX, by + extraH * 0.5);
         }
 
         if (crewRect) {
@@ -2605,21 +2711,34 @@ export class HoloTerrainEngine {
           badgeBg = isOnto ? 'rgba(18, 42, 56, 0.85)' : 'rgba(34, 26, 56, 0.85)';
         }
 
-        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const ts = this.textScale;
+        const namePx = Number((11.5 * ts).toFixed(2));
+        const tagPx = Number((9.5 * ts).toFixed(2));
+        const padX = Math.round(6.5 * ts);
+        const gapX = Math.round(5.5 * ts);
+        const tagPadX = Math.round(5 * ts);
+        const tagPadY = Math.round(2.5 * ts);
+
+        ctx.font = `700 ${namePx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         const nameW = ctx.measureText(repo.name).width;
-        ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-        const badgeW = ctx.measureText(badgeText).width + 9;
+        ctx.font = `700 ${tagPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+        const badgeW = ctx.measureText(badgeText).width + tagPadX * 2;
 
-        const pillW = nameW + badgeW + 15;
-        const pillH = 18;
+        const pillW = Math.ceil(padX + nameW + gapX + badgeW + padX);
+        const pillH = Math.round(21 * ts);
+        const topSafe = Math.round(44 * Math.max(1, Math.min(ts, 1.25)));
+        const bottomSafe = Math.round(74 * Math.max(1, ts));
+        const overlapPad = Math.round(4 * ts);
+        const overlapStep = pillH + Math.round(4 * ts);
+
         const lx = clamp(anchor.sx - pillW * 0.5, 8, Math.max(8, W - pillW - 8));
-        let ly = clamp(anchor.sy - pillH - 5, 44, Math.max(44, H - pillH - 74));
+        let ly = clamp(anchor.sy - pillH - Math.round(5 * ts), topSafe, Math.max(topSafe, H - pillH - bottomSafe));
 
-        for (let tries = 0; tries < 6; tries++) {
+        for (let tries = 0; tries < 8; tries++) {
           const cand: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
-          const overlaps = placedLabels.some((r) => rectsOverlap(cand, r, 4));
+          const overlaps = placedLabels.some((r) => rectsOverlap(cand, r, overlapPad));
           if (!overlaps) break;
-          ly = Math.max(44, ly - 21);
+          ly = Math.max(topSafe, ly - overlapStep);
         }
 
         const labelRect: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
@@ -2639,7 +2758,7 @@ export class HoloTerrainEngine {
         ctx.lineWidth = isBeaconed ? 1.5 : 1;
         ctx.stroke();
 
-        drawRoundedRect(ctx, lx, ly, pillW, pillH, 3.5);
+        drawRoundedRect(ctx, lx, ly, pillW, pillH, Number((4 * ts).toFixed(2)));
         ctx.fillStyle = isBeaconed
           ? 'rgba(10, 36, 54, 0.97)'
           : isSelected
@@ -2658,18 +2777,25 @@ export class HoloTerrainEngine {
         ctx.lineWidth = isBeaconed ? 1.8 : isSelected ? 1.4 : 0.95;
         ctx.stroke();
 
-        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = `700 ${namePx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.fillStyle = isBeaconed ? '#f0fdfa' : '#e7effa';
         ctx.textBaseline = 'middle';
-        ctx.fillText(repo.name, lx + 5.5, ly + pillH * 0.5);
+        ctx.fillText(repo.name, lx + padX, ly + pillH * 0.5);
 
-        const bx = lx + nameW + 9.5;
-        drawRoundedRect(ctx, bx, ly + 2.5, badgeW, pillH - 5, 2.5);
+        const bx = lx + padX + nameW + gapX;
+        drawRoundedRect(
+          ctx,
+          bx,
+          ly + tagPadY,
+          badgeW,
+          Math.max(10, pillH - tagPadY * 2),
+          Number((2.5 * ts).toFixed(2))
+        );
         ctx.fillStyle = badgeBg;
         ctx.fill();
-        ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = `700 ${tagPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
         ctx.fillStyle = badgeFg;
-        ctx.fillText(badgeText, bx + 4.5, ly + pillH * 0.5 + 0.5);
+        ctx.fillText(badgeText, bx + tagPadX, ly + pillH * 0.5 + 0.5);
       }
 
       if (plotRect) {
@@ -2717,10 +2843,13 @@ export class HoloTerrainEngine {
     // Format: PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE
     const meridianFront = projectToScreen(0.0, 0.02, 3.3, this.viewProjMat, W, H);
     if (meridianFront) {
+      const ts = this.textScale;
       const isLight = this.scene.theme === 'light';
-      const th = 18;
-      const gapHalf = 9;
-      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const seaFontPx = Number((10.5 * ts).toFixed(2));
+      const th = Math.round(21 * ts);
+      const seaPadX = Math.round(8 * ts);
+      const gapHalf = Math.round(9 * ts);
+      ctx.font = `700 ${seaFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
@@ -2740,13 +2869,14 @@ export class HoloTerrainEngine {
       const measureSegs = (segs: Array<{ text: string }>) =>
         segs.reduce((acc, s) => acc + ctx.measureText(s.text).width, 0);
 
-      const westW = measureSegs(westSegs) + 14;
-      const eastW = measureSegs(eastSegs) + 14;
+      const westW = Math.ceil(measureSegs(westSegs) + seaPadX * 2);
+      const eastW = Math.ceil(measureSegs(eastSegs) + seaPadX * 2);
       const minCenterX = 12 + westW + gapHalf;
       const maxCenterX = Math.max(minCenterX, W - 12 - eastW - gapHalf);
       const centerX = clamp(meridianFront.sx, minCenterX, maxCenterX);
-      // Strictly keep sea-floor horizon markers above the bottom Command Dock (y + th <= H - 72px)
-      const ty = clamp(meridianFront.sy - th * 0.5, 56, Math.max(56, H - th - 72));
+      // Strictly keep sea-floor horizon markers above the bottom Command Dock (scaled with textScale)
+      const dockSafe = Math.round(72 * Math.max(1, ts));
+      const ty = clamp(meridianFront.sy - th * 0.5, 56, Math.max(56, H - th - dockSafe));
 
       const drawZoneBand = (
         x: number,
@@ -2754,14 +2884,14 @@ export class HoloTerrainEngine {
         segs: Array<{ text: string; color: string }>,
         borderCol: string
       ) => {
-        drawRoundedRect(ctx, x, ty, w, th, 4);
+        drawRoundedRect(ctx, x, ty, w, th, Number((4 * ts).toFixed(2)));
         ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.86)' : 'rgba(5, 9, 17, 0.78)';
         ctx.fill();
         ctx.strokeStyle = borderCol;
         ctx.lineWidth = 0.95;
         ctx.stroke();
 
-        let cursorX = x + 7;
+        let cursorX = x + seaPadX;
         const textY = ty + th * 0.5 + 0.5;
         for (let s = 0; s < segs.length; s++) {
           ctx.fillStyle = segs[s].color;
@@ -2816,10 +2946,14 @@ export class HoloTerrainEngine {
       this.rafId = null;
     }
     this.resizeObserver?.disconnect();
+    this.releaseActivePointerCapture();
     this.glCanvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.glCanvas.removeEventListener('contextmenu', this.onContextMenu);
+    this.hudCanvas.removeEventListener('contextmenu', this.onContextMenu);
     this.hudCanvas.removeEventListener('pointerdown', this.onPointerDown);
     window.removeEventListener('pointermove', this.onPointerMove);
     window.removeEventListener('pointerup', this.onPointerUp);
+    window.removeEventListener('pointercancel', this.onPointerCancel);
     this.hudCanvas.removeEventListener('pointerleave', this.onPointerLeave);
     this.hudCanvas.removeEventListener('wheel', this.onWheel);
     this.hudCanvas.removeEventListener('dblclick', this.onDoubleClick);

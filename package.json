@@ -2,7 +2,7 @@
   "name": "holotopo",
   "version": "1.0.0",
   "private": true,
-  "license": "MIT",
+  "license": "Apache-2.0",
   "description": "3D Holographic Topography, Trace Theatre & modular agent-onboarding cockpit for multi-repo estates.",
   "scripts": {
     "seed": "python3 backend/seed_sandbox.py --reset",

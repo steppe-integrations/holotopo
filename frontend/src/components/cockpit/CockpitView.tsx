@@ -57,6 +57,31 @@ import { TracePlaylistRail } from './TracePlaylistRail';
 const DEMO_LOCK_BANNER =
   '3 AM LOCK (DEMO PREVIEW) — Read-only replay mode; in live local mode the backend enforces HTTP 423 Locked on every mutation.';
 
+const TEXT_SCALE_KEY = 'holotopo-text-scale-v1';
+const TEXT_SCALE_STEPS = [0.9, 1.0, 1.15, 1.3, 1.5] as const;
+
+function readInitialTextScale(): number {
+  if (typeof window === 'undefined') return 1.0;
+  try {
+    const raw = window.localStorage.getItem(TEXT_SCALE_KEY);
+    if (!raw) return 1.0;
+    const parsed = Number.parseFloat(raw);
+    if (!Number.isFinite(parsed)) return 1.0;
+    let nearest: number = TEXT_SCALE_STEPS[1];
+    let bestDist = Number.POSITIVE_INFINITY;
+    for (const step of TEXT_SCALE_STEPS) {
+      const dist = Math.abs(step - parsed);
+      if (dist < bestDist) {
+        bestDist = dist;
+        nearest = step;
+      }
+    }
+    return nearest;
+  } catch {
+    return 1.0;
+  }
+}
+
 function readInitialUrlOptions(): {
   drape: DrapeMode;
   showLinks: boolean;
@@ -198,6 +223,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [quarantineDiff, setQuarantineDiff] = useState<QuarantineDiffExport | null>(null);
 
   const [theme, setTheme] = useState<ThemeMode>('graphite');
+  const [textScale, setTextScale] = useState<number>(() => readInitialTextScale());
   const [localMode, setLocalMode] = useState<AppMode>('observe');
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
@@ -208,6 +234,34 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const initialBriefingAppliedRef = useRef<boolean>(false);
 
   const stageHandleRef = useRef<HoloStageHandle | null>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(TEXT_SCALE_KEY, String(textScale));
+    } catch {
+      // Ignore restricted storage
+    }
+  }, [textScale]);
+
+  const handleDecreaseTextScale = useCallback(() => {
+    setTextScale((cur) => {
+      const idx = TEXT_SCALE_STEPS.findIndex((s) => Math.abs(s - cur) < 0.01);
+      const safeIdx = idx >= 0 ? idx : 1;
+      return TEXT_SCALE_STEPS[Math.max(0, safeIdx - 1)];
+    });
+  }, []);
+
+  const handleIncreaseTextScale = useCallback(() => {
+    setTextScale((cur) => {
+      const idx = TEXT_SCALE_STEPS.findIndex((s) => Math.abs(s - cur) < 0.01);
+      const safeIdx = idx >= 0 ? idx : 1;
+      return TEXT_SCALE_STEPS[Math.min(TEXT_SCALE_STEPS.length - 1, safeIdx + 1)];
+    });
+  }, []);
+
+  const handleResetTextScale = useCallback(() => {
+    setTextScale(1.0);
+  }, []);
 
   const isTraceTheatre = traceTier === 'theatre';
   const isTraceActive = traceTier !== 'ambient';
@@ -1063,10 +1117,12 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   return (
     <div
       className={`cockpit-shell ${showStatusStrip ? 'has-status-strip' : ''}`}
+      style={{ '--ui-scale': String(textScale) } as React.CSSProperties}
       data-surface="cockpit"
       data-theme={theme}
       data-mode={effectiveMode}
       data-runtime={runtimeMode}
+      data-text-scale={String(Math.round(textScale * 100))}
       data-obs={obsMode ? 'true' : undefined}
       data-obs-trace={obsMode && isTraceTheatre ? 'true' : undefined}
       data-testid={obsMode ? 'obs-broadcast-shell' : 'cockpit-shell'}
@@ -1088,6 +1144,9 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         busyAction={busyAction}
         confirmReset={confirmReset}
         shareCopied={sharedUrlNotice !== null}
+        textScale={textScale}
+        canDecreaseTextScale={textScale > TEXT_SCALE_STEPS[0] + 0.001}
+        canIncreaseTextScale={textScale < TEXT_SCALE_STEPS[TEXT_SCALE_STEPS.length - 1] - 0.001}
         onNavigate={onNavigate}
         onSetDrape={setDrapeMode}
         onSetFilter={setFilterMode}
@@ -1103,6 +1162,9 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         onTakeSnapshot={() => void handleTakeSnapshot()}
         onResetSandbox={() => void handleResetSandbox()}
         onCancelReset={() => setConfirmReset(false)}
+        onDecreaseTextScale={handleDecreaseTextScale}
+        onIncreaseTextScale={handleIncreaseTextScale}
+        onResetTextScale={handleResetTextScale}
       />
 
       {showStatusStrip && (
@@ -1227,6 +1289,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             focusedPile={focusedPile}
             mode3am={is3am}
             theme={theme}
+            textScale={textScale}
             obsMode={obsMode}
             showRail={effectiveShowRail}
             showPulse={effectiveShowPulse}

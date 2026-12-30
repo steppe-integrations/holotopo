@@ -51,6 +51,7 @@ interface HoloStageProps {
   focusedPile?: PileKind | null;
   mode3am: boolean;
   theme: ThemeMode;
+  textScale?: number;
   obsMode?: boolean;
   showRail?: boolean;
   showPulse?: boolean;
@@ -136,6 +137,7 @@ export function HoloStage({
   focusedPile = null,
   mode3am,
   theme,
+  textScale = 1.0,
   obsMode = false,
   showRail = false,
   showPulse = false,
@@ -209,6 +211,7 @@ export function HoloStage({
       onClickTraceArc: (hopIdx) => onClickArcRef.current?.(hopIdx),
     });
     engineRef.current = engine;
+    engine.setTextScale(textScale);
     stageHandleRef.current = {
       flyToRepo: (repoId, closeUp) => engine.flyToRepo(repoId, closeUp),
       toggleCloseUp: (repoId) => engine.toggleCloseUp(repoId),
@@ -221,7 +224,11 @@ export function HoloStage({
       engine.destroy();
       engineRef.current = null;
     };
-  }, [stageHandleRef]);
+  }, [stageHandleRef]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    engineRef.current?.setTextScale(textScale);
+  }, [textScale]);
 
   useEffect(() => {
     if (!engineRef.current || !state) return;
@@ -243,6 +250,7 @@ export function HoloStage({
       },
       selectedRepoId:
         inspectTier !== 'none' && selectedRepo ? selectedRepo.id : null,
+      textScale,
       mode3am,
       theme,
     });
@@ -259,6 +267,7 @@ export function HoloStage({
     traceSpeed,
     inspectTier,
     selectedRepo,
+    textScale,
     mode3am,
     theme,
   ]);
@@ -273,7 +282,11 @@ export function HoloStage({
     : 0;
 
   return (
-    <div className="holo-stage" data-testid="holo-stage">
+    <div
+      className="holo-stage"
+      data-testid="holo-stage"
+      onContextMenu={(e) => e.preventDefault()}
+    >
       {/* Tier 2 Trace Theatre Filters (ONLY rendered in Tier 2 Trace Theatre) */}
       {traceTheatreOpen && (
         <div className="stage-overlay-tl">

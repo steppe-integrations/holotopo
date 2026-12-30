@@ -228,13 +228,15 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         );
       }
 
-      // Verify SiteFooter mirrors 4-door structure and removes Field Guide
+      // Verify SiteFooter mirrors 4-door structure, Apache 2.0 License, and removes Field Guide
       const footerText = await page.locator('footer').innerText();
       assert.match(footerText, /Overview/i);
       assert.match(footerText, /Try It/i);
       assert.match(footerText, /Set It Up/i);
       assert.match(footerText, /Technical Manual/i);
       assert.match(footerText, /llms\.txt/i);
+      assert.match(footerText, /Apache 2\.0 License/i, 'SiteFooter must display Apache 2.0 License');
+      assert.doesNotMatch(footerText, /\bMIT\s+License\b/i, 'SiteFooter must not display retired MIT License');
       assert.doesNotMatch(footerText, /Field Guide/i, 'SiteFooter must not link to retired Field Guide');
 
       // Click first Copy button and verify explicit post-copy next-step feedback

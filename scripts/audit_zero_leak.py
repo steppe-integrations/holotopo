@@ -84,6 +84,7 @@ TEXT_EXTENSIONS = frozenset(
 TEXT_FILENAMES = frozenset(
     {
         "LICENSE",
+        "NOTICE",
         "Makefile",
         "Dockerfile",
         "Procfile",
@@ -158,6 +159,7 @@ ATTRIBUTION_PATTERNS: list[tuple[str, re.Pattern[str]]] = [
 ATTRIBUTION_ALLOWED_EXACT = frozenset(
     {
         "LICENSE",
+        "NOTICE",
         "README.md",
         "RECEIPTS.md",
         "frontend/index.html",
