@@ -491,16 +491,16 @@ export interface CameraTarget {
   dist: number;
 }
 
-// Widescreen IMAX framing tuned so all 16 4-zone plinths (x in [-4.25, +4.25], z in [-2.15, +2.30])
-// and their projected nameplates fit symmetrically inside 1440x900 and 1280x720 with minimal top sky
-// deadspace and generous clearance above the sea-floor markers & bottom Command Dock.
+// Architectural 3/4 widescreen framing tuned so all 16 4-zone plinths (x in [-4.25, +4.25],
+// z in [-2.15, +2.30]) and their translucent glass tags fit symmetrically across 1280x720,
+// 1440x900, 1920x1080, and 2560x1440 with zero edge clipping and crisp sea-floor clearance.
 export const DEFAULT_CAMERA: CameraTarget = {
-  tx: 0.12,
-  ty: -0.14,
-  tz: 0.3,
-  yaw: 0.0,
-  pitch: 0.63,
-  dist: 10.75,
+  tx: 0.14,
+  ty: 0.08,
+  tz: 0.22,
+  yaw: 0.06,
+  pitch: 0.61,
+  dist: 10.65,
 };
 
 export const CAMERA_FOV_RAD = (37 * Math.PI) / 180;
@@ -725,8 +725,8 @@ export function solveNameplateLayout(
   }
 
   const placed: WorkingBox[] = [];
-  const gapY = Math.round(10 * Math.max(1, eff * 0.9));
-  const sideGap = Math.round(10 * Math.max(1, eff * 0.9));
+  const gapY = Math.round(5 * Math.max(1, eff * 0.85));
+  const sideGap = Math.round(7 * Math.max(1, eff * 0.85));
 
   const clampBox = (x: number, y: number, w: number, h: number): { x: number; y: number } => {
     const maxX = Math.max(edgePad, W - edgePad - w);
@@ -737,34 +737,34 @@ export function solveNameplateLayout(
     };
   };
 
-  // Phase 1: 16-candidate 2-ring + horizontal-slide greedy placement
+  // Phase 1: 16-candidate close-in architectural shoulder + 2-ring greedy placement
   for (let i = 0; i < ordered.length; i++) {
     const it = ordered[i];
     const ax = it.anchorX;
     const ay = it.anchorY;
     const w = it.w;
     const h = it.h;
-    const ring2Y = h + Math.round(12 * Math.max(1, eff * 0.9));
-    const farX = Math.round(w * 0.55 + 14);
+    const ring2Y = h + Math.round(7 * Math.max(1, eff * 0.85));
+    const farX = Math.round(w * 0.52 + 12);
     const idealCx = ax;
     const idealCy = ay - h * 0.5 - gapY;
 
     const candidates: Array<[number, number]> = [
-      [ax - w * 0.5, ay - h - gapY], // 1. center-above
-      [ax - w * 0.5, ay - h - gapY - ring2Y], // 2. high-above
-      [ax - w - sideGap, ay - h - gapY], // 3. left-above
-      [ax + sideGap, ay - h - gapY], // 4. right-above
-      [ax - w * 0.82, ay - h - gapY - Math.round(h * 0.55)], // 5. slight-left-above
-      [ax - w * 0.18, ay - h - gapY - Math.round(h * 0.55)], // 6. slight-right-above
-      [ax - w - sideGap, ay - h - gapY - ring2Y], // 7. high-left-above
-      [ax + sideGap, ay - h - gapY - ring2Y], // 8. high-right-above
-      [ax - w - farX, ay - h * 0.85], // 9. far-left-above
-      [ax + farX, ay - h * 0.85], // 10. far-right-above
-      [ax - w - sideGap - 4, ay - h * 0.3], // 11. left-shoulder
-      [ax + sideGap + 4, ay - h * 0.3], // 12. right-shoulder
-      [ax - w - sideGap, ay + Math.round(14 * eff)], // 13. low-left
-      [ax + sideGap, ay + Math.round(14 * eff)], // 14. low-right
-      [ax - w * 0.5, ay + Math.round(28 * eff)], // 15. center-below
+      [ax - w * 0.5, ay - h - gapY], // 1. tight center-above
+      [ax - w * 0.78, ay - h - gapY], // 2. tight slight-left-above
+      [ax - w * 0.22, ay - h - gapY], // 3. tight slight-right-above
+      [ax - w - sideGap, ay - h * 0.78], // 4. tight left-shoulder
+      [ax + sideGap, ay - h * 0.78], // 5. tight right-shoulder
+      [ax - w * 0.5, ay - h - gapY - ring2Y], // 6. high-above
+      [ax - w - sideGap, ay - h - gapY], // 7. left-above
+      [ax + sideGap, ay - h - gapY], // 8. right-above
+      [ax - w - sideGap, ay - h - gapY - ring2Y], // 9. high-left-above
+      [ax + sideGap, ay - h - gapY - ring2Y], // 10. high-right-above
+      [ax - w - farX, ay - h * 0.82], // 11. far-left-above
+      [ax + farX, ay - h * 0.82], // 12. far-right-above
+      [ax - w - sideGap, ay + Math.round(10 * eff)], // 13. low-left
+      [ax + sideGap, ay + Math.round(10 * eff)], // 14. low-right
+      [ax - w * 0.5, ay + Math.round(22 * eff)], // 15. center-below
       [ax - w * 0.5, ay - h - gapY - Math.round(ring2Y * 1.95)], // 16. high-center-above
     ];
 
@@ -811,8 +811,8 @@ export function solveNameplateLayout(
         labelOverlap * 1200 +
         obstacleOverlap * 900 +
         edgeOut * 1500 +
-        plinthOverlap * 120 +
-        dist * 0.45;
+        plinthOverlap * 90 +
+        dist * 0.5;
 
       if (cost < bestCost) {
         bestCost = cost;
@@ -1029,6 +1029,7 @@ export interface BoxColors {
   stroke?: string;
   strokeTop?: string;
   lineWidth?: number;
+  lineWidthTop?: number;
 }
 
 export interface ProjectedPrimitiveResult {
@@ -1072,7 +1073,8 @@ export function drawProjectedBox3D(
     p2: ProjectedPoint,
     p3: ProjectedPoint,
     fill: string,
-    stroke?: string
+    stroke?: string,
+    strokeWidth?: number
   ) => {
     ctx.beginPath();
     ctx.moveTo(p0.sx, p0.sy);
@@ -1084,22 +1086,30 @@ export function drawProjectedBox3D(
     ctx.fill();
     if (stroke) {
       ctx.strokeStyle = stroke;
-      ctx.lineWidth = colors.lineWidth ?? 0.85;
+      ctx.lineWidth = strokeWidth ?? colors.lineWidth ?? 0.75;
       ctx.stroke();
     }
   };
 
   if (camEye[0] >= cx) {
-    drawFace(b10, b11, t11, t10, colors.sideA, colors.stroke);
+    drawFace(b10, b11, t11, t10, colors.sideA, colors.stroke, colors.lineWidth ?? 0.75);
   } else {
-    drawFace(b00, b01, t01, t00, colors.sideA, colors.stroke);
+    drawFace(b00, b01, t01, t00, colors.sideA, colors.stroke, colors.lineWidth ?? 0.75);
   }
   if (camEye[2] >= cz) {
-    drawFace(b01, b11, t11, t01, colors.sideB, colors.stroke);
+    drawFace(b01, b11, t11, t01, colors.sideB, colors.stroke, colors.lineWidth ?? 0.75);
   } else {
-    drawFace(b00, b10, t10, t00, colors.sideB, colors.stroke);
+    drawFace(b00, b10, t10, t00, colors.sideB, colors.stroke, colors.lineWidth ?? 0.75);
   }
-  drawFace(t00, t10, t11, t01, colors.top, colors.strokeTop ?? colors.stroke);
+  drawFace(
+    t00,
+    t10,
+    t11,
+    t01,
+    colors.top,
+    colors.strokeTop ?? colors.stroke,
+    colors.lineWidthTop ?? colors.lineWidth ?? 0.85
+  );
 
   const pts = [b00, b10, b11, b01, t00, t10, t11, t01];
   let x0 = Infinity;
@@ -1197,7 +1207,7 @@ export function drawProjectedDisc3D(
   ctx.fill();
   if (colors.strokeTop || colors.stroke) {
     ctx.strokeStyle = colors.strokeTop ?? colors.stroke ?? '';
-    ctx.lineWidth = colors.lineWidth ?? 0.75;
+    ctx.lineWidth = colors.lineWidthTop ?? colors.lineWidth ?? 0.8;
     ctx.stroke();
   }
 

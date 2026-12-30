@@ -176,8 +176,8 @@ void main() {
   vWorldPos = worldPos;
   vNormal = nrm;
   vHeight = h;
-  vDrift = (wDrift / sumW) * smoothstep(0.015, 0.24, peakCover);
-  vEntropy = (wEntropy / sumW) * smoothstep(0.015, 0.24, peakCover);
+  vDrift = (wDrift / sumW) * smoothstep(0.02, 0.28, peakCover);
+  vEntropy = (wEntropy / sumW) * smoothstep(0.02, 0.28, peakCover);
   vOntology = mix(sideOntology, nodeOntology, smoothstep(0.04, 0.36, peakCover));
   vPractice = (wPractice / sumW) * smoothstep(0.03, 0.30, peakCover);
   vFilterVis = mix(0.76, wFilter / sumW, smoothstep(0.03, 0.28, peakCover));
@@ -186,7 +186,7 @@ void main() {
   vBeacon = maxBeacon;
   vClusterCol = wCluster / sumClusterW;
   vClusterKind = wClusterKind / sumClusterW;
-  vPeakCover = smoothstep(0.015, 0.24, peakCover);
+  vPeakCover = smoothstep(0.02, 0.34, peakCover);
 
   gl_Position = uViewProj * vec4(worldPos, 1.0);
 }
@@ -219,51 +219,48 @@ uniform float uLightTheme;
 out vec4 fragColor;
 
 vec3 paletteWeariness(float hNorm, float drift, float onto, float sacred, float cover) {
-  // Rich directional valley wash: West oceanic emerald-teal vs East twilight indigo-violet
-  vec3 westSea = vec3(0.024, 0.068, 0.102);
-  vec3 westLow = vec3(0.062, 0.275, 0.345);
-  vec3 westMid = vec3(0.145, 0.515, 0.535);
-  vec3 westCol = mix(westSea, westLow, smoothstep(0.01, 0.32, hNorm) * 0.78 + cover * 0.28);
-  westCol = mix(westCol, westMid, smoothstep(0.24, 0.78, hNorm) * (1.0 - drift * 0.45));
+  // Restrained obsidian dark-room hologram relief:
+  // deep obsidian sea (#07101b), steel ocean (#0f3b54), slate-cyan (#2b7a94),
+  // subtle twilight-indigo on East R&D foothills (zero washed-out valley haze),
+  // warm drafting ochre (#c28d3d) on weary slopes, and Sacred Red (#e5484d) strictly on breaches/faults.
+  vec3 sea = vec3(0.027, 0.063, 0.106);       // #07101b
+  vec3 steel = vec3(0.059, 0.231, 0.329);     // #0f3b54
+  vec3 slateCyan = vec3(0.169, 0.478, 0.580); // #2b7a94
+  vec3 eastIndigo = vec3(0.150, 0.140, 0.260);
 
-  vec3 eastSea = vec3(0.038, 0.042, 0.092);
-  vec3 eastLow = vec3(0.165, 0.145, 0.315);
-  vec3 eastMid = vec3(0.355, 0.295, 0.585);
-  vec3 eastCol = mix(eastSea, eastLow, smoothstep(0.01, 0.32, hNorm) * 0.78 + cover * 0.28);
-  eastCol = mix(eastCol, eastMid, smoothstep(0.24, 0.78, hNorm) * (1.0 - drift * 0.45));
+  vec3 base = mix(sea, steel, smoothstep(0.02, 0.34, hNorm) * 0.84 + cover * 0.14);
+  base = mix(base, slateCyan, smoothstep(0.28, 0.78, hNorm) * (1.0 - drift * 0.42));
+  base = mix(base, eastIndigo, (1.0 - onto) * smoothstep(0.04, 0.52, hNorm) * 0.42);
 
-  vec3 base = mix(eastCol, westCol, onto);
+  // Warm drafting ochre (#c28d3d) on weary slopes (0.48..0.88)
+  vec3 ochre = vec3(0.761, 0.553, 0.239);
+  vec3 warmBrass = vec3(0.865, 0.675, 0.355);
+  float warmMask = smoothstep(0.48, 0.88, drift) * smoothstep(0.08, 0.44, hNorm);
+  base = mix(base, ochre, warmMask * 0.86);
+  base = mix(base, warmBrass, smoothstep(0.66, 0.90, drift) * smoothstep(0.46, 0.86, hNorm) * 0.42);
 
-  // Warm drafting ochre/amber sweeps across elevated buildup shoulders (0.36..0.86)
-  vec3 ochre = vec3(0.815, 0.576, 0.235);
-  vec3 warmGold = vec3(0.915, 0.745, 0.425);
-  float warmMask = smoothstep(0.36, 0.84, drift) * smoothstep(0.05, 0.38, hNorm);
-  base = mix(base, ochre, warmMask * 0.88);
-  base = mix(base, warmGold, smoothstep(0.58, 0.90, drift) * smoothstep(0.38, 0.82, hNorm) * 0.55);
-
-  // Sacred Red (#e5484d) concentrated on breached/fault upper ridges & summit caps
-  // (keeps broad amber foothills readable instead of flattening peaks into neon cones)
-  vec3 sacredRed = vec3(0.840, 0.245, 0.270);
-  float sacredGate = max(smoothstep(0.91, 0.98, drift), smoothstep(0.55, 0.82, sacred));
-  base = mix(base, sacredRed, sacredGate * smoothstep(0.32, 0.78, hNorm) * 0.80);
+  // Sacred Red (#e5484d) strictly gated to breached/fault upper ridges
+  vec3 sacredRed = vec3(0.845, 0.225, 0.255);
+  float sacredGate = max(smoothstep(0.90, 0.98, drift), smoothstep(0.55, 0.84, sacred));
+  base = mix(base, sacredRed, sacredGate * smoothstep(0.28, 0.74, hNorm) * 0.84);
   return base;
 }
 
 vec3 paletteBuildUp(float hNorm, float ent, float cover) {
-  vec3 basalt = vec3(0.032, 0.054, 0.078);
-  vec3 sageSlate = vec3(0.115, 0.255, 0.245);
-  vec3 brass = vec3(0.810, 0.555, 0.195);
-  vec3 alabaster = vec3(0.945, 0.835, 0.560);
+  vec3 basalt = vec3(0.020, 0.038, 0.060);
+  vec3 sageSlate = vec3(0.105, 0.240, 0.235);
+  vec3 brass = vec3(0.785, 0.545, 0.205);
+  vec3 alabaster = vec3(0.935, 0.825, 0.545);
 
-  vec3 base = mix(basalt, sageSlate, smoothstep(0.01, 0.44, hNorm) * 0.82 + cover * 0.22);
+  vec3 base = mix(basalt, sageSlate, smoothstep(0.02, 0.44, hNorm) * 0.82 + cover * 0.16);
   float eSignal = clamp(ent * 0.88 + hNorm * ent * 0.40, 0.0, 1.0);
-  base = mix(base, brass, smoothstep(0.14, 0.60, eSignal));
-  base = mix(base, alabaster, smoothstep(0.62, 0.96, eSignal) * smoothstep(0.26, 0.82, hNorm));
+  base = mix(base, brass, smoothstep(0.16, 0.62, eSignal));
+  base = mix(base, alabaster, smoothstep(0.64, 0.96, eSignal) * smoothstep(0.26, 0.82, hNorm));
   return base;
 }
 
 vec3 paletteOntology(float hNorm, float onto, float practice, float cover, float worldX, float lightTheme) {
-  // 4-Zone West-to-East Factory Spectrum:
+  // 4-Zone West-to-East Factory Spectrum seated on deep obsidian sea:
   // Outer West (X <= -3.0): Product Offering — emerald-teal (#34a87e)
   // Inner West (-3.0 < X < 0.0): Production Line — glacial cyan (#38a3c7)
   // Inner East (0.0 < X <= 3.0): R&D Lab — twilight indigo (#8168b8)
@@ -271,54 +268,52 @@ vec3 paletteOntology(float hNorm, float onto, float practice, float cover, float
   float productBand = 1.0 - smoothstep(-3.45, -2.55, worldX);
   float creativeBand = smoothstep(2.55, 3.45, worldX);
 
-  vec3 prodLineSea = vec3(0.022, 0.064, 0.112);
-  vec3 prodLineMid = vec3(0.155, 0.505, 0.665);
-  vec3 prodLineHi  = vec3(0.305, 0.725, 0.840);
+  vec3 prodLineSea = vec3(0.017, 0.044, 0.076);
+  vec3 prodLineMid = vec3(0.145, 0.485, 0.645);
+  vec3 prodLineHi  = vec3(0.295, 0.715, 0.835);
 
-  vec3 productSea  = vec3(0.018, 0.074, 0.072);
-  vec3 productMid  = vec3(0.135, 0.560, 0.445);
-  vec3 productHi   = vec3(0.285, 0.775, 0.605);
+  vec3 productSea  = vec3(0.015, 0.052, 0.054);
+  vec3 productMid  = vec3(0.130, 0.545, 0.435);
+  vec3 productHi   = vec3(0.275, 0.765, 0.595);
 
   vec3 westSea = mix(prodLineSea, productSea, productBand);
   vec3 westMid = mix(prodLineMid, productMid, productBand);
   vec3 westHi  = mix(prodLineHi,  productHi,  productBand);
-  vec3 westCol = mix(westSea, westMid, smoothstep(0.02, 0.46, hNorm) * 0.82 + cover * 0.24);
+  vec3 westCol = mix(westSea, westMid, smoothstep(0.02, 0.44, hNorm) * 0.84 + cover * 0.16);
   westCol = mix(westCol, westHi, smoothstep(0.24, 0.80, hNorm * 0.66 + practice * 0.46));
-  westCol += mix(vec3(0.04, 0.18, 0.22), vec3(0.05, 0.22, 0.15), productBand) * practice * smoothstep(0.08, 0.55, hNorm);
+  westCol += mix(vec3(0.04, 0.16, 0.20), vec3(0.05, 0.20, 0.14), productBand) * practice * smoothstep(0.08, 0.55, hNorm);
 
-  vec3 rndSea      = vec3(0.040, 0.042, 0.104);
-  vec3 rndMid      = vec3(0.345, 0.295, 0.610);
-  vec3 rndHi       = vec3(0.545, 0.475, 0.800);
+  vec3 rndSea      = vec3(0.026, 0.028, 0.072);
+  vec3 rndMid      = vec3(0.325, 0.275, 0.585);
+  vec3 rndHi       = vec3(0.525, 0.455, 0.780);
 
-  vec3 creativeSea = vec3(0.062, 0.040, 0.120);
-  vec3 creativeMid = vec3(0.505, 0.365, 0.755);
-  vec3 creativeHi  = vec3(0.715, 0.585, 0.945);
+  vec3 creativeSea = vec3(0.038, 0.026, 0.084);
+  vec3 creativeMid = vec3(0.485, 0.345, 0.735);
+  vec3 creativeHi  = vec3(0.700, 0.570, 0.935);
 
   vec3 eastSea = mix(rndSea, creativeSea, creativeBand);
   vec3 eastMid = mix(rndMid, creativeMid, creativeBand);
   vec3 eastHi  = mix(rndHi,  creativeHi,  creativeBand);
-  vec3 eastCol = mix(eastSea, eastMid, smoothstep(0.02, 0.48, hNorm) * 0.82 + cover * 0.24);
-  eastCol = mix(eastCol, eastHi, smoothstep(0.32, 0.86, hNorm));
+  vec3 eastCol = mix(eastSea, eastMid, smoothstep(0.02, 0.46, hNorm) * 0.84 + cover * 0.16);
+  eastCol = mix(eastCol, eastHi, smoothstep(0.30, 0.86, hNorm));
 
   vec3 zoned = mix(eastCol, westCol, onto);
-  // Lift legibility subtly under Light theme while preserving deep holographic contrast
   return mix(zoned, min(zoned * 1.12 + vec3(0.022, 0.030, 0.042), vec3(0.95)), lightTheme * 0.65);
 }
 
 vec3 paletteSimilarity(float hNorm, vec3 clusterCol, float cover, float kindWeight, float lightTheme) {
-  vec3 sea = mix(vec3(0.020, 0.036, 0.064), vec3(0.045, 0.064, 0.098), lightTheme * 0.55);
+  vec3 sea = mix(vec3(0.016, 0.029, 0.053), vec3(0.045, 0.064, 0.098), lightTheme * 0.55);
   float isVibrant = smoothstep(0.12, 0.55, kindWeight);
   float isFork = smoothstep(0.75, 0.98, kindWeight);
 
   // Quiet standalone repos recede in cool low-saturation slate; communities & copy-forks pop crisply
-  vec3 quietWash = mix(sea, clusterCol * 0.38, cover * 0.75);
-  vec3 quietMid = mix(quietWash, clusterCol * 0.62, smoothstep(0.04, 0.52, hNorm));
-  vec3 quietHi = mix(quietMid, clusterCol * 0.80, smoothstep(0.52, 0.92, hNorm));
+  vec3 quietWash = mix(sea, clusterCol * 0.36, cover * 0.72);
+  vec3 quietMid = mix(quietWash, clusterCol * 0.60, smoothstep(0.04, 0.52, hNorm));
+  vec3 quietHi = mix(quietMid, clusterCol * 0.78, smoothstep(0.52, 0.92, hNorm));
 
-  vec3 vividWash = mix(sea, clusterCol * 0.56, cover * 0.94);
+  vec3 vividWash = mix(sea, clusterCol * 0.52, cover * 0.90);
   vec3 vividMid = mix(vividWash, clusterCol * 0.94, smoothstep(0.03, 0.44, hNorm));
   vec3 vividHi = mix(vividMid, min(clusterCol * 1.18 + vec3(0.07), vec3(0.98)), smoothstep(0.44, 0.88, hNorm));
-  // Subtle warm golden lift on copy-fork twin summits
   vividHi = mix(vividHi, min(vividHi * 1.12 + vec3(0.08, 0.05, 0.01), vec3(0.99)), isFork * (0.35 + 0.55 * hNorm));
 
   vec3 base = mix(quietHi, vividHi, isVibrant);
@@ -326,7 +321,7 @@ vec3 paletteSimilarity(float hNorm, vec3 clusterCol, float cover, float kindWeig
 }
 
 void main() {
-  float hNorm = clamp(vHeight / 1.85, 0.0, 1.0);
+  float hNorm = clamp(vHeight / 2.15, 0.0, 1.0);
   vec3 N = normalize(vNormal);
   vec3 V = normalize(uCameraPos - vWorldPos);
   vec3 L = normalize(vec3(-0.35, 0.86, 0.42));
@@ -342,12 +337,12 @@ void main() {
     surfaceCol = paletteSimilarity(hNorm, vClusterCol, vPeakCover, vClusterKind, uLightTheme);
   }
 
-  float diff = clamp(dot(N, L) * 0.55 + 0.45, 0.26, 1.0);
-  float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.4);
+  float diff = clamp(dot(N, L) * 0.60 + 0.40, 0.22, 1.0);
+  float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.6);
   vec3 col = surfaceCol * diff;
 
   // Anti-aliased fwidth() minor & major topographic contour isolines
-  float contourFreq = 12.0;
+  float contourFreq = 11.5;
   float hScaled = vHeight * contourFreq;
   float hFrac = abs(fract(hScaled - 0.5) - 0.5);
   float hDeriv = max(fwidth(hScaled), 0.00055);
@@ -358,16 +353,16 @@ void main() {
   float hMajDeriv = max(fwidth(hMajScaled), 0.00055);
   float majorContour = 1.0 - smoothstep(0.0, hMajDeriv * 1.85, hMajFrac);
 
-  float hillMask = smoothstep(0.022, 0.105, vHeight);
+  float hillMask = smoothstep(0.028, 0.115, vHeight);
   float contourMask = clamp(minorContour * 0.56 + majorContour * 0.94, 0.0, 1.0) * hillMask;
 
   vec3 contourTint;
   if (uDrapeMode == 0) {
-    vec3 coolContour = mix(vec3(0.62, 0.54, 0.86), vec3(0.30, 0.82, 0.86), vOntology);
-    contourTint = mix(coolContour, vec3(0.92, 0.75, 0.42), smoothstep(0.42, 0.84, vDrift));
-    contourTint = mix(contourTint, vec3(0.94, 0.32, 0.34), smoothstep(0.48, 0.76, vSacred));
+    vec3 coolContour = mix(vec3(0.54, 0.48, 0.78), vec3(0.28, 0.78, 0.88), vOntology);
+    contourTint = mix(coolContour, vec3(0.88, 0.70, 0.36), smoothstep(0.48, 0.86, vDrift));
+    contourTint = mix(contourTint, vec3(0.95, 0.33, 0.35), smoothstep(0.50, 0.80, vSacred));
   } else if (uDrapeMode == 1) {
-    contourTint = mix(vec3(0.34, 0.66, 0.62), vec3(0.94, 0.80, 0.48), smoothstep(0.18, 0.70, vEntropy));
+    contourTint = mix(vec3(0.32, 0.64, 0.60), vec3(0.94, 0.80, 0.48), smoothstep(0.18, 0.70, vEntropy));
   } else if (uDrapeMode == 2) {
     float productBand = 1.0 - smoothstep(-3.45, -2.55, vWorldPos.x);
     float creativeBand = smoothstep(2.55, 3.45, vWorldPos.x);
@@ -376,14 +371,14 @@ void main() {
     contourTint = mix(eastContour, westContour, vOntology);
   } else {
     float isVibrant = smoothstep(0.12, 0.55, vClusterKind);
-    vec3 quietLine = vec3(0.42, 0.50, 0.64);
+    vec3 quietLine = vec3(0.40, 0.48, 0.62);
     vec3 vividLine = min(vClusterCol * 1.24 + vec3(0.10), vec3(0.99));
-    contourTint = mix(vec3(0.28, 0.40, 0.58), mix(quietLine, vividLine, isVibrant), vPeakCover);
+    contourTint = mix(vec3(0.24, 0.36, 0.54), mix(quietLine, vividLine, isVibrant), vPeakCover);
   }
 
-  float contourPower = (uDrapeMode == 3) ? 0.72 : 0.80;
+  float contourPower = (uDrapeMode == 3) ? 0.74 : 0.78;
   col += contourTint * contourMask * contourPower * (0.48 + 0.52 * vFilterVis);
-  col += contourTint * fresnel * (0.24 + 0.26 * hNorm) * 0.72;
+  col += contourTint * fresnel * (0.18 + 0.24 * hNorm) * 0.64;
 
   // Anti-aliased coordinate sea-floor grid
   vec2 gridUV = vWorldPos.xz * 1.5;
@@ -398,9 +393,9 @@ void main() {
   vec2 mLine = 1.0 - smoothstep(vec2(0.0), mDeriv * 1.6, mFrac);
   float majorGrid = max(mLine.x, mLine.y);
 
-  float floorFade = mix(1.0, 0.20, smoothstep(0.10, 0.88, vHeight));
-  vec3 gridCol = mix(vec3(0.28, 0.24, 0.46), vec3(0.13, 0.40, 0.52), vOntology);
-  col += gridCol * (fineGrid * 0.22 + majorGrid * 0.36) * floorFade;
+  float floorFade = mix(1.0, 0.18, smoothstep(0.10, 0.88, vHeight));
+  vec3 gridCol = mix(vec3(0.22, 0.20, 0.38), vec3(0.11, 0.34, 0.46), vOntology);
+  col += gridCol * (fineGrid * 0.20 + majorGrid * 0.34) * floorFade;
 
   // Primary floor meridian boundary at X = 0.0 (West Production/Product | East R&D/Creative)
   float xDeriv = max(fwidth(vWorldPos.x), 0.002);
@@ -439,20 +434,20 @@ void main() {
   // Localized Sacred Red summit beacon strictly on critical breaches / active faults / OTel errors
   // (gentler on Drape 4 Similarity so faulted repos retain their clear code-kinship community hue)
   if (vSacred > 0.01) {
-    float calmBreath = 0.84 + 0.16 * sin(uTime * 1.6);
-    float sacredStrength = (uDrapeMode == 3) ? 0.14 : 0.34;
-    col += vec3(0.898, 0.282, 0.302) * vSacred * smoothstep(0.18, 0.65, hNorm) * sacredStrength * calmBreath;
+    float calmBreath = 0.86 + 0.14 * sin(uTime * 1.6);
+    float sacredStrength = (uDrapeMode == 3) ? 0.12 : 0.20;
+    col += vec3(0.860, 0.235, 0.260) * vSacred * smoothstep(0.24, 0.72, hNorm) * sacredStrength * calmBreath;
   }
 
   col *= mix(0.28, 1.0, clamp(vFilterVis, 0.0, 1.0));
   col *= mix(1.0, 0.76, uDim3am);
 
   // Seamless elliptical horizon depth fog tuned to reach 1.000 before mesh boundaries
-  // and match exact WebGL clearColor across Graphite, 3 AM, and Light themes (zero rear seam)
+  // and match exact WebGL clearColor across Graphite (#04070d), 3 AM, and Light themes
   vec2 normEdge = vWorldPos.xz / vec2(6.9, 5.1);
   float edgeDist = length(normEdge);
   float horizonFog = smoothstep(0.78, 0.995, edgeDist);
-  vec3 darkClear = mix(vec3(0.0196, 0.0314, 0.0588), vec3(0.015, 0.022, 0.038), uDim3am);
+  vec3 darkClear = mix(vec3(0.0157, 0.0275, 0.0510), vec3(0.0120, 0.0190, 0.0330), uDim3am);
   vec3 fogBg = mix(darkClear, vec3(0.08, 0.11, 0.16), uLightTheme);
   col = mix(col, fogBg, horizonFog);
 

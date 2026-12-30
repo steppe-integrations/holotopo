@@ -186,8 +186,8 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         `TopBar must have 0px horizontal overflow at 1440x900, got ${tier0Audit.topbarOverflowX}px`
       );
       assert.ok(
-        tier0Audit.topbarHeight >= 52 && tier0Audit.topbarHeight <= 72,
-        `Expected comfortable 52-72px v2.4 TopBar, got ${tier0Audit.topbarHeight}px`
+        tier0Audit.topbarHeight >= 46 && tier0Audit.topbarHeight <= 72,
+        `Expected sleek 46-72px obsidian avionics TopBar, got ${tier0Audit.topbarHeight}px`
       );
       assert.match(tier0Audit.drape1Text, /1\s*Health/i, 'Drape 1 must read "1 Health"');
       assert.match(tier0Audit.drape2Text, /2\s*Volume/i, 'Drape 2 must read "2 Volume"');

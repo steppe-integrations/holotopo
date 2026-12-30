@@ -600,12 +600,11 @@ export class HoloTerrainEngine {
       const clusterKindWeight =
         simComm?.kind === 'copy_fork' ? 1.0 : simComm?.kind === 'cluster' ? 0.65 : 0.0;
       const rawElev = clamp(repo.elevation, 0.22, 1.95);
-      // Soft-knee ridge sculpting: give healthy repos clean terraced relief (0.30+)
-      // while shaping high-drift summits into broad monumental massifs (~1.52) instead of steep cones
-      const targetH =
-        rawElev <= 1.05
-          ? 0.30 + (rawElev - 0.22) * 0.85
-          : 1.01 + (rawElev - 1.05) * 0.56;
+      const normElev = clamp((rawElev - 0.32) / 1.6, 0, 1);
+      // Sculpted architectural relief: calm repos sit low (0.18..0.24) as crisp concentric island
+      // rings on the obsidian grid, mid repos form clean terraced foothills (0.36..0.48), and
+      // breached/faulted summits surge dramatically (1.62..2.08) with tight sculptural cones.
+      const targetH = 0.18 + Math.pow(normElev, 1.06) * 1.9;
 
       let targetFilter: number;
       if (tt.active && activeRepos.size > 0) {
@@ -624,9 +623,8 @@ export class HoloTerrainEngine {
       const targetEntropy01 = clamp(repo.entropyScore, 0, 1);
       const ontology01 = isOnto ? 1.0 : 0.0;
       const practice01 = clamp(repo.ontologyScore, 0, 1);
-      // Broad elevation-coupled Gaussian shoulders so adjacent repos form connected ranges
-      const baseSigma = repos.length <= 6 ? 0.84 : repos.length <= 18 ? 0.66 : 0.54;
-      const sigma = baseSigma + clamp((targetH - 0.30) / 1.25, 0, 1) * 0.22;
+      const countSigmaMul = repos.length <= 6 ? 1.15 : repos.length > 24 ? 0.88 : 1.0;
+      const sigma = (0.465 + Math.pow(normElev, 0.85) * 0.145) * countSigmaMul;
       const isHighlightedPeak = tt.active
         ? curr?.repoId === repo.id
         : repo.id === data.selectedRepoId;
@@ -741,10 +739,10 @@ export class HoloTerrainEngine {
   } {
     const optPx = clamp(10.6 + 0.00125 * this.cssW + 0.001 * this.cssH, 13.0, 16.0);
     const eff = (optPx / 13.3) * this.textScale;
-    const maxNamePx = clamp(12.2 + 0.0025 * this.cssW, 15.0, 19.0);
-    const namePx = clamp(12.5 * eff, 12.0, maxNamePx);
-    const tagPx = clamp(10.5 * eff, 10.5, maxNamePx * 0.84);
-    const seaPx = clamp(11.5 * eff, 11.0, 17.0);
+    const maxNamePx = clamp(11.6 + 0.0024 * this.cssW, 14.4, 18.0);
+    const namePx = clamp(11.6 * eff, 11.5, maxNamePx);
+    const tagPx = clamp(9.5 * eff, 9.5, maxNamePx * 0.8);
+    const seaPx = clamp(10.8 * eff, 10.5, 16.0);
     return { optPx, eff, maxNamePx, namePx, tagPx, seaPx };
   }
 
@@ -1321,9 +1319,9 @@ export class HoloTerrainEngine {
     if (isLight) {
       gl.clearColor(0.08, 0.11, 0.16, 1.0);
     } else if (this.scene.mode3am) {
-      gl.clearColor(0.015, 0.022, 0.038, 1.0);
+      gl.clearColor(0.012, 0.019, 0.033, 1.0);
     } else {
-      gl.clearColor(0.0196, 0.0314, 0.0588, 1.0);
+      gl.clearColor(0.0157, 0.0275, 0.051, 1.0);
     }
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 
@@ -2138,7 +2136,7 @@ export class HoloTerrainEngine {
   private renderFallback25D(ctx: CanvasRenderingContext2D): void {
     const W = this.cssW;
     const H = this.cssH;
-    ctx.fillStyle = this.scene?.mode3am ? '#080b12' : '#060a12';
+    ctx.fillStyle = this.scene?.mode3am ? '#030508' : '#04070d';
     ctx.fillRect(0, 0, W, H);
 
     ctx.strokeStyle = 'rgba(56, 163, 199, 0.10)';
@@ -2270,7 +2268,38 @@ export class HoloTerrainEngine {
     }
     const deferredLabels: DeferredLabel[] = [];
 
-    // PASS 1 (back-to-front): Draw 3D stepped plinths, 4 physical piles & standing Crew Pawns
+    const drawMicroPileTag = (
+      sx: number,
+      sy: number,
+      text: string,
+      fgColor: string,
+      borderColor: string,
+      lightMode: boolean
+    ): void => {
+      const px = 8.5;
+      ctx.save();
+      ctx.font = `700 ${px}px ${CANVAS_FONT_MONO}`;
+      const tw = ctx.measureText(text).width;
+      const bw = Math.ceil(tw + 6);
+      const bh = 12;
+      const bx = Math.round(sx - bw * 0.5);
+      const by = Math.round(sy - bh - 2);
+      drawRoundedRect(ctx, bx, by, bw, bh, 2);
+      ctx.fillStyle = lightMode ? 'rgba(255, 255, 255, 0.86)' : 'rgba(4, 9, 17, 0.82)';
+      ctx.fill();
+      ctx.strokeStyle = borderColor;
+      ctx.lineWidth = 0.7;
+      ctx.stroke();
+      ctx.fillStyle = fgColor;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, bx + bw * 0.5, by + bh * 0.5 + 0.5);
+      ctx.restore();
+    };
+
+    const isLightPass1 = this.scene.theme === 'light';
+
+    // PASS 1 (back-to-front): Draw stepped obsidian-glass plinths, delicate physical piles & worker pylons
     for (const { p, surfY } of sortedPeaks) {
       const repo = p.repo;
       const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
@@ -2282,10 +2311,22 @@ export class HoloTerrainEngine {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      const plinthW = 0.72 + (isOnto ? 0.07 : 0.0);
-      const plinthD = 0.58 + (isOnto ? 0.05 : 0.0);
-      const baseH = 0.075;
-      const capH = 0.048 + repo.ontologyScore * 0.045;
+      // Substance-scaled architectural footprint driven by commit history, milestones & ontology
+      const parcelScale = clamp(
+        0.86 +
+          Math.log10(1 + Math.max(0, repo.commitCount)) * 0.09 +
+          Math.min(6, repo.milestoneCount) * 0.025 +
+          clamp(repo.ontologyScore, 0, 1) * 0.1,
+        0.86,
+        1.14
+      );
+      const plinthW = (0.65 + (isOnto ? 0.04 : 0.0)) * parcelScale;
+      const plinthD = (0.51 + (isOnto ? 0.03 : 0.0)) * parcelScale;
+      const halfX = plinthW * 0.5;
+      const halfZ = plinthD * 0.5;
+      const baseH = 0.044;
+      const hasUpperStep = repo.ontologyScore >= 0.45 || repo.practices.length >= 2;
+      const capH = hasUpperStep ? 0.02 : 0.0;
       const simComm = this.similarityCommunities.get(repo.id);
       const isSimDrape = drapeMode === 'similarity';
       const activeRgb: [number, number, number] =
@@ -2295,10 +2336,10 @@ export class HoloTerrainEngine {
       const [cr, cg, cb] = activeRgb.map((v) => Math.round(v * 255));
       const isBuildup = !isSacred && (repo.dirtyFiles >= 5 || repo.branchCount > 3);
 
-      // Architectural outer parcel footprint polygon conformed to terrain slope
+      // Architectural outer parcel terrace outline seated crisply around the plinth base
       {
-        const hx = plinthW * 0.64;
-        const hz = plinthD * 0.64;
+        const hx = halfX * 1.15;
+        const hz = halfZ * 1.15;
         const corners: Array<[number, number]> = [
           [p.x - hx, p.z - hz],
           [p.x + hx, p.z - hz],
@@ -2307,7 +2348,9 @@ export class HoloTerrainEngine {
         ];
         const parcelPts: Array<{ sx: number; sy: number }> = [];
         for (const [cx, cz] of corners) {
-          const cy = evalSurfaceHeight(cx, cz, this.peakList) + 0.012;
+          const groundY = evalSurfaceHeight(cx, cz, this.peakList);
+          // Conform gently on rolling foothills, but stay terraced cleanly on steep summit tips
+          const cy = Math.max(groundY, surfY - 0.055) + 0.004;
           const sp = projectToScreen(cx, cy, cz, this.viewProjMat, W, H);
           if (sp && sp.visible) parcelPts.push(sp);
         }
@@ -2319,35 +2362,35 @@ export class HoloTerrainEngine {
           ctx.closePath();
           ctx.fillStyle = isSimDrape
             ? simComm?.kind === 'unique'
-              ? `rgba(${cr}, ${cg}, ${cb}, 0.08)`
-              : `rgba(${cr}, ${cg}, ${cb}, ${simComm?.kind === 'copy_fork' ? 0.17 : 0.13})`
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.06)`
+              : `rgba(${cr}, ${cg}, ${cb}, ${simComm?.kind === 'copy_fork' ? 0.14 : 0.10})`
             : isSacred
-            ? 'rgba(229, 72, 77, 0.09)'
+            ? 'rgba(229, 72, 77, 0.08)'
             : isOnto
-            ? 'rgba(56, 163, 199, 0.07)'
-            : 'rgba(129, 104, 184, 0.07)';
+            ? 'rgba(56, 163, 199, 0.05)'
+            : 'rgba(129, 104, 184, 0.05)';
           ctx.fill();
           ctx.strokeStyle = isSimDrape
             ? isSelected
-              ? 'rgba(56, 189, 248, 0.94)'
+              ? 'rgba(56, 189, 248, 0.92)'
               : simComm?.kind === 'copy_fork'
-              ? 'rgba(240, 168, 70, 0.92)'
+              ? 'rgba(240, 168, 70, 0.88)'
               : simComm?.kind === 'cluster'
-              ? `rgba(${cr}, ${cg}, ${cb}, 0.78)`
-              : 'rgba(100, 116, 139, 0.45)'
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.72)`
+              : 'rgba(100, 116, 139, 0.38)'
             : isSacred
-            ? 'rgba(229, 72, 77, 0.85)'
+            ? 'rgba(229, 72, 77, 0.82)'
             : isSelected
-            ? 'rgba(56, 189, 248, 0.92)'
+            ? 'rgba(56, 189, 248, 0.90)'
             : isHovered
-            ? 'rgba(148, 210, 232, 0.82)'
+            ? 'rgba(148, 210, 232, 0.76)'
             : isBuildup
-            ? 'rgba(217, 155, 56, 0.65)'
+            ? 'rgba(217, 155, 56, 0.56)'
             : isOnto
-            ? 'rgba(56, 163, 199, 0.48)'
-            : 'rgba(148, 126, 204, 0.48)';
+            ? 'rgba(56, 163, 199, 0.40)'
+            : 'rgba(148, 126, 204, 0.40)';
           ctx.lineWidth =
-            isSelected || (isSimDrape ? simComm?.kind === 'copy_fork' : isSacred) ? 1.5 : 1.0;
+            isSelected || (isSimDrape ? simComm?.kind === 'copy_fork' : isSacred) ? 1.3 : 0.85;
           if ((isSimDrape && simComm?.kind === 'unique') || (!isSimDrape && !isOnto && !isSacred)) {
             ctx.setLineDash([4, 3]);
           }
@@ -2357,69 +2400,92 @@ export class HoloTerrainEngine {
         }
       }
 
+      // Translucent obsidian-glass stepped plinth colors with bright specular top rim
       const plinthTop = isSimDrape
         ? simComm?.kind === 'copy_fork'
-          ? 'rgba(92, 62, 16, 0.68)'
+          ? 'rgba(84, 56, 16, 0.58)'
           : simComm?.kind === 'cluster'
-          ? `rgba(${cr}, ${cg}, ${cb}, 0.36)`
-          : 'rgba(34, 44, 62, 0.50)'
+          ? `rgba(${cr}, ${cg}, ${cb}, 0.30)`
+          : 'rgba(28, 37, 52, 0.44)'
         : isSacred
-        ? 'rgba(54, 21, 27, 0.72)'
+        ? 'rgba(54, 18, 24, 0.62)'
         : isBuildup
-        ? 'rgba(82, 56, 22, 0.60)'
+        ? 'rgba(62, 43, 18, 0.52)'
         : isSelected
-        ? 'rgba(23, 56, 78, 0.68)'
+        ? 'rgba(22, 54, 76, 0.60)'
         : isOnto
-        ? 'rgba(18, 44, 62, 0.58)'
-        : 'rgba(34, 28, 58, 0.56)';
+        ? 'rgba(18, 39, 58, 0.52)'
+        : 'rgba(29, 25, 48, 0.48)';
       const plinthSideA = isSimDrape
         ? simComm?.kind === 'copy_fork'
-          ? 'rgba(56, 38, 11, 0.86)'
+          ? 'rgba(48, 32, 10, 0.78)'
           : simComm?.kind === 'cluster'
-          ? `rgba(${Math.round(cr * 0.42)}, ${Math.round(cg * 0.42)}, ${Math.round(cb * 0.42)}, 0.84)`
-          : 'rgba(20, 27, 39, 0.80)'
+          ? `rgba(${Math.round(cr * 0.38)}, ${Math.round(cg * 0.38)}, ${Math.round(cb * 0.38)}, 0.76)`
+          : 'rgba(16, 22, 33, 0.74)'
         : isSacred
-        ? 'rgba(34, 13, 17, 0.86)'
+        ? 'rgba(32, 11, 15, 0.80)'
+        : isBuildup
+        ? 'rgba(38, 26, 11, 0.74)'
         : isOnto
-        ? 'rgba(12, 29, 44, 0.80)'
-        : 'rgba(22, 18, 40, 0.78)';
+        ? 'rgba(10, 24, 38, 0.74)'
+        : 'rgba(18, 15, 33, 0.72)';
       const plinthSideB = isSimDrape
         ? simComm?.kind === 'copy_fork'
-          ? 'rgba(38, 26, 8, 0.90)'
+          ? 'rgba(32, 22, 7, 0.84)'
           : simComm?.kind === 'cluster'
-          ? `rgba(${Math.round(cr * 0.30)}, ${Math.round(cg * 0.30)}, ${Math.round(cb * 0.30)}, 0.88)`
-          : 'rgba(13, 18, 28, 0.86)'
+          ? `rgba(${Math.round(cr * 0.26)}, ${Math.round(cg * 0.26)}, ${Math.round(cb * 0.26)}, 0.82)`
+          : 'rgba(11, 15, 24, 0.80)'
         : isSacred
-        ? 'rgba(24, 9, 12, 0.90)'
+        ? 'rgba(22, 8, 11, 0.86)'
+        : isBuildup
+        ? 'rgba(26, 18, 8, 0.80)'
         : isOnto
-        ? 'rgba(8, 20, 32, 0.86)'
-        : 'rgba(15, 12, 28, 0.84)';
+        ? 'rgba(7, 17, 28, 0.80)'
+        : 'rgba(12, 10, 24, 0.78)';
       const plinthStroke = isSimDrape
         ? isSelected
-          ? 'rgba(56, 189, 248, 0.94)'
-          : isHovered
-          ? 'rgba(125, 211, 252, 0.86)'
+          ? 'rgba(56, 189, 248, 0.86)'
           : simComm?.kind === 'copy_fork'
-          ? 'rgba(240, 168, 70, 0.94)'
+          ? 'rgba(240, 168, 70, 0.74)'
           : simComm?.kind === 'cluster'
-          ? `rgba(${cr}, ${cg}, ${cb}, 0.82)`
-          : 'rgba(100, 116, 139, 0.52)'
+          ? `rgba(${cr}, ${cg}, ${cb}, 0.56)`
+          : 'rgba(100, 116, 139, 0.38)'
         : isSacred
-        ? 'rgba(229, 72, 77, 0.90)'
+        ? 'rgba(229, 72, 77, 0.68)'
         : isSelected
-        ? 'rgba(56, 189, 248, 0.92)'
+        ? 'rgba(56, 189, 248, 0.84)'
         : isHovered
-        ? 'rgba(125, 211, 252, 0.80)'
+        ? 'rgba(125, 211, 252, 0.68)'
         : isBuildup
-        ? 'rgba(228, 177, 101, 0.66)'
+        ? 'rgba(212, 148, 58, 0.50)'
         : isOnto
-        ? 'rgba(68, 178, 212, 0.56)'
-        : 'rgba(152, 132, 210, 0.56)';
+        ? 'rgba(56, 163, 199, 0.42)'
+        : 'rgba(139, 118, 196, 0.42)';
+      const plinthStrokeTop = isSimDrape
+        ? isSelected
+          ? 'rgba(125, 211, 252, 0.96)'
+          : simComm?.kind === 'copy_fork'
+          ? 'rgba(253, 212, 128, 0.94)'
+          : simComm?.kind === 'cluster'
+          ? `rgba(${Math.min(255, cr + 55)}, ${Math.min(255, cg + 55)}, ${Math.min(255, cb + 55)}, 0.86)`
+          : 'rgba(148, 163, 184, 0.58)'
+        : isSacred
+        ? 'rgba(252, 146, 150, 0.94)'
+        : isSelected
+        ? 'rgba(125, 211, 252, 0.96)'
+        : isHovered
+        ? 'rgba(186, 230, 253, 0.88)'
+        : isBuildup
+        ? 'rgba(242, 196, 116, 0.84)'
+        : isOnto
+        ? 'rgba(125, 211, 252, 0.78)'
+        : 'rgba(192, 176, 242, 0.74)';
 
+      const plinthBaseY = surfY - 0.016;
       const baseBox = drawProjectedBox3D(
         ctx,
         p.x,
-        surfY - 0.024,
+        plinthBaseY,
         p.z,
         plinthW,
         baseH,
@@ -2433,71 +2499,130 @@ export class HoloTerrainEngine {
           sideA: plinthSideA,
           sideB: plinthSideB,
           stroke: plinthStroke,
-          lineWidth: isSelected ? 1.4 : 0.95,
+          strokeTop: plinthStrokeTop,
+          lineWidth: isSelected ? 1.15 : 0.75,
+          lineWidthTop: isSelected || isSacred ? 1.2 : 0.9,
         }
       );
-      const capBox = drawProjectedBox3D(
-        ctx,
-        p.x,
-        surfY - 0.024 + baseH,
-        p.z,
-        plinthW * 0.85,
-        capH,
-        plinthD * 0.85,
-        this.camEye,
-        this.viewProjMat,
-        W,
-        H,
-        {
-          top: plinthTop,
-          sideA: plinthSideA,
-          sideB: plinthSideB,
-          stroke: plinthStroke,
-          lineWidth: isSelected ? 1.3 : 0.85,
-        }
-      );
+
+      let capBox = baseBox;
+      if (hasUpperStep) {
+        capBox =
+          drawProjectedBox3D(
+            ctx,
+            p.x,
+            plinthBaseY + baseH,
+            p.z,
+            halfX * 1.54,
+            capH,
+            halfZ * 1.54,
+            this.camEye,
+            this.viewProjMat,
+            W,
+            H,
+            {
+              top: plinthTop,
+              sideA: plinthSideA,
+              sideB: plinthSideB,
+              stroke: plinthStroke,
+              strokeTop: plinthStrokeTop,
+              lineWidth: isSelected ? 1.05 : 0.7,
+              lineWidthTop: isSelected || isSacred ? 1.15 : 0.85,
+            }
+          ) ?? baseBox;
+      }
 
       let plotRect: ScreenRect | null = mergeRect(baseBox?.rect ?? null, capBox?.rect ?? null);
-      const deckY = surfY - 0.024 + baseH + capH;
+      const deckY = plinthBaseY + baseH + capH;
 
-      // Pile 1: Worktrees / Branches
-      const wtStacks = clamp(
-        repo.worktreeCount + (repo.branchCount > 1 ? Math.min(4, repo.branchCount - 1) : 0),
+      // Pile 1 (back-left bay): Delicate multi-column titanium/brass micro-crates (Worktrees & Branches)
+      const wtCount = clamp(
+        repo.worktreeCount + (repo.branchCount > 1 ? Math.min(6, repo.branchCount - 1) : 0),
         0,
-        5
+        12
       );
-      if (wtStacks > 0) {
+      if (wtCount > 0) {
         let pileRect: ScreenRect | null = null;
         let lastZ = 1;
+        let topAnchor: { sx: number; sy: number } | null = null;
         const branchBreach = repo.branchCount > 3;
-        for (let s = 0; s < wtStacks; s++) {
-          const isTopBreach = branchBreach && s === wtStacks - 1;
+        const maxPerCol = 4;
+        const cols = Math.min(3, Math.ceil(wtCount / maxPerCol));
+        const crateW = 0.078;
+        const crateH = 0.048;
+        const crateD = 0.074;
+        const crateStepH = 0.054;
+        const bayX0 = p.x - halfX * 0.56;
+        const bayZ0 = p.z - halfZ * 0.44;
+
+        for (let idx = 0; idx < wtCount; idx++) {
+          const col = idx % cols;
+          const row = Math.floor(idx / cols);
+          const cx = bayX0 + col * 0.088;
+          const cz = bayZ0 + (col % 2) * 0.022;
+          const cy = deckY + row * crateStepH;
+          const isTopBreach = branchBreach && idx === wtCount - 1;
+          const isWtCrate = idx < repo.worktreeCount;
           const b = drawProjectedBox3D(
             ctx,
-            p.x - 0.21,
-            deckY + s * 0.075,
-            p.z - 0.14,
-            0.15,
-            0.068,
-            0.13,
+            cx,
+            cy,
+            cz,
+            crateW,
+            crateH,
+            crateD,
             this.camEye,
             this.viewProjMat,
             W,
             H,
             isTopBreach
-              ? { top: '#e5484d', sideA: '#b33438', sideB: '#8e272a', stroke: '#f28b8e', lineWidth: 0.9 }
+              ? {
+                  top: '#e5484d',
+                  sideA: '#b33438',
+                  sideB: '#862326',
+                  stroke: 'rgba(242, 139, 142, 0.55)',
+                  strokeTop: '#fecdd3',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.9,
+                }
+              : isWtCrate
+              ? {
+                  top: '#c9a66b',
+                  sideA: '#8b6e3e',
+                  sideB: '#664f2b',
+                  stroke: 'rgba(222, 192, 136, 0.36)',
+                  strokeTop: 'rgba(248, 228, 184, 0.85)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.8,
+                }
               : {
-                  top: '#7ca2c4',
-                  sideA: '#4c6d8c',
-                  sideB: '#3b5670',
-                  stroke: 'rgba(180,210,235,0.45)',
-                  lineWidth: 0.7,
+                  top: '#8fb4d4',
+                  sideA: '#4e6f8e',
+                  sideB: '#38526b',
+                  stroke: 'rgba(156, 194, 226, 0.34)',
+                  strokeTop: 'rgba(214, 236, 252, 0.82)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.8,
                 }
           );
           if (b) {
             pileRect = mergeRect(pileRect, b.rect);
             lastZ = Math.min(lastZ, b.ndcZ);
+            if (!topAnchor || b.topCenter.sy < topAnchor.sy) {
+              topAnchor = b.topCenter;
+            }
           }
+        }
+        if (topAnchor && (repo.worktreeCount >= 2 || branchBreach)) {
+          const wtLabel = repo.worktreeCount >= 2 ? `${repo.worktreeCount} WT` : `${repo.branchCount} BR`;
+          drawMicroPileTag(
+            topAnchor.sx,
+            topAnchor.sy,
+            wtLabel,
+            branchBreach ? (isLightPass1 ? '#b91c1c' : '#fda4af') : isLightPass1 ? '#92400e' : '#e6c88e',
+            branchBreach ? 'rgba(229, 72, 77, 0.72)' : 'rgba(201, 166, 107, 0.55)',
+            isLightPass1
+          );
         }
         if (pileRect) {
           plotRect = mergeRect(plotRect, pileRect);
@@ -2515,43 +2640,75 @@ export class HoloTerrainEngine {
         }
       }
 
-      // Pile 2: Dirty / Hygiene Leaks
+      // Pile 2 (back-right bay): Thin flat staggered ochre drafting slabs (Dirty / Hygiene)
       const hygieneBreach = repo.guardrails.some((g) => g.id === 'hygiene_clean' && !g.passed);
       const dirtyStacks = clamp(
-        (repo.dirtyFiles > 0 ? Math.ceil(repo.dirtyFiles / 2) : 0) + (hygieneBreach ? 2 : 0),
+        (repo.dirtyFiles > 0 ? Math.min(7, Math.max(1, Math.ceil(repo.dirtyFiles / 2))) : 0) +
+          (hygieneBreach ? 2 : 0),
         0,
-        5
+        9
       );
       if (dirtyStacks > 0) {
         let pileRect: ScreenRect | null = null;
         let lastZ = 1;
+        let topAnchor: { sx: number; sy: number } | null = null;
+        const slabW = 0.132;
+        const slabH = 0.02;
+        const slabD = 0.112;
+        const slabStepH = 0.025;
+        const dirtyX = p.x + halfX * 0.34;
+        const dirtyZ = p.z - halfZ * 0.42;
+
         for (let s = 0; s < dirtyStacks; s++) {
+          const jogX = (s % 2 === 0 ? -1 : 1) * 0.008;
+          const jogZ = ((s % 3) - 1) * 0.006;
           const b = drawProjectedBox3D(
             ctx,
-            p.x - 0.21,
-            deckY + s * 0.06,
-            p.z + 0.14,
-            0.16,
-            0.052,
-            0.14,
+            dirtyX + jogX,
+            deckY + s * slabStepH,
+            dirtyZ + jogZ,
+            slabW,
+            slabH,
+            slabD,
             this.camEye,
             this.viewProjMat,
             W,
             H,
             hygieneBreach
-              ? { top: '#e5484d', sideA: '#b33438', sideB: '#8e272a', stroke: '#f28b8e', lineWidth: 0.9 }
+              ? {
+                  top: '#e5484d',
+                  sideA: '#b33438',
+                  sideB: '#862326',
+                  stroke: 'rgba(242, 139, 142, 0.48)',
+                  strokeTop: '#fecdd3',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.85,
+                }
               : {
                   top: '#d4943a',
-                  sideA: '#9e6a23',
-                  sideB: '#7a5118',
-                  stroke: 'rgba(237,209,138,0.45)',
-                  lineWidth: 0.7,
+                  sideA: '#9a6820',
+                  sideB: '#734c15',
+                  stroke: 'rgba(235, 196, 122, 0.36)',
+                  strokeTop: 'rgba(252, 226, 168, 0.86)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.8,
                 }
           );
           if (b) {
             pileRect = mergeRect(pileRect, b.rect);
             lastZ = Math.min(lastZ, b.ndcZ);
+            topAnchor = b.topCenter;
           }
+        }
+        if (topAnchor && repo.dirtyFiles >= 5) {
+          drawMicroPileTag(
+            topAnchor.sx,
+            topAnchor.sy,
+            `${repo.dirtyFiles}D`,
+            hygieneBreach ? (isLightPass1 ? '#b91c1c' : '#fda4af') : isLightPass1 ? '#b45309' : '#f5c56b',
+            hygieneBreach ? 'rgba(229, 72, 77, 0.72)' : 'rgba(212, 148, 58, 0.62)',
+            isLightPass1
+          );
         }
         if (pileRect) {
           plotRect = mergeRect(plotRect, pileRect);
@@ -2569,36 +2726,56 @@ export class HoloTerrainEngine {
         }
       }
 
-      // Pile 3: Unpushed / Stale Drift
-      const driftStacks = clamp(repo.unpushedCommits + (repo.staleBranchCount > 0 ? 1 : 0), 0, 4);
+      // Pile 3 (front-right bay): Sleek thin stacked teal coins (Unpushed / Drift)
+      const driftStacks = clamp(repo.unpushedCommits + (repo.staleBranchCount > 0 ? 1 : 0), 0, 6);
       if (driftStacks > 0) {
         let pileRect: ScreenRect | null = null;
         let lastZ = 1;
+        let topAnchor: { sx: number; sy: number } | null = null;
+        const coinR = 0.046;
+        const coinH = 0.02;
+        const coinStepH = 0.025;
+        const coinX = p.x + halfX * 0.38;
+        const coinZ = p.z + halfZ * 0.24;
+
         for (let s = 0; s < driftStacks; s++) {
           const d = drawProjectedDisc3D(
             ctx,
-            p.x + 0.20,
-            deckY + s * 0.06,
-            p.z - 0.14,
-            0.088,
-            0.054,
-            0.088,
+            coinX,
+            deckY + s * coinStepH,
+            coinZ,
+            coinR,
+            coinH,
+            coinR,
             this.camEye,
             this.viewProjMat,
             W,
             H,
             {
-              top: '#38a3c7',
-              sideA: '#236e88',
-              sideB: '#1b556b',
-              stroke: 'rgba(103,189,217,0.48)',
-              lineWidth: 0.7,
+              top: '#47b8d8',
+              sideA: '#24718b',
+              sideB: '#185368',
+              stroke: 'rgba(116, 204, 230, 0.38)',
+              strokeTop: 'rgba(196, 242, 255, 0.90)',
+              lineWidth: 0.65,
+              lineWidthTop: 0.85,
             }
           );
           if (d) {
             pileRect = mergeRect(pileRect, d.rect);
             lastZ = Math.min(lastZ, d.ndcZ);
+            topAnchor = d.topCenter;
           }
+        }
+        if (topAnchor && repo.unpushedCommits >= 1) {
+          drawMicroPileTag(
+            topAnchor.sx,
+            topAnchor.sy,
+            `↑${repo.unpushedCommits}`,
+            isLightPass1 ? '#0369a1' : '#7dd3fc',
+            'rgba(71, 184, 216, 0.62)',
+            isLightPass1
+          );
         }
         if (pileRect) {
           plotRect = mergeRect(plotRect, pileRect);
@@ -2614,46 +2791,173 @@ export class HoloTerrainEngine {
         }
       }
 
-      // Pile 4: Commit Milestones
-      const milestoneH = clamp(
-        0.10 + repo.milestoneCount * 0.065 + Math.min(0.12, repo.commitCount * 0.012),
-        0.12,
-        0.42
-      );
-      const pinBox = drawProjectedBox3D(
-        ctx,
-        p.x + 0.20,
-        deckY,
-        p.z + 0.14,
-        0.082,
-        milestoneH,
-        0.082,
-        this.camEye,
-        this.viewProjMat,
-        W,
-        H,
-        {
-          top: '#5dc49c',
-          sideA: '#2d8a68',
-          sideB: '#21694f',
-          stroke: 'rgba(93,196,156,0.55)',
-          lineWidth: 0.75,
+      // Pile 4 (front plinth rim): Row of 3-6 delicate miniature commit pins + faceted milestone monolith spires
+      {
+        interface PinSpec {
+          isMilestone: boolean;
+          fresh: boolean;
+          heightScale: number;
         }
-      );
-      if (pinBox) {
-        plotRect = mergeRect(plotRect, pinBox.rect);
-        nextHits.push({
-          kind: 'pile',
-          repoId: repo.id,
-          pileKind: 'milestones',
-          rect: padRect(pinBox.rect, 3)!,
-          ndcZ: pinBox.ndcZ - 0.002,
-          reticleL1: `${repo.name} · Milestones & Commits`,
-          reticleL2: `${repo.milestoneCount} milestones · ${repo.commitCount} commits across ${repo.sessionCount} sessions`,
-        });
+        const pinSpecs: PinSpec[] = [];
+        const recents = repo.recentCommits ?? [];
+        for (let ci = 0; ci < Math.min(6, recents.length); ci++) {
+          const rc = recents[ci];
+          pinSpecs.push({
+            isMilestone: Boolean(rc.isMilestone),
+            fresh: rc.ageHours <= 24,
+            heightScale: rc.ageHours <= 12 ? 1.18 : rc.ageHours <= 48 ? 1.0 : 0.86,
+          });
+        }
+        const desiredCount = clamp(
+          Math.max(pinSpecs.length, 3 + Math.min(3, Math.floor(repo.commitCount / 14))),
+          3,
+          6
+        );
+        const targetMilestones = clamp(
+          Math.max(
+            pinSpecs.filter((x) => x.isMilestone).length,
+            repo.milestoneCount > 0 ? Math.min(2, repo.milestoneCount) : 0
+          ),
+          0,
+          2
+        );
+        while (pinSpecs.length < desiredCount) {
+          const curIdx = pinSpecs.length;
+          const existingMs = pinSpecs.filter((x) => x.isMilestone).length;
+          const makeMs =
+            existingMs < targetMilestones &&
+            (curIdx === 1 || curIdx === desiredCount - 1);
+          pinSpecs.push({
+            isMilestone: makeMs,
+            fresh: curIdx < Math.min(desiredCount, repo.commitsLast24h),
+            heightScale: 0.9 + ((curIdx * 37) % 10) * 0.025,
+          });
+        }
+        // Guarantee at least one milestone monolith spire when repo has milestones
+        if (targetMilestones > 0 && !pinSpecs.some((x) => x.isMilestone)) {
+          pinSpecs[pinSpecs.length - 1].isMilestone = true;
+        }
+
+        let pinRect: ScreenRect | null = null;
+        let pinZ = 1;
+        const rimZ = p.z + halfZ * 0.62;
+        const spanLeft = p.x - halfX * 0.64;
+        const spanRight = p.x + halfX * 0.16;
+        const nPins = pinSpecs.length;
+
+        for (let pi = 0; pi < nPins; pi++) {
+          const spec = pinSpecs[pi];
+          const frac = nPins > 1 ? pi / (nPins - 1) : 0.5;
+          const px = spanLeft + (spanRight - spanLeft) * frac;
+          if (spec.isMilestone) {
+            const shaftH = 0.125 * spec.heightScale;
+            const shaft = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY,
+              rimZ,
+              0.042,
+              shaftH,
+              0.042,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              {
+                top: '#6ee7b7',
+                sideA: '#257d5e',
+                sideB: '#195a43',
+                stroke: 'rgba(110, 231, 183, 0.42)',
+                strokeTop: '#d1fae5',
+                lineWidth: 0.65,
+                lineWidthTop: 0.85,
+              }
+            );
+            const crown = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY + shaftH,
+              rimZ,
+              0.026,
+              0.026,
+              0.026,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              {
+                top: '#f4ce82',
+                sideA: '#b88332',
+                sideB: '#875f21',
+                stroke: 'rgba(244, 206, 130, 0.50)',
+                strokeTop: '#fef3c7',
+                lineWidth: 0.6,
+                lineWidthTop: 0.85,
+              }
+            );
+            if (shaft) {
+              pinRect = mergeRect(pinRect, shaft.rect);
+              pinZ = Math.min(pinZ, shaft.ndcZ);
+            }
+            if (crown) {
+              pinRect = mergeRect(pinRect, crown.rect);
+              pinZ = Math.min(pinZ, crown.ndcZ);
+            }
+          } else {
+            const pinH = 0.056 * spec.heightScale;
+            const pin = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY,
+              rimZ,
+              0.032,
+              pinH,
+              0.032,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              spec.fresh
+                ? {
+                    top: '#5eead4',
+                    sideA: '#1d8a72',
+                    sideB: '#146654',
+                    stroke: 'rgba(94, 234, 212, 0.40)',
+                    strokeTop: '#ccfbf1',
+                    lineWidth: 0.6,
+                    lineWidthTop: 0.8,
+                  }
+                : {
+                    top: '#60a5c8',
+                    sideA: '#2e5d78',
+                    sideB: '#204459',
+                    stroke: 'rgba(125, 192, 224, 0.36)',
+                    strokeTop: '#bae6fd',
+                    lineWidth: 0.6,
+                    lineWidthTop: 0.75,
+                  }
+            );
+            if (pin) {
+              pinRect = mergeRect(pinRect, pin.rect);
+              pinZ = Math.min(pinZ, pin.ndcZ);
+            }
+          }
+        }
+        if (pinRect) {
+          plotRect = mergeRect(plotRect, pinRect);
+          nextHits.push({
+            kind: 'pile',
+            repoId: repo.id,
+            pileKind: 'milestones',
+            rect: padRect(pinRect, 3)!,
+            ndcZ: pinZ - 0.002,
+            reticleL1: `${repo.name} · Milestones & Commits`,
+            reticleL2: `${repo.milestoneCount} milestones · ${repo.commitCount} commits across ${repo.sessionCount} sessions`,
+          });
+        }
       }
 
-      // Standing 3D Crew Pawns (Progress Feed — tapered figure on plinth shoulder)
+      // Standing 3D Architectural Worker Pylons + Grounded Subagent Mini-Cubes (Progress Feed)
       const crewAgents = repo.crew?.agents ?? [];
       if (crewAgents.length > 0) {
         const visibleCrew = crewAgents.slice(0, 4);
@@ -2663,102 +2967,283 @@ export class HoloTerrainEngine {
 
         for (let idx = 0; idx < visibleCrew.length; idx++) {
           const ag = visibleCrew[idx];
-          const px = p.x + 0.35 + (idx >= 2 ? 0.09 : 0.0);
-          const pz = p.z - 0.09 + (idx % 2) * 0.18;
-          const colors =
-            ag.status === 'active'
+          const px = p.x + halfX * 0.88 + (idx >= 2 ? 0.11 : 0.0);
+          const pz = p.z - 0.10 + (idx % 2) * 0.21;
+          const actScale = ag.status === 'active' ? 1.08 : ag.status === 'recent' ? 0.9 : 0.72;
+          const isIdle = ag.status === 'idle';
+          const isActive = ag.status === 'active';
+
+          // Deterministic architectural pylon style (0: stepped brass tower, 1: emerald cube column, 2: crowned cyan pylon)
+          let styleHash = idx;
+          const keyStr = `${ag.role || ''}:${ag.canonicalName || ag.name || ''}`;
+          for (let hi = 0; hi < keyStr.length; hi++) {
+            styleHash = (styleHash * 31 + keyStr.charCodeAt(hi)) % 997;
+          }
+          const pylonStyle = styleHash % 3;
+
+          if (pylonStyle === 0) {
+            // Style 0: Two-tier stepped warm-brass tower
+            const loH = 0.082 * actScale;
+            const hiH = 0.068 * actScale;
+            const loCol = isIdle
               ? {
-                  top: '#34d399',
-                  sideA: '#10b981',
-                  sideB: '#059669',
-                  stroke: '#a7f3d0',
-                  head: '#34d399',
-                  halo: 'rgba(52, 211, 153, 0.35)',
-                }
-              : ag.status === 'recent'
-              ? {
-                  top: '#38bdf8',
-                  sideA: '#0ea5e9',
-                  sideB: '#0284c7',
-                  stroke: '#bae6fd',
-                  head: '#38bdf8',
-                  halo: 'rgba(56, 189, 248, 0.28)',
+                  top: '#788496',
+                  sideA: '#4e5868',
+                  sideB: '#38404d',
+                  stroke: 'rgba(148,163,184,0.34)',
+                  strokeTop: 'rgba(203,213,225,0.68)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.8,
                 }
               : {
+                  top: '#e2b669',
+                  sideA: '#a37832',
+                  sideB: '#7a5822',
+                  stroke: 'rgba(232,196,128,0.40)',
+                  strokeTop: isActive ? '#fef3c7' : 'rgba(248,224,168,0.86)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.85,
+                };
+            const lo = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY,
+              pz,
+              0.076,
+              loH,
+              0.076,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              loCol
+            );
+            const hi = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY + loH,
+              pz,
+              0.05,
+              hiH,
+              0.05,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              loCol
+            );
+            if (lo) {
+              crewRect = mergeRect(crewRect, lo.rect);
+              crewZ = Math.min(crewZ, lo.ndcZ);
+            }
+            if (hi) {
+              crewRect = mergeRect(crewRect, hi.rect);
+              crewZ = Math.min(crewZ, hi.ndcZ);
+              lastAnchor = hi.topCenter;
+            }
+          } else if (pylonStyle === 1) {
+            // Style 1: Crisp emerald cube column
+            const baseColH = 0.032 * actScale;
+            const shaftH = 0.116 * actScale;
+            const emCol = isIdle
+              ? {
                   top: '#64748b',
                   sideA: '#475569',
                   sideB: '#334155',
-                  stroke: '#94a3b8',
-                  head: '#64748b',
-                  halo: null,
+                  stroke: 'rgba(148,163,184,0.34)',
+                  strokeTop: 'rgba(203,213,225,0.68)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.8,
+                }
+              : {
+                  top: '#4ade9c',
+                  sideA: '#178a61',
+                  sideB: '#106647',
+                  stroke: 'rgba(110,231,183,0.42)',
+                  strokeTop: isActive ? '#d1fae5' : 'rgba(167,243,208,0.88)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.85,
                 };
-
-          const torso = drawProjectedBox3D(
-            ctx,
-            px,
-            deckY,
-            pz,
-            0.058,
-            0.135,
-            0.058,
-            this.camEye,
-            this.viewProjMat,
-            W,
-            H,
-            {
-              top: colors.top,
-              sideA: colors.sideA,
-              sideB: colors.sideB,
-              stroke: colors.stroke,
-              lineWidth: 0.75,
+            const baseCol = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY,
+              pz,
+              0.068,
+              baseColH,
+              0.068,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              emCol
+            );
+            const shaft = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY + baseColH,
+              pz,
+              0.056,
+              shaftH,
+              0.056,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              emCol
+            );
+            if (baseCol) {
+              crewRect = mergeRect(crewRect, baseCol.rect);
+              crewZ = Math.min(crewZ, baseCol.ndcZ);
             }
-          );
-          if (torso) {
-            crewRect = mergeRect(crewRect, torso.rect);
-            crewZ = Math.min(crewZ, torso.ndcZ);
+            if (shaft) {
+              crewRect = mergeRect(crewRect, shaft.rect);
+              crewZ = Math.min(crewZ, shaft.ndcZ);
+              lastAnchor = shaft.topCenter;
+            }
+          } else {
+            // Style 2: Tall crowned cyan pylon
+            const baseH2 = 0.038 * actScale;
+            const shaftH2 = 0.102 * actScale;
+            const crownH2 = 0.026 * actScale;
+            const cyCol = isIdle
+              ? {
+                  top: '#64748b',
+                  sideA: '#475569',
+                  sideB: '#334155',
+                  stroke: 'rgba(148,163,184,0.34)',
+                  strokeTop: 'rgba(203,213,225,0.68)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.8,
+                }
+              : {
+                  top: '#52c8ec',
+                  sideA: '#1d7ba0',
+                  sideB: '#145a78',
+                  stroke: 'rgba(125,211,252,0.42)',
+                  strokeTop: isActive ? '#e0f2fe' : 'rgba(186,230,253,0.88)',
+                  lineWidth: 0.65,
+                  lineWidthTop: 0.85,
+                };
+            const baseP = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY,
+              pz,
+              0.066,
+              baseH2,
+              0.066,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              cyCol
+            );
+            const shaftP = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY + baseH2,
+              pz,
+              0.044,
+              shaftH2,
+              0.044,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              cyCol
+            );
+            const crownP = drawProjectedBox3D(
+              ctx,
+              px,
+              deckY + baseH2 + shaftH2,
+              pz,
+              0.054,
+              crownH2,
+              0.054,
+              this.camEye,
+              this.viewProjMat,
+              W,
+              H,
+              cyCol
+            );
+            if (baseP) {
+              crewRect = mergeRect(crewRect, baseP.rect);
+              crewZ = Math.min(crewZ, baseP.ndcZ);
+            }
+            if (shaftP) {
+              crewRect = mergeRect(crewRect, shaftP.rect);
+              crewZ = Math.min(crewZ, shaftP.ndcZ);
+            }
+            if (crownP) {
+              crewRect = mergeRect(crewRect, crownP.rect);
+              crewZ = Math.min(crewZ, crownP.ndcZ);
+              lastAnchor = crownP.topCenter;
+            }
           }
 
-          const headProj = projectToScreen(px, deckY + 0.185, pz, this.viewProjMat, W, H);
-          if (headProj && headProj.visible) {
-            lastAnchor = { sx: headProj.sx, sy: headProj.sy };
-            if (colors.halo) {
-              ctx.beginPath();
-              ctx.arc(headProj.sx, headProj.sy, 6.2, 0, Math.PI * 2);
-              ctx.fillStyle = colors.halo;
-              ctx.fill();
+          // Place 2 tiny grounded subagent mini-cubes (0.028) beside active workers
+          if (isActive) {
+            const subOffsets: Array<[number, number, boolean]> = [
+              [0.058, -0.036, true],
+              [0.058, 0.036, false],
+            ];
+            for (const [sox, soz, isCyanMini] of subOffsets) {
+              const mini = drawProjectedBox3D(
+                ctx,
+                px + sox,
+                deckY,
+                pz + soz,
+                0.028,
+                0.028,
+                0.028,
+                this.camEye,
+                this.viewProjMat,
+                W,
+                H,
+                isCyanMini
+                  ? {
+                      top: '#67e8f9',
+                      sideA: '#228fa8',
+                      sideB: '#166b80',
+                      stroke: 'rgba(103,232,249,0.45)',
+                      strokeTop: '#ecfeff',
+                      lineWidth: 0.55,
+                      lineWidthTop: 0.75,
+                    }
+                  : {
+                      top: '#94a3b8',
+                      sideA: '#5b6b80',
+                      sideB: '#414f61',
+                      stroke: 'rgba(148,163,184,0.40)',
+                      strokeTop: '#e2e8f0',
+                      lineWidth: 0.55,
+                      lineWidthTop: 0.75,
+                    }
+              );
+              if (mini) {
+                crewRect = mergeRect(crewRect, mini.rect);
+                crewZ = Math.min(crewZ, mini.ndcZ);
+              }
             }
-            ctx.beginPath();
-            ctx.arc(headProj.sx, headProj.sy, 3.6, 0, Math.PI * 2);
-            ctx.fillStyle = colors.head;
-            ctx.fill();
-            ctx.strokeStyle = colors.stroke;
-            ctx.lineWidth = 0.9;
-            ctx.stroke();
-
-            crewRect = mergeRect(crewRect, {
-              x0: headProj.sx - 5,
-              y0: headProj.sy - 5,
-              x1: headProj.sx + 5,
-              y1: headProj.sy + 5,
-            });
           }
         }
 
         if (crewAgents.length > 4 && lastAnchor) {
           const { eff, tagPx } = this.getCanvasTypography();
-          const extraPx = Number(Math.max(10.5, tagPx * 0.92).toFixed(2));
-          const extraPadX = Math.round(4.5 * eff);
-          const extraH = Math.round(extraPx + 6 * Math.max(1, eff * 0.85));
+          const extraPx = Number(Math.max(9.5, tagPx * 0.92).toFixed(2));
+          const extraPadX = Math.round(4 * eff);
+          const extraH = Math.round(extraPx + 5 * Math.max(1, eff * 0.85));
           const extraText = `+${crewAgents.length - 4}`;
           ctx.font = `700 ${extraPx}px ${CANVAS_FONT_MONO}`;
           const tw = Math.ceil(ctx.measureText(extraText).width + extraPadX * 2);
-          const bx = lastAnchor.sx + 7;
+          const bx = lastAnchor.sx + 6;
           const by = lastAnchor.sy - Math.round(extraH * 0.5);
-          drawRoundedRect(ctx, bx, by, tw, extraH, Number((3 * eff).toFixed(2)));
-          ctx.fillStyle = 'rgba(10, 18, 30, 0.92)';
+          drawRoundedRect(ctx, bx, by, tw, extraH, 2.5);
+          ctx.fillStyle = 'rgba(6, 11, 19, 0.88)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
-          ctx.lineWidth = 0.9;
+          ctx.lineWidth = 0.85;
           ctx.stroke();
           ctx.fillStyle = '#a7f3d0';
           ctx.textBaseline = 'middle';
@@ -2850,10 +3335,10 @@ export class HoloTerrainEngine {
     const meridianFront = projectToScreen(0.0, 0.02, 3.3, this.viewProjMat, W, H);
     if (meridianFront) {
       const seaFontPx = Number(seaPx.toFixed(2));
-      const th = Math.round(seaFontPx + 10 * Math.max(1, eff * 0.85));
-      const seaPadX = Math.round(9 * Math.max(1, eff * 0.9));
-      const gapHalf = Math.round(9 * Math.max(1, eff * 0.9));
-      ctx.font = `700 ${seaFontPx}px ${CANVAS_FONT_SANS}`;
+      const th = Math.round(seaFontPx + 8.5 * Math.max(1, eff * 0.85));
+      const seaPadX = Math.round(8 * Math.max(1, eff * 0.88));
+      const gapHalf = Math.round(8 * Math.max(1, eff * 0.88));
+      ctx.font = `700 ${seaFontPx}px ${CANVAS_FONT_MONO}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
@@ -2967,11 +3452,11 @@ export class HoloTerrainEngine {
 
     const nameFontPx = Number(namePx.toFixed(2));
     const tagFontPx = Number(tagPx.toFixed(2));
-    const basePadX = Math.round(7.5 * Math.max(1, eff * 0.9));
-    const baseGapX = Math.round(6 * Math.max(1, eff * 0.9));
-    const chipPadX = Math.round(5.5 * Math.max(1, eff * 0.9));
-    const chipPadY = Math.round(2.5 * Math.max(1, eff * 0.9));
-    const pillH = Math.round(nameFontPx + 10.5 * Math.max(1, eff * 0.88));
+    const basePadX = Math.round(5.5 * Math.max(1, eff * 0.88));
+    const baseGapX = Math.round(5 * Math.max(1, eff * 0.88));
+    const chipPadX = Math.round(4 * Math.max(1, eff * 0.85));
+    const chipPadY = Math.round(2.5 * Math.max(1, eff * 0.85));
+    const pillH = Math.round(nameFontPx + 9.2 * Math.max(1, eff * 0.85));
 
     for (const item of deferredLabels) {
       const { p, deckY } = item;
@@ -2999,7 +3484,7 @@ export class HoloTerrainEngine {
       const priority: 1 | 2 | 3 =
         isCopyForkOnSim || salience === 'critical' ? 3 : salience === 'elevated' ? 2 : 1;
 
-      const anchor = projectToScreen(p.x, deckY + 0.34, p.z, this.viewProjMat, W, H);
+      const anchor = projectToScreen(p.x, deckY + 0.24, p.z, this.viewProjMat, W, H);
       if (!anchor) continue;
 
       const cluster = getClusterPalette(repo.resourceCluster, isOnto);
@@ -3100,7 +3585,7 @@ export class HoloTerrainEngine {
       }
 
       const nameWeight = salience === 'calm' && !isCopyForkOnSim ? 600 : 700;
-      const accentStripW = salience === 'critical' || isCopyForkOnSim ? 2.5 : 0;
+      const accentStripW = salience === 'critical' || isCopyForkOnSim ? 2 : 0;
       const accentStripColor =
         salience === 'critical'
           ? isLight
@@ -3111,13 +3596,13 @@ export class HoloTerrainEngine {
             ? '#d97706'
             : '#f0a846'
           : null;
-      const leftPad = basePadX + (accentStripW > 0 ? Math.round(3.5 * Math.max(1, eff * 0.9)) : 0);
+      const leftPad = basePadX + (accentStripW > 0 ? Math.round(3 * Math.max(1, eff * 0.85)) : 0);
       const rightPad = basePadX;
       const effectiveTagPadX = badgeBg ? chipPadX : 0;
 
-      ctx.font = `${nameWeight} ${nameFontPx}px ${CANVAS_FONT_SANS}`;
+      ctx.font = `${nameWeight} ${nameFontPx}px ${CANVAS_FONT_MONO}`;
       const nameW = ctx.measureText(repo.name).width;
-      ctx.font = `700 ${tagFontPx}px ${badgeUseMono ? CANVAS_FONT_MONO : CANVAS_FONT_SANS}`;
+      ctx.font = `700 ${tagFontPx}px ${CANVAS_FONT_MONO}`;
       const badgeW = ctx.measureText(badgeText).width + effectiveTagPadX * 2;
       const pillW = Math.ceil(leftPad + nameW + baseGapX + badgeW + rightPad);
 
@@ -3221,37 +3706,37 @@ export class HoloTerrainEngine {
       ctx.save();
       ctx.globalAlpha = isBeaconed || salience === 'critical' ? 1.0 : alpha;
 
-      // Crisp 1px leader hairline from nearest nameplate edge to summit anchor + 2.5px summit dot
-      const edgeAttachX = clamp(capTopCenter.sx, lx + 10, lx + pw - 10);
-      const edgeAttachY = clamp(capTopCenter.sy, ly, ly + ph);
-      const leaderStroke = isBeaconed
-        ? 'rgba(103, 232, 249, 0.92)'
-        : isSacred
-        ? isLight
-          ? 'rgba(220, 38, 38, 0.72)'
-          : 'rgba(229, 72, 77, 0.72)'
-        : isSelected || isHovered
-        ? isLight
-          ? 'rgba(2, 132, 199, 0.80)'
-          : 'rgba(56, 189, 248, 0.78)'
-        : isBuildup
-        ? isLight
-          ? 'rgba(217, 119, 6, 0.62)'
-          : 'rgba(217, 155, 56, 0.56)'
-        : isLight
-        ? 'rgba(100, 116, 139, 0.45)'
-        : 'rgba(100, 124, 156, 0.38)';
+      // Subtle 0.85px leader hairline + 1.8px summit dot ONLY when shifted > 14px or beaconed
+      if (solved.shiftedPx > 14 || isBeaconed) {
+        const edgeAttachX = clamp(capTopCenter.sx, lx + 8, lx + pw - 8);
+        const edgeAttachY = clamp(capTopCenter.sy, ly, ly + ph);
+        const leaderStroke = isBeaconed
+          ? 'rgba(103, 232, 249, 0.90)'
+          : isSacred
+          ? isLight
+            ? 'rgba(220, 38, 38, 0.65)'
+            : 'rgba(229, 72, 77, 0.65)'
+          : isSelected || isHovered
+          ? isLight
+            ? 'rgba(2, 132, 199, 0.72)'
+            : 'rgba(56, 189, 248, 0.72)'
+          : isBuildup
+          ? isLight
+            ? 'rgba(217, 119, 6, 0.56)'
+            : 'rgba(217, 155, 56, 0.52)'
+          : isLight
+          ? 'rgba(100, 116, 139, 0.42)'
+          : 'rgba(100, 124, 156, 0.36)';
 
-      ctx.beginPath();
-      ctx.moveTo(capTopCenter.sx, capTopCenter.sy);
-      ctx.lineTo(edgeAttachX, edgeAttachY);
-      ctx.strokeStyle = leaderStroke;
-      ctx.lineWidth = isBeaconed ? 1.5 : 1.0;
-      ctx.stroke();
-
-      if (solved.shiftedPx > 10 || salience === 'critical' || isBeaconed) {
         ctx.beginPath();
-        ctx.arc(capTopCenter.sx, capTopCenter.sy, 2.5, 0, Math.PI * 2);
+        ctx.moveTo(capTopCenter.sx, capTopCenter.sy);
+        ctx.lineTo(edgeAttachX, edgeAttachY);
+        ctx.strokeStyle = leaderStroke;
+        ctx.lineWidth = isBeaconed ? 1.35 : 0.85;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(capTopCenter.sx, capTopCenter.sy, 1.8, 0, Math.PI * 2);
         ctx.fillStyle = isBeaconed
           ? '#67e8f9'
           : isSacred
@@ -3268,36 +3753,36 @@ export class HoloTerrainEngine {
         ctx.fill();
       }
 
-      // 3-Tier Status Salience Pill Surface (with community glass highlight on Drape 4 Similarity)
+      // Razor-Sharp Translucent Obsidian-Glass Architectural Instrument Tag
       const isSimDrape = drapeMode === 'similarity';
       const simComm = plate.simComm;
       const isCopyForkPill = isSimDrape && simComm?.kind === 'copy_fork';
-      const pillRadius = Number((4.5 * Math.max(1, eff * 0.9)).toFixed(2));
+      const pillRadius = 3;
       drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
       if (isCopyForkPill) {
-        ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.97)' : 'rgba(38, 26, 8, 0.96)';
+        ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.92)' : 'rgba(34, 22, 8, 0.92)';
       } else if (salience === 'critical' && !isSimDrape) {
-        ctx.fillStyle = isLight ? 'rgba(255, 245, 246, 0.96)' : 'rgba(32, 10, 14, 0.96)';
+        ctx.fillStyle = isLight ? 'rgba(255, 245, 246, 0.92)' : 'rgba(28, 10, 14, 0.90)';
       } else if (isSimDrape && simComm?.kind === 'cluster') {
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(9, 15, 27, 0.91)';
+        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(7, 13, 22, 0.84)';
       } else if (salience === 'elevated') {
         ctx.fillStyle = isLight
           ? isBeaconed
-            ? 'rgba(236, 254, 255, 0.97)'
+            ? 'rgba(236, 254, 255, 0.94)'
             : isSelected
-            ? 'rgba(240, 249, 255, 0.96)'
-            : 'rgba(255, 251, 235, 0.95)'
+            ? 'rgba(240, 249, 255, 0.92)'
+            : 'rgba(255, 251, 235, 0.90)'
           : isBeaconed
-          ? 'rgba(10, 36, 54, 0.97)'
+          ? 'rgba(8, 28, 42, 0.92)'
           : isSelected
-          ? 'rgba(13, 30, 44, 0.96)'
-          : 'rgba(18, 24, 36, 0.93)';
+          ? 'rgba(10, 22, 34, 0.88)'
+          : 'rgba(14, 20, 31, 0.85)';
       } else {
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(7, 13, 23, 0.82)';
+        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.84)' : 'rgba(6, 11, 19, 0.80)';
       }
       ctx.fill();
 
-      // 2.5px left accent strip on Critical pills (Sacred Red) or Copy-Fork twins on Drape 4 (Gold)
+      // 2px crisp left accent strip on Critical pills (Sacred Red) or Copy-Fork twins on Drape 4 (Gold)
       if (plate.accentStripW > 0 && plate.accentStripColor) {
         ctx.save();
         drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
@@ -3307,14 +3792,14 @@ export class HoloTerrainEngine {
         ctx.restore();
       }
 
-      // Border stroke by salience tier (community-colored on Drape 4 Similarity)
+      // Razor-sharp hairline border (0.9px calm / 1.25px selected, critical, or copy-fork)
       drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
       if (isBeaconed) {
         ctx.strokeStyle = isLight ? '#0891b2' : '#67e8f9';
-        ctx.lineWidth = 1.8;
+        ctx.lineWidth = 1.5;
       } else if (isCopyForkPill) {
         ctx.strokeStyle = isLight ? '#d97706' : '#f0a846';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.25;
       } else if (isSimDrape && simComm?.kind === 'cluster') {
         const [sr, sg, sb] = simComm.rgb.map((v) => Math.round(v * 255));
         ctx.strokeStyle =
@@ -3324,11 +3809,11 @@ export class HoloTerrainEngine {
               : '#38bdf8'
             : isLight
             ? simComm.lightInk
-            : `rgba(${sr}, ${sg}, ${sb}, 0.78)`;
-        ctx.lineWidth = isSelected || isHovered ? 1.5 : 1.25;
+            : `rgba(${sr}, ${sg}, ${sb}, 0.72)`;
+        ctx.lineWidth = isSelected || isHovered ? 1.25 : 1.05;
       } else if (salience === 'critical') {
         ctx.strokeStyle = isLight ? '#dc2626' : '#e5484d';
-        ctx.lineWidth = 1.6;
+        ctx.lineWidth = 1.25;
       } else if (salience === 'elevated') {
         ctx.strokeStyle =
           isSelected || isHovered
@@ -3337,34 +3822,34 @@ export class HoloTerrainEngine {
               : '#38bdf8'
             : isLight
             ? '#d97706'
-            : 'rgba(217, 155, 56, 0.85)';
-        ctx.lineWidth = 1.3;
+            : 'rgba(217, 155, 56, 0.78)';
+        ctx.lineWidth = isSelected || isHovered ? 1.25 : 1.05;
       } else {
-        ctx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.68)' : 'rgba(48, 70, 100, 0.62)';
-        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.64)' : 'rgba(54, 79, 112, 0.62)';
+        ctx.lineWidth = 0.9;
       }
       ctx.stroke();
 
-      // Voice 1 Geometric Sans repo name
+      // Monospace telemetry repo name (JetBrains Mono)
       const nameWeight = salience === 'calm' && !isCopyForkPill ? 600 : 700;
-      ctx.font = `${nameWeight} ${plate.namePx}px ${CANVAS_FONT_SANS}`;
+      ctx.font = `${nameWeight} ${plate.namePx}px ${CANVAS_FONT_MONO}`;
       ctx.fillStyle =
         isCopyForkPill || salience === 'critical'
           ? isLight
             ? '#18181b'
-            : '#ffffff'
+            : '#f8fafc'
           : salience === 'elevated' || (isSimDrape && simComm?.kind === 'cluster')
           ? isLight
             ? '#0f172a'
-            : '#f8fafc'
+            : '#eef5ff'
           : isLight
           ? '#1e293b'
-          : '#dce7f5';
+          : '#d6e4f5';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(repo.name, lx + plate.leftPad, ly + ph * 0.5 + 0.5);
 
-      // Status / Zone / Similarity Tag
+      // Status / Zone / Similarity Tag (JetBrains Mono)
       const bx = lx + plate.leftPad + plate.nameW + plate.gapX;
       if (plate.badgeBg) {
         drawRoundedRect(
@@ -3372,13 +3857,13 @@ export class HoloTerrainEngine {
           bx,
           ly + plate.tagPadY,
           plate.badgeW,
-          Math.max(12, ph - plate.tagPadY * 2),
-          Number((3 * Math.max(1, eff * 0.85)).toFixed(2))
+          Math.max(11, ph - plate.tagPadY * 2),
+          2
         );
         ctx.fillStyle = plate.badgeBg;
         ctx.fill();
       }
-      ctx.font = `700 ${plate.tagPx}px ${plate.badgeUseMono ? CANVAS_FONT_MONO : CANVAS_FONT_SANS}`;
+      ctx.font = `700 ${plate.tagPx}px ${CANVAS_FONT_MONO}`;
       ctx.fillStyle = plate.badgeFg;
       ctx.fillText(plate.badgeText, bx + plate.tagPadX, ly + ph * 0.5 + 0.5);
 
@@ -3458,7 +3943,7 @@ export class HoloTerrainEngine {
       this.renderTraceTheatreOverlay(ctx, W, H, nextHits, [...placedLabels, ...hardObstacles]);
     }
 
-    // Draw pre-computed 4-Zone Sea-Floor Horizon Markers (Voice 1 Geometric Sans)
+    // Draw pre-computed 4-Zone Sea-Floor Horizon Markers (translucent obsidian glass)
     if (seaFloorPlan) {
       const {
         westX,
@@ -3474,7 +3959,7 @@ export class HoloTerrainEngine {
         eastSegs,
       } = seaFloorPlan;
 
-      ctx.font = `700 ${seaFontPx}px ${CANVAS_FONT_SANS}`;
+      ctx.font = `700 ${seaFontPx}px ${CANVAS_FONT_MONO}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
@@ -3484,11 +3969,11 @@ export class HoloTerrainEngine {
         segs: Array<{ text: string; color: string }>,
         borderCol: string
       ) => {
-        drawRoundedRect(ctx, x, ty, w, th, Number((4.5 * Math.max(1, eff * 0.9)).toFixed(2)));
-        ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.88)' : 'rgba(5, 9, 17, 0.80)';
+        drawRoundedRect(ctx, x, ty, w, th, 3);
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.86)' : 'rgba(4, 8, 15, 0.78)';
         ctx.fill();
         ctx.strokeStyle = borderCol;
-        ctx.lineWidth = 0.95;
+        ctx.lineWidth = 0.85;
         ctx.stroke();
 
         let cursorX = x + seaPadX;

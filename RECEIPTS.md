@@ -306,3 +306,24 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`518ms`, `0` errors)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS**
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 15. HoloTopo v2.7 — Architectural Diorama Crispness, Obsidian Relief, Intricate 3D Miniatures & Avionics Bezel (`45 / 45` Automated + Zero Leaks)
+
+- **Obsidian Relief, Sculpted Peaks & 3/4 Diorama Camera (`terrainShaders.ts`, `terrainMath.ts`, `holoTerrainEngine.ts`):**
+  - Restored deep obsidian void `#04070d` (`[0.0157, 0.0275, 0.051]`) clearColor & seamless elliptical horizon fog, restrained dark-room `paletteWeariness` (`#07101b` sea, `#0f3b54` steel ocean, `#2b7a94` slate-cyan, subtle East twilight-indigo, `#c28d3d` ochre, `#e5484d` Sacred Red strictly gated to breached/fault summits), crisp anti-aliased `fwidth()` contours (`contourFreq = 11.5`), clearly legible sea-floor coordinate grid, and subtle architectural 3/4 camera (`yaw: 0.06`, `pitch: 0.61`, `dist: 10.65`).
+  - Restored true calm-vs-summit sculptural elevation contrast (`peakH = 0.18 + normElev^1.06 * 1.90`, tighter `sigma = 0.465 + normElev^0.85 * 0.145`) so calm repos rest as crisp concentric island rings on the obsidian grid while breached/faulted summits surge cleanly above (`1 : 10` height contrast), while keeping v2.6 graph-driven `4 Similar` community clustering 100% intact.
+- **Intricate 3D Architectural Miniatures & Translucent Glass Tags (`terrainMath.ts`, `holoTerrainEngine.ts`):**
+  - Added `strokeTop` / `lineWidthTop` specular top-edge highlights across `drawProjectedBox3D` and `drawProjectedDisc3D`.
+  - Upgraded to substance-scaled stepped obsidian-glass plinths (`parcelScale 0.86..1.14`), delicate multi-column titanium/brass micro-crates (`Pile 1`), thin staggered ochre drafting slabs (`Pile 2`), sleek stacked teal coins (`Pile 3`), front-rim rows of 3–6 miniature commit pins + faceted gold-crowned emerald/brass milestone monolith spires (`Pile 4`), and faceted architectural worker pylons + grounded subagent mini-cubes.
+  - Restored razor-sharp `3px` translucent obsidian-glass monospace instrument tags (`rgba(6,11,19,0.80)` calm, `0.9px` hairline, `>= 11.5px` optical floor scaling cleanly with `[Aa ▾]`, `0` collisions across all 40 viewport×scale×drape states).
+- **Obsidian Avionics Glass Bezel (`cockpit.css`):**
+  - Aligned Graphite Dark tokens to `#04070d`/`#080d15`/`#172233`, streamlined `.topbar` to a crisp `48px` frameless avionics lens strip with per-lens translucent active glows and `3–4px` translucent obsidian-glass floating/docked surfaces (`PeakGlanceCard`, `TraceRibbon`, Command Dock, Watchlist, Pulse River, `InfoPopover`) while preserving all Family A/B/C affordances, `[Aa ▾]`, `½` drawer detent, and Light/3 AM parity.
+- **Refreshed Preview Media (`capture_media.mjs --only hero,story-01,story-02,story-03,feat-01,feat-02`):**
+  - `docs/media/holotopo-hero.gif` (`2.53 MiB <= 4.00 MiB`), `holotopo-hero.webm` (`477.4 KiB`), `story-01..03.webm` (`247.5–267.7 KiB`), `feat-01..02.webm` (`313.2–314.7 KiB`), rebuilt & synced into `frontend/dist/media/`.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` errors, rebuilt post-media sync)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full 16-cell `G1–G5` matrix & `1280×720 @ XL ?panels=all`)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
