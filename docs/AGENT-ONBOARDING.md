@@ -2,8 +2,9 @@
 
 HoloTopo is built to work alongside modern coding agents — both as a visual cockpit for inspecting agent output across repositories and as a self-tapping setup you can delegate to your agent in under 60 seconds.
 
-For interactive module-specific prompts, use either:
+For interactive module-specific prompts and v2.0 visual grammar references, use:
 - **Web Builder:** [`https://steppe-integrations.github.io/holotopo/#/builder`](https://steppe-integrations.github.io/holotopo/#/builder)
+- **Field Guide & v2.0 Grammar:** [`https://steppe-integrations.github.io/holotopo/#/field-guide`](https://steppe-integrations.github.io/holotopo/#/field-guide) · [`docs/UI-DISSECTION-V2.md`](UI-DISSECTION-V2.md)
 - **Headless CLI:** `python3 holotopo.py builder --preset <preset> --agent <agent> --format all --out ./holotopo-pack`
 
 ---
@@ -61,7 +62,7 @@ python3 holotopo.py builder --preset full-stack --agent codex --format all --out
 Open COLD-START.md and docs/EXTENDING.md in this workspace.
 1. Generate git-ignored `holotopo.local.json` pointed at `<PATH_TO_MY_REPOS>` in Tier-A Read-Only Observe mode.
 2. Start `python3 holotopo.py --manifest ./holotopo.local.json` in the integrated terminal and verify `http://127.0.0.1:8896/api/health`.
-3. Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace Theatre) work cleanly, and confirm `git status` shows zero tracked changes.
+3. Verify hotkeys 1–4 (`1 Weariness`, `2 Build-Up`, `3 Factory Zones`, `4 Similarity`), 5 (Links), and 6 (Trace Theatre), and confirm `git status` shows zero tracked changes.
 ```
 
 CLI pack command:

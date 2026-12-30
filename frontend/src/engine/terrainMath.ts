@@ -1,5 +1,64 @@
 // Pure 4x4 matrix math, perspective projection, smooth damped camera rig,
-// 3D projected plinth & physical pile primitives, and screen-space hit-testing.
+// 4-zone factory spatial classifier, 3D projected plinth & physical pile primitives,
+// and screen-space hit-testing.
+
+import type { FactoryZoneId, RepoTelemetry } from '../types';
+
+export type { FactoryZoneId };
+
+export interface FactoryZoneMeta {
+  id: FactoryZoneId;
+  label: string;
+  shortLabel: string;
+  side: 'west' | 'east';
+  accentHex: string;
+}
+
+export const FACTORY_ZONE_META: Record<FactoryZoneId, FactoryZoneMeta> = {
+  product_offering: {
+    id: 'product_offering',
+    label: 'Product Offering',
+    shortLabel: 'PRODUCT',
+    side: 'west',
+    accentHex: '#34a87e',
+  },
+  production_line: {
+    id: 'production_line',
+    label: 'Production Line',
+    shortLabel: 'PROD LINE',
+    side: 'west',
+    accentHex: '#38a3c7',
+  },
+  rnd_lab: {
+    id: 'rnd_lab',
+    label: 'R&D Lab',
+    shortLabel: 'R&D LAB',
+    side: 'east',
+    accentHex: '#8168b8',
+  },
+  creative_space: {
+    id: 'creative_space',
+    label: 'Creative Space',
+    shortLabel: 'CREATIVE',
+    side: 'east',
+    accentHex: '#a78bfa',
+  },
+};
+
+export function getFactoryZone(
+  repo: Pick<RepoTelemetry, 'x' | 'governanceSide'> & {
+    factoryZone?: FactoryZoneId;
+    factoryZoneLabel?: string;
+  }
+): FactoryZoneMeta {
+  if (repo.factoryZone && repo.factoryZone in FACTORY_ZONE_META) {
+    return FACTORY_ZONE_META[repo.factoryZone];
+  }
+  if (repo.governanceSide === 'ontology') {
+    return repo.x <= -3.0 ? FACTORY_ZONE_META.product_offering : FACTORY_ZONE_META.production_line;
+  }
+  return repo.x <= 3.0 ? FACTORY_ZONE_META.rnd_lab : FACTORY_ZONE_META.creative_space;
+}
 
 export interface ProjectedPoint {
   sx: number;
@@ -38,16 +97,19 @@ export interface CameraTarget {
   dist: number;
 }
 
+// Widescreen IMAX framing tuned so all 16 4-zone plinths (x in [-4.25, +4.25], z in [-2.15, +2.30])
+// and their projected nameplates fit symmetrically inside 1440x900 and 1280x720 with minimal top sky
+// deadspace and generous clearance above the sea-floor markers & bottom Command Dock.
 export const DEFAULT_CAMERA: CameraTarget = {
-  tx: 0.28,
-  ty: 0.26,
-  tz: 0.22,
-  yaw: 0.055,
-  pitch: 0.56,
-  dist: 9.45,
+  tx: 0.12,
+  ty: -0.14,
+  tz: 0.3,
+  yaw: 0.0,
+  pitch: 0.63,
+  dist: 10.75,
 };
 
-export const CAMERA_FOV_RAD = (40 * Math.PI) / 180;
+export const CAMERA_FOV_RAD = (37 * Math.PI) / 180;
 
 const OCT_COS = new Float32Array(8);
 const OCT_SIN = new Float32Array(8);
@@ -227,6 +289,10 @@ export function padRect(r: ScreenRect | null, pad: number): ScreenRect | null {
 
 export function rectContains(r: ScreenRect, x: number, y: number): boolean {
   return x >= r.x0 && x <= r.x1 && y >= r.y0 && y <= r.y1;
+}
+
+export function rectsOverlap(a: ScreenRect, b: ScreenRect, pad = 0): boolean {
+  return a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
 }
 
 export interface BoxColors {

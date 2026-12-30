@@ -19,6 +19,7 @@ interface TracePlaylistRailProps {
   onTogglePause: () => void;
   onCycleSpeed: () => void;
   onJumpToHop: (index: number) => void;
+  onCollapseToRibbon?: () => void;
   onExitTrace: () => void;
   onNavigate?: (view: AppView, query?: string) => void;
 }
@@ -34,6 +35,7 @@ export function TracePlaylistRail({
   onTogglePause,
   onCycleSpeed,
   onJumpToHop,
+  onCollapseToRibbon,
   onExitTrace,
   onNavigate,
 }: TracePlaylistRailProps) {
@@ -43,7 +45,11 @@ export function TracePlaylistRail({
   const activeHop = hops[safeIdx] ?? null;
   const progressPct = total > 0 ? Math.max(0, Math.min(100, ((safeIdx + 1) / total) * 100)) : 0;
   const windowLabel =
-    timeWindow === '24h' ? 'Last 24 hours' : timeWindow === '7d' ? 'Last 7 days' : 'Full replay window';
+    timeWindow === '24h'
+      ? 'Last 24 hours'
+      : timeWindow === '7d'
+      ? 'Last 7 days'
+      : 'Full replay window';
 
   useEffect(() => {
     if (activeRowRef.current) {
@@ -66,21 +72,30 @@ export function TracePlaylistRail({
           <p className="rail-subtitle">Space Play/Pause · ←/→ Step · Click any hop to jump</p>
         </div>
 
-        <div className="rail-header-actions">
-          <InfoPopover
-            topicId="trace"
-            buttonLabel="Why?"
-            align="right"
-            onOpenFieldGuide={onNavigate}
-          />
+        {/* Uniform Top-Right Family-C Windowing Group: (i), ↙, × */}
+        <div className="ui-fam-c-group">
+          <InfoPopover topicId="trace" align="right" onOpenFieldGuide={onNavigate} />
+          {onCollapseToRibbon && (
+            <button
+              type="button"
+              className="ui-fam-c ui-fam-c-collapse"
+              data-testid="trace-collapse-btn"
+              onClick={onCollapseToRibbon}
+              title="Collapse back to Tier 1 Floating Trace Ribbon"
+              aria-label="Collapse to Tier 1 Floating Trace Ribbon"
+            >
+              ↙
+            </button>
+          )}
           <button
             type="button"
-            className="ctrl-btn"
+            className="ui-fam-c ui-fam-c-close"
             data-testid="trace-exit-btn"
             onClick={onExitTrace}
             title="Key 6 / Esc · Exit Trace Theatre"
+            aria-label="Exit Trace Theatre"
           >
-            ← Exit
+            ×
           </button>
         </div>
       </div>
@@ -119,7 +134,7 @@ export function TracePlaylistRail({
           <div className="trace-transport-btns" role="group" aria-label="Trace playback controls">
             <button
               type="button"
-              className="trace-btn"
+              className="ui-fam-a trace-btn"
               data-testid="trace-prev-btn"
               onClick={onPrev}
               disabled={total === 0}
@@ -131,7 +146,7 @@ export function TracePlaylistRail({
 
             <button
               type="button"
-              className={`trace-btn trace-btn-play ${paused ? 'is-paused' : ''}`}
+              className={`ui-fam-a trace-btn trace-btn-play ${paused ? 'is-paused' : ''}`}
               data-testid="trace-play-pause-btn"
               onClick={onTogglePause}
               disabled={total === 0}
@@ -143,7 +158,7 @@ export function TracePlaylistRail({
 
             <button
               type="button"
-              className="trace-btn"
+              className="ui-fam-a trace-btn"
               data-testid="trace-next-btn"
               onClick={onNext}
               disabled={total === 0}
@@ -157,7 +172,7 @@ export function TracePlaylistRail({
           <div className="trace-transport-right">
             <button
               type="button"
-              className={`trace-btn trace-btn-speed ${speed > 1 ? 'is-fast' : ''}`}
+              className={`ui-fam-a trace-btn trace-btn-speed ${speed > 1 ? 'is-fast' : ''}`}
               data-testid="trace-speed-btn"
               onClick={onCycleSpeed}
               disabled={total === 0}

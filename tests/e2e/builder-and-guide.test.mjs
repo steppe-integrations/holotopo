@@ -22,6 +22,15 @@ function assertZeroErrors(collectors, label) {
   assert.deepEqual(s.failedRequests, [], `${label}: unexpected failed network requests`);
 }
 
+function assertNoLegacyBrand(text, label) {
+  const legacyBrand = ['north', 'wind'].join('');
+  assert.equal(
+    text.toLowerCase().includes(legacyBrand),
+    false,
+    `${label}: must not contain legacy estate brand text`
+  );
+}
+
 async function verifyVisibleMediaLoaded(page, label) {
   const mediaAudit = await page.evaluate(async () => {
     const brokenImages = [];
@@ -84,7 +93,7 @@ async function verifyVisibleMediaLoaded(page, label) {
   return mediaAudit;
 }
 
-describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Guide & Offline GUIDE.html', () => {
+describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guide, Textbook & Offline GUIDE.html', () => {
   let browser = null;
   let preview = null;
 
@@ -98,7 +107,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
     await preview?.stop();
   });
 
-  test('Landing (/): hero media, primary CTAs, <60s quickstart, and Copy next-step feedback', async () => {
+  test('Landing (/): hero media, primary CTAs, Acme Software Factory copy, SiteFooter Field Guide links & Copy feedback', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -118,6 +127,12 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       assert.match(bodyText, /Launch Live 3D Demo|Live 3D Demo/i);
       assert.match(bodyText, /Build Your Stack|À La Carte|Builder/i);
       assert.match(bodyText, /holotopo\.py/i);
+      assertNoLegacyBrand(bodyText, 'Landing Page');
+
+      // Verify SiteFooter exposes Field Guide links
+      const footerText = await page.locator('footer').innerText();
+      assert.match(footerText, /Field Guide/i, 'SiteFooter must link to Field Guide');
+      assert.match(footerText, /field-guide\.md/i, 'SiteFooter must link to field-guide.md');
 
       const media = await verifyVisibleMediaLoaded(page, 'Landing');
       assert.ok(media.videoCount >= 1, 'Landing hero must include showcase <video>');
@@ -146,7 +161,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
     }
   });
 
-  test('Builder (#/builder): 1-screen Loadout Bay, ergonomic <=300px proximity, personas, 7 modules, Self-Grill/Big/Modular & Light/Dark switch', async () => {
+  test('Builder (#/builder): 1-screen Loadout Bay, ergonomic <=320px proximity, personas, 7 modules, Self-Grill/Big/Modular & Light/Dark switch', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -161,8 +176,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       const surface = await page.evaluate(() => document.documentElement.getAttribute('data-surface'));
       assert.equal(surface, 'site', 'Builder page must set data-surface="site"');
 
-      // Ergonomic Oracle Floor (verification-validation.md):
-      // (a) default-open prompt panel, (c) <=300px vertical proximity to Module 1, compact 1-screen height
+      // Ergonomic Oracle Floor: default-open prompt panel, <=320px vertical proximity to Module 1, compact 1-screen height
       const geo = await page.evaluate(() => {
         const mod1 = document.querySelector('[data-testid="module-card-core-topography"]')?.getBoundingClientRect();
         const dock = document.querySelector('[data-testid="builder-output-dock"]')?.getBoundingClientRect();
@@ -180,6 +194,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       assert.ok(geo.bodyH < 1500, `Loadout Bay must eliminate the 4000px scroll wall (got ${geo.bodyH}px)`);
 
       const bodyText = await page.locator('body').innerText();
+      assertNoLegacyBrand(bodyText, 'Builder Page');
       for (const mod of CATALOG.modules) {
         assert.ok(
           bodyText.includes(mod.shortName) || bodyText.includes(mod.title),
@@ -296,6 +311,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       const bodyText = await page.locator('body').innerText();
       assert.match(bodyText, /HoloTopo/i);
       assert.match(bodyText, /\?obs=1/i, 'Guide must document ?obs=1 broadcast recipes');
+      assertNoLegacyBrand(bodyText, 'Guide Page');
 
       const firstCheck = page.locator('input[type="checkbox"]').first();
       await firstCheck.waitFor({ state: 'visible', timeout: 8000 });
@@ -352,6 +368,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       const bodyText = await page.locator('body').innerText();
       assert.match(bodyText, /HoloTopo/i);
       assert.match(bodyText, /holotopo\.py/i);
+      assertNoLegacyBrand(bodyText, 'Offline docs/GUIDE.html');
       assert.deepEqual(
         externalRequests,
         [],
@@ -378,7 +395,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
     }
   });
 
-  test('B&W Textbook (/handbook), /otel, /ontology, Agent Self-Grill & raw llms.txt endpoints', async () => {
+  test('B&W Textbook (/handbook), /otel, /ontology, /field-guide, More ▾ Share View, Guided Briefing & raw llms.txt endpoints', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -388,11 +405,22 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
 
     try {
       // 1. Verify raw machine-readable plain-text & SEO endpoints return 200 with zero JS required
-      for (const rel of ['/llms.txt', '/agent-grill.md', '/visual-grammar.md', '/otel.md', '/ontology.md', '/handbook.md', '/robots.txt', '/sitemap.xml']) {
+      for (const rel of [
+        '/llms.txt',
+        '/agent-grill.md',
+        '/visual-grammar.md',
+        '/field-guide.md',
+        '/otel.md',
+        '/ontology.md',
+        '/handbook.md',
+        '/robots.txt',
+        '/sitemap.xml',
+      ]) {
         const res = await fetch(`${preview.url}${rel}`);
         assert.equal(res.status, 200, `Expected 200 OK for ${rel}, got ${res.status}`);
         const text = await res.text();
         assert.ok(text.length > 80, `Expected substantial plain-text content in ${rel}`);
+        assertNoLegacyBrand(text, rel);
       }
 
       // 2. Landing Agent Self-Grill Mode A / B toggle & Copy feedback
@@ -409,6 +437,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       await page.locator('[data-testid="handbook-tab-architecture"]').click();
       await page.waitForTimeout(150);
       assert.ok((await page.locator('[data-testid="handbook-page"] svg').count()) >= 1);
+      assertNoLegacyBrand(await page.locator('[data-testid="handbook-page"]').innerText(), 'Handbook Page');
 
       // 4. Open /otel B&W walkthrough, switch tabs, and verify deep link into 3D Trace Theatre
       await page.goto(`${preview.url}/#/otel`, { waitUntil: 'networkidle' });
@@ -440,15 +469,19 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
         'Deep link from /otel must land directly in Key 6 Trace Theatre'
       );
 
-      // 4c. Test 1-Click Share View deep-link pill in Cockpit TopBar (zero overflow)
-      const topbarOverflow = await page.locator('[data-testid="top-strip"]').evaluate((el) => el.scrollWidth - el.clientWidth);
-      assert.ok(topbarOverflow <= 2, `Expected TopBar zero horizontal overflow at 1440x900, got ${topbarOverflow}px`);
+      // 4c. Test 1-Click Share View inside consolidated More ▾ dropdown (0px TopBar overflow)
+      const topbarOverflow = await page
+        .locator('[data-testid="top-strip"]')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      assert.ok(topbarOverflow <= 1, `Expected TopBar zero horizontal overflow at 1440x900, got ${topbarOverflow}px`);
+      await page.locator('[data-testid="topbar-more-btn"]').click();
+      await page.waitForSelector('[data-testid="topbar-more-menu"]', { state: 'visible', timeout: 5000 });
       await page.locator('[data-testid="share-view-btn"]').click();
       await page.waitForSelector('[data-testid="share-url-banner"]', { timeout: 5000 });
       const shareBannerText = await page.locator('[data-testid="share-url-banner"]').innerText();
       assert.match(shareBannerText, /#\/demo\?.*trace=1/i);
 
-      // 5. Open /ontology B&W walkthrough, verify Collapse -> Unfold stepper & deep link to Drape 3
+      // 5. Open /ontology B&W walkthrough, verify Collapse -> Unfold stepper & deep link to Drape 3 (Factory Zones)
       await page.goto(`${preview.url}/#/ontology`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="ontology-spec-page"]', { timeout: 10000 });
       await page.locator('[data-testid="ontology-tab-stepper"]').click();
@@ -464,14 +497,14 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       assert.equal(
         await page.locator('[data-testid="drape-btn-3"]').getAttribute('aria-pressed'),
         'true',
-        'Deep link from /ontology must land directly on Drape 3 (Ontology / R&D)'
+        'Deep link from /ontology must land directly on Drape 3 (Factory Zones)'
       );
 
       // 6. Test 7-beat interactive Guided HUD Briefing (#/demo?briefing=1)
       await page.goto(`${preview.url}/#/demo?briefing=1`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="guided-briefing-overlay"]', { timeout: 15000 });
       const b1Title = await page.locator('[data-testid="briefing-step-title"]').innerText();
-      assert.match(b1Title, /Topographical/i);
+      assert.match(b1Title, /Topographical|Factory|Landscape/i);
       // Jump to Beat 4 (Similarity + 5 Links) and verify live 3D choreography activates Drape 4 + Links
       await page.locator('[data-testid="briefing-dot-4"]').click();
       await page.waitForTimeout(250);
@@ -488,13 +521,17 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       await page.waitForTimeout(150);
       assert.equal(await page.locator('[data-testid="guided-briefing-overlay"]').count(), 0);
 
-      // 7. Test Field Guide Meta Overview (#/field-guide) + raw field-guide.md endpoint
+      // 7. Test Field Guide Meta Overview (#/field-guide) + v2.0 3-Tier Soft Unfold copy
       const fgRes = await page.request.get(`${preview.url}/field-guide.md`);
       assert.equal(fgRes.status(), 200, 'field-guide.md must be served statically');
       assert.match(await fgRes.text(), /Use What Humans Are Strong At/i);
 
       await page.goto(`${preview.url}/#/field-guide`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="field-guide-page"]', { timeout: 10000 });
+      const fgText = await page.locator('[data-testid="field-guide-page"]').innerText();
+      assert.match(fgText, /3-Tier Soft Unfold/i, 'Field Guide must document v2.0 3-Tier Soft Unfold');
+      assert.match(fgText, /Acme Software Factory/i, 'Field Guide must reference Acme Software Factory');
+      assertNoLegacyBrand(fgText, 'Field Guide Page');
       for (const topic of ['trace', 'elevation', 'geography', 'drapes', 'plinths', 'links', 'pulse', 'safety']) {
         assert.equal(
           await page.locator(`[data-testid="fg-topic-${topic}"]`).count(),

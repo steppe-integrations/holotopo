@@ -67,7 +67,7 @@ def prepare_launch(
     seed_if_empty: bool = False,
     auto_build: bool = False,
 ) -> tuple[ManifestConfig, dict[str, Any]]:
-    """Validate frontend bundle and seed default 16-repo Northwind Mesh sandbox if empty."""
+    """Validate frontend bundle and seed default 16-repo Acme Software Factory sandbox if empty."""
     ensure_frontend_bundle(auto_build=auto_build)
     config = load_manifest(
         manifest_path,
@@ -121,7 +121,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--seed-if-empty",
         action="store_true",
-        help="Seed the 16-repo Northwind Mesh sandbox automatically when sandbox/repos/ is empty.",
+        help="Seed the 16-repo Acme Software Factory sandbox automatically when sandbox/repos/ is empty.",
     )
     parser.add_argument(
         "--auto-build",

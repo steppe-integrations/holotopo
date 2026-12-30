@@ -15,7 +15,7 @@ Configure any OpenTelemetry SDK that supports `http/json` OTLP export:
 ```bash
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
 export OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8896/v1/traces
-export OTEL_SERVICE_NAME=atlas-kernel
+export OTEL_SERVICE_NAME=acme-orchestrator
 ```
 
 ### Accepted Payload Shape
@@ -28,8 +28,8 @@ Standard OTLP/HTTP JSON (`resourceSpans[].scopeSpans[].spans[]`):
     {
       "resource": {
         "attributes": [
-          { "key": "service.name", "value": { "stringValue": "atlas-kernel" } },
-          { "key": "repo.id", "value": { "stringValue": "atlas-kernel" } }
+          { "key": "service.name", "value": { "stringValue": "acme-orchestrator" } },
+          { "key": "repo.id", "value": { "stringValue": "acme-orchestrator" } }
         ]
       },
       "scopeSpans": [
@@ -79,7 +79,7 @@ curl -sS -X POST http://127.0.0.1:8896/v1/traces \
     "resourceSpans": [{
       "resource": {
         "attributes": [
-          {"key": "service.name", "value": {"stringValue": "trace-ingest"}}
+          {"key": "service.name", "value": {"stringValue": "acme-telemetry-bus"}}
         ]
       },
       "scopeSpans": [{
@@ -112,9 +112,9 @@ HoloTopo's Crew Pawns and Tripartite Flow (`Crew <-> Workstreams <-> Repositorie
     "pollSeconds": 30,
     "timeoutSeconds": 3.0,
     "threadRepoMap": {
-      "kernel-core": "atlas-kernel",
-      "#ingest": "trace-ingest",
-      "policy": "policy-engine"
+      "orchestrator-core": "acme-orchestrator",
+      "#telemetry": "acme-telemetry-bus",
+      "qa-gate": "acme-qa-gate"
     }
   }
 }
@@ -129,33 +129,33 @@ Your HTTP `GET` endpoint should return a JSON object with `agents`, `sections` (
 ```json
 {
   "generatedAt": "2026-12-29T18:00:00Z",
-  "leader": "Astra",
+  "leader": "Forge-Bot",
   "agents": [
     {
-      "name": "Astra",
-      "role": "kernel-lead",
+      "name": "Forge-Bot",
+      "role": "line-builder",
       "status": "active",
       "lastSeen": "2026-12-29T17:58:00Z",
-      "thread": "#kernel-core"
+      "thread": "#orchestrator-core"
     },
     {
       "name": "Kestrel",
-      "role": "telemetry-eng",
+      "role": "sdk-contracts",
       "status": "recent",
       "last_seen": 1798566900,
-      "thread": "#ingest"
+      "thread": "#telemetry"
     }
   ],
   "sections": [
     {
-      "title": "Kernel Lease Fencing",
+      "title": "Orchestrator Lease Fencing",
       "items": [
         { "id": "k-1", "title": "Add WAL fencing guard", "state": "done" },
         { "id": "k-2", "title": "Prune stale branches", "state": "open" }
       ]
     },
     {
-      "title": "Ingest Backpressure",
+      "title": "Telemetry Bus Backpressure",
       "items": [
         { "id": "i-1", "title": "Resolve stale lease lock", "state": "blocked" }
       ]
@@ -177,7 +177,7 @@ Your HTTP `GET` endpoint should return a JSON object with `agents`, `sections` (
 - **`agents[].lastSeen` / `last_seen`:** Accepts ISO-8601 UTC strings, Unix seconds, or Unix milliseconds. Emits chronological `crew_checkin` hops into Trace Theatre.
 - **`sections[].items[].state`:** `"done"` | `"open"` | `"blocked"`.
 - **Automatic Repo Mapping:** Checks `threadRepoMap` exact keys first, then `threadRepoMap` keyword matches, then direct substring match against known repository IDs.
-- **Identity Collision Detection:** If two agent records collide case-insensitively (e.g., `"Astra"` and `"astra"`), HoloTopo flags `identityCollisions` cleanly in the Flow view.
+- **Identity Collision Detection:** If two agent records collide case-insensitively (e.g., `"Forge-Bot"` and `"forge-bot"`), HoloTopo flags `identityCollisions` cleanly in the Flow view.
 - **Orphan-Blocker Detection:** If a workstream has `blocked` items and zero active/recent assigned agents, HoloTopo increments `orphanBlockerCount` and highlights the workstream.
 - **Honest Offline Degradation:** If `progressFeed.url` times out, returns HTTP 4xx/5xx, or returns invalid JSON, HoloTopo reports `connected: false`, `status: "offline"`, and `null` counts — never fake zeros.
 
@@ -187,8 +187,8 @@ Your HTTP `GET` endpoint should return a JSON object with `agents`, `sections` (
 
 You can tailor guardrails, territory labels, and `practiceOntologyRules` inside your git-ignored `holotopo.local.json` without editing tracked `holotopo.manifest.json`:
 
-- **`topography.westTerritoryLabel` / `eastTerritoryLabel`:** Rename the two terrain ridges to match your organization (e.g., `"PRODUCTION SERVICES"` vs. `"PROTOTYPES"`).
-- **`topography.ontologyMarkers`:** Filenames whose presence boosts a repo's Ontology drape score (`DECISIONS.md`, `CHARTER.md`, `SPEC.md`, `CONTRACT.md`, `AGENTS.md`, etc.).
+- **`topography.westTerritoryLabel` / `eastTerritoryLabel`:** Rename the two terrain halves to match your organization (defaults: `"PRODUCTION & PRODUCT"` vs. `"R&D LAB & CREATIVE"`, supporting the 4-zone Factory Spectrum: `product_offering`, `production_line`, `rnd_lab`, `creative_space`).
+- **`topography.ontologyMarkers`:** Filenames whose presence boosts a repo's Drape 3 (`Factory Zones`) governance score (`DECISIONS.md`, `CHARTER.md`, `SPEC.md`, `CONTRACT.md`, `AGENTS.md`, etc.).
 - **`topography.similarityThreshold` & `copyForkThreshold`:** Tune TF-IDF + Jaccard arc sensitivity (defaults: `0.14` and `0.72`).
 - **`practiceOntologyRules`:** Declarative regex rules mapped to `fileGlobs` that recognize sound engineering practices (e.g., WAL fencing, capability boundaries, append-only supersession).
 

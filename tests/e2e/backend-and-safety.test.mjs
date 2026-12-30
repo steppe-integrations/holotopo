@@ -10,27 +10,43 @@ import {
   startHoloTopoBackend,
 } from './chromium-helper.mjs';
 
-const CANONICAL_WEST = [
-  'atlas-kernel',
-  'ledger-api',
-  'mesh-router',
-  'schema-guard',
-  'trace-ingest',
-  'policy-engine',
-  'edge-gateway',
+const CANONICAL_PRODUCT_OFFERING = [
+  'acme-storefront',
+  'acme-billing-api',
+  'acme-public-sdk',
 ];
 
-const CANONICAL_EAST = [
-  'shader-bench',
-  'synth-planner',
-  'drift-probe',
-  'vector-lab',
-  'pulse-sim',
-  'terrain-exp',
-  'graph-sketch',
-  'replay-forge',
-  'signal-weave',
+const CANONICAL_PRODUCTION_LINE = [
+  'acme-orchestrator',
+  'acme-build-line',
+  'acme-telemetry-bus',
+  'acme-qa-gate',
 ];
+
+const CANONICAL_RND_LAB = [
+  'rnd-drift-probe',
+  'rnd-telemetry-v2',
+  'rnd-prompt-forge',
+  'rnd-model-bench',
+  'rnd-chaos-sim',
+];
+
+const CANONICAL_CREATIVE_SPACE = [
+  'studio-shader-toy',
+  'studio-ui-sketch',
+  'studio-story-decks',
+  'studio-audio-synth',
+];
+
+const CANONICAL_WEST = [...CANONICAL_PRODUCT_OFFERING, ...CANONICAL_PRODUCTION_LINE];
+const CANONICAL_EAST = [...CANONICAL_RND_LAB, ...CANONICAL_CREATIVE_SPACE];
+
+const EXPECTED_ZONE_BY_REPO = Object.fromEntries([
+  ...CANONICAL_PRODUCT_OFFERING.map((id) => [id, 'product_offering']),
+  ...CANONICAL_PRODUCTION_LINE.map((id) => [id, 'production_line']),
+  ...CANONICAL_RND_LAB.map((id) => [id, 'rnd_lab']),
+  ...CANONICAL_CREATIVE_SPACE.map((id) => [id, 'creative_space']),
+]);
 
 const MODULE_IDS = [
   'core-topography',
@@ -116,7 +132,7 @@ function createExternalTestWorkspace() {
   return { tmpRoot, wsDir, stateDir, quarantineDir, repoId, repoDir, manifestPath };
 }
 
-describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
+describe('HoloTopo Backend, Live Injection, OTLP, Verdicts & 3-Tier Safety (Acme Software Factory)', () => {
   let server = null;
 
   before(async () => {
@@ -144,17 +160,37 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
     assert.equal(res.data.modules['core-topography'], true);
   });
 
-  test('GET /api/state returns 16 canonical Northwind Mesh repos with clean schema', async () => {
+  test('GET /api/state returns 16 canonical Acme Software Factory repos across 4 factory zones', async () => {
     const res = await jsonRequest(server.url, '/api/state');
     assert.equal(res.status, 200, `Expected 200 from /api/state, got ${res.status}`);
     assert.ok(res.data && Array.isArray(res.data.repos), '/api/state must contain repos array');
 
-    const repoIds = new Set(res.data.repos.map((r) => r.id || r.name));
+    const repoById = new Map(res.data.repos.map((r) => [r.id || r.name, r]));
     assert.equal(res.data.repos.length, 16, `Expected 16 sandbox repos, found ${res.data.repos.length}`);
 
     for (const id of [...CANONICAL_WEST, ...CANONICAL_EAST]) {
-      assert.ok(repoIds.has(id), `Missing canonical repo "${id}" in /api/state`);
+      const repo = repoById.get(id);
+      assert.ok(repo, `Missing canonical Acme Factory repo "${id}" in /api/state`);
+      assert.equal(
+        repo.factoryZone,
+        EXPECTED_ZONE_BY_REPO[id],
+        `Repo "${id}" expected factoryZone="${EXPECTED_ZONE_BY_REPO[id]}", got "${repo.factoryZone}"`
+      );
+      assert.ok(
+        typeof repo.factoryZoneLabel === 'string' && repo.factoryZoneLabel.length > 0,
+        `Repo "${id}" must expose non-empty factoryZoneLabel`
+      );
     }
+
+    // Verify 4-zone counts & territory headers
+    assert.equal(res.data.topography?.westLabel, 'PRODUCTION & PRODUCT');
+    assert.equal(res.data.topography?.eastLabel, 'R&D LAB & CREATIVE');
+    assert.deepEqual(res.data.topography?.zoneCounts, {
+      product_offering: 3,
+      production_line: 4,
+      rnd_lab: 5,
+      creative_space: 4,
+    });
 
     assert.ok(res.data.modules && typeof res.data.modules === 'object', '/api/state must include modules');
     assert.equal(res.data.modules['core-topography'], true);
@@ -192,7 +228,7 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
     );
   });
 
-  test('POST /v1/traces ingests native OTLP/HTTP JSON spans and exposes them in API', async () => {
+  test('POST /v1/traces ingests native OTLP/HTTP JSON spans on Acme Factory repos and exposes them in API', async () => {
     const nowNs = BigInt(Date.now()) * 1000000n;
     const traceId = '4bf92f3577b34da6a3ce929d0e0e4736';
     const rootSpanId = '00f067aa0ba902b7';
@@ -203,24 +239,24 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
         {
           resource: {
             attributes: [
-              { key: 'service.name', value: { stringValue: 'trace-ingest' } },
-              { key: 'holotopo.repo', value: { stringValue: 'trace-ingest' } },
+              { key: 'service.name', value: { stringValue: 'acme-telemetry-bus' } },
+              { key: 'holotopo.repo', value: { stringValue: 'acme-telemetry-bus' } },
             ],
           },
           scopeSpans: [
             {
-              scope: { name: 'holotopo.e2e', version: '1.0.0' },
+              scope: { name: 'holotopo.e2e', version: '2.0.0' },
               spans: [
                 {
                   traceId,
                   spanId: rootSpanId,
-                  name: 'ingest.batch.validate',
+                  name: 'telemetry.bus.validate',
                   kind: 2,
                   startTimeUnixNano: String(nowNs - 120000000n),
                   endTimeUnixNano: String(nowNs - 60000000n),
                   status: { code: 1, message: 'OK' },
                   attributes: [
-                    { key: 'repo.id', value: { stringValue: 'trace-ingest' } },
+                    { key: 'repo.id', value: { stringValue: 'acme-telemetry-bus' } },
                   ],
                 },
               ],
@@ -230,25 +266,25 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
         {
           resource: {
             attributes: [
-              { key: 'service.name', value: { stringValue: 'atlas-kernel' } },
-              { key: 'holotopo.repo', value: { stringValue: 'atlas-kernel' } },
+              { key: 'service.name', value: { stringValue: 'acme-orchestrator' } },
+              { key: 'holotopo.repo', value: { stringValue: 'acme-orchestrator' } },
             ],
           },
           scopeSpans: [
             {
-              scope: { name: 'holotopo.e2e', version: '1.0.0' },
+              scope: { name: 'holotopo.e2e', version: '2.0.0' },
               spans: [
                 {
                   traceId,
                   spanId: childSpanId,
                   parentSpanId: rootSpanId,
-                  name: 'kernel.commit.verify',
+                  name: 'orchestrator.dispatch.verify',
                   kind: 3,
                   startTimeUnixNano: String(nowNs - 55000000n),
                   endTimeUnixNano: String(nowNs - 10000000n),
                   status: { code: 1, message: 'OK' },
                   attributes: [
-                    { key: 'repo.id', value: { stringValue: 'atlas-kernel' } },
+                    { key: 'repo.id', value: { stringValue: 'acme-orchestrator' } },
                   ],
                 },
               ],
@@ -271,7 +307,7 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
     const tracesRes = await jsonRequest(server.url, '/api/otel/traces');
     assert.equal(tracesRes.status, 200, `Expected 200 from /api/otel/traces, got ${tracesRes.status}`);
     assert.ok(
-      tracesRes.text.includes(traceId) && tracesRes.text.includes('ingest.batch.validate'),
+      tracesRes.text.includes(traceId) && tracesRes.text.includes('telemetry.bus.validate'),
       'Ingested OTLP span must be persisted and returned by /api/otel/traces'
     );
 
@@ -309,7 +345,7 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
       const verdictLocked = await jsonRequest(server.url, '/api/verdicts', {
         method: 'POST',
         body: {
-          repoId: 'replay-forge',
+          repoId: 'rnd-telemetry-v2',
           action: 'archive',
           rationale: 'Should be blocked by 3 AM lock',
         },
@@ -339,6 +375,54 @@ describe('HoloTopo Backend, Live Injection, OTLP & 3-Tier Safety', () => {
       snapUnlocked.status === 200 || snapUnlocked.status === 201,
       `Expected snapshot creation to succeed after leaving 3 AM mode, got ${snapUnlocked.status}: ${snapUnlocked.text}`
     );
+  });
+
+  test('POST /api/verdicts records append-only verdict and non-destructive supersession on rnd-telemetry-v2', async () => {
+    const initialRes = await jsonRequest(server.url, '/api/verdicts', {
+      method: 'POST',
+      body: {
+        repoId: 'rnd-telemetry-v2',
+        action: 'archive',
+        rationale: 'Initial E2E copy-fork triage verdict pending upstream bus review',
+      },
+    });
+    assert.ok(
+      initialRes.status === 200 || initialRes.status === 201,
+      `Expected 200/201 for initial verdict, got ${initialRes.status}: ${initialRes.text}`
+    );
+    const firstVerdict = initialRes.data?.effect?.verdict || initialRes.data?.verdict;
+    assert.ok(firstVerdict && Number.isInteger(firstVerdict.id), 'Initial verdict must return numeric id');
+    assert.equal(firstVerdict.repoId, 'rnd-telemetry-v2');
+    assert.equal(firstVerdict.action, 'archive');
+
+    const supersedeRes = await jsonRequest(server.url, '/api/verdicts', {
+      method: 'POST',
+      body: {
+        repoId: 'rnd-telemetry-v2',
+        action: 'consolidate',
+        rationale: 'Superseding verdict: fold telemetry-v2 improvements back into acme-telemetry-bus',
+        supersedesId: firstVerdict.id,
+      },
+    });
+    assert.ok(
+      supersedeRes.status === 200 || supersedeRes.status === 201,
+      `Expected 200/201 for superseding verdict, got ${supersedeRes.status}: ${supersedeRes.text}`
+    );
+    const secondVerdict = supersedeRes.data?.effect?.verdict || supersedeRes.data?.verdict;
+    assert.ok(secondVerdict && secondVerdict.id > firstVerdict.id, 'Superseding verdict must append a new record');
+    assert.equal(
+      secondVerdict.supersedesId ?? secondVerdict.supersedes_id,
+      firstVerdict.id,
+      'Superseding verdict must cite original verdict id'
+    );
+
+    const stateRes = await jsonRequest(server.url, '/api/state');
+    assert.equal(stateRes.status, 200);
+    const repo = (stateRes.data?.repos || []).find((r) => r.id === 'rnd-telemetry-v2');
+    const repoVerdicts = repo?.verdicts || stateRes.data?.verdicts?.filter((v) => v.repoId === 'rnd-telemetry-v2') || [];
+    const ids = new Set(repoVerdicts.map((v) => v.id));
+    assert.ok(ids.has(firstVerdict.id), 'Original verdict must remain preserved (append-only)');
+    assert.ok(ids.has(secondVerdict.id), 'Superseding verdict must be present in /api/state');
   });
 
   test('GET /guide-offline serves standalone offline HTML guide', async () => {

@@ -1,14 +1,15 @@
 // HoloTopo — Zero-Dependency WebGL2 (#version 300 es) Shaders for 3D Holographic Topography
 // Architectural diorama with anti-aliased fwidth() contour isolines, sea-floor coordinate grid,
-// West (Governed Core) | East (Exploratory R&D) meridian glass wall, 4 scientific drapes,
-// 3D curved arc ribbons (5 Links), and luminous chronological trace packets (6 Trace).
+// 4-zone West (Product Offering | Production Line) | East (R&D Lab | Creative Space) dividers,
+// 4 scientific drapes, 3D curved arc ribbons (5 Links), luminous trace packets (6 Trace),
+// and GPU-synchronized hover-to-peak cyan beacon illumination via uPeakVis[i].w.
 // Sacred Red (#e5484d) is gated strictly to real guardrail breaches, active faults, or OTel errors.
 
 export const MAX_PEAKS = 36;
-export const GRID_X = 112;
-export const GRID_Z = 78;
-export const WORLD_HALF_X = 6.6;
-export const WORLD_HALF_Z = 4.6;
+export const GRID_X = 116;
+export const GRID_Z = 84;
+export const WORLD_HALF_X = 6.9;
+export const WORLD_HALF_Z = 5.1;
 
 export interface ClusterPaletteEntry {
   label: string;
@@ -82,7 +83,7 @@ uniform mat4 uViewProj;
 uniform int uPeakCount;
 uniform vec4 uPeakPosElev[MAX_PEAKS]; // (x, z, peakH, sigma)
 uniform vec4 uPeakData[MAX_PEAKS];    // (drift01, entropy01, ontology01, practice01)
-uniform vec4 uPeakVis[MAX_PEAKS];     // (filterAlpha, selected01, sacredBreach01, activeEnergy)
+uniform vec4 uPeakVis[MAX_PEAKS];     // (filterAlpha, selected01, sacredBreach01, beaconEnergy)
 uniform vec4 uPeakCluster[MAX_PEAKS]; // (r, g, b, buildup01)
 
 out vec3 vWorldPos;
@@ -95,6 +96,7 @@ out float vPractice;
 out float vFilterVis;
 out float vSelected;
 out float vSacred;
+out float vBeacon;
 out vec3 vClusterCol;
 out float vPeakCover;
 
@@ -113,6 +115,7 @@ void main() {
   vec3 wCluster = vec3(0.0);
   float maxSelected = 0.0;
   float maxSacred = 0.0;
+  float maxBeacon = 0.0;
   float peakCover = 0.0;
 
   for (int i = 0; i < MAX_PEAKS; i++) {
@@ -149,8 +152,10 @@ void main() {
     wCluster += weight * c.rgb;
 
     float localSpot = g * g01875;
+    float beaconSpot = g05 * g025;
     maxSelected = max(maxSelected, v.y * localSpot);
     maxSacred = max(maxSacred, v.z * localSpot);
+    maxBeacon = max(maxBeacon, v.w * beaconSpot);
     peakCover = max(peakCover, g);
   }
 
@@ -171,6 +176,7 @@ void main() {
   vFilterVis = mix(0.76, wFilter / sumW, smoothstep(0.03, 0.28, peakCover));
   vSelected = maxSelected;
   vSacred = maxSacred;
+  vBeacon = maxBeacon;
   vClusterCol = wCluster / sumW;
   vPeakCover = smoothstep(0.015, 0.24, peakCover);
 
@@ -191,12 +197,13 @@ in float vPractice;
 in float vFilterVis;
 in float vSelected;
 in float vSacred;
+in float vBeacon;
 in vec3 vClusterCol;
 in float vPeakCover;
 
 uniform vec3 uCameraPos;
 uniform float uTime;
-uniform int uDrapeMode; // 0=weariness/health, 1=build-up, 2=ontology/R&D, 3=similarity
+uniform int uDrapeMode; // 0=weariness/health, 1=build-up, 2=factory zones, 3=similarity
 uniform float uDim3am;
 uniform float uLightTheme;
 
@@ -246,23 +253,47 @@ vec3 paletteBuildUp(float hNorm, float ent, float cover) {
   return base;
 }
 
-vec3 paletteOntology(float hNorm, float onto, float practice, float cover) {
-  // West: Governed Core lush glacial cyan-emerald
-  vec3 westSea = vec3(0.025, 0.068, 0.105);
-  vec3 westMid = vec3(0.165, 0.515, 0.630);
-  vec3 westHi = vec3(0.255, 0.695, 0.585);
-  vec3 westCol = mix(westSea, westMid, smoothstep(0.02, 0.46, hNorm) * 0.82 + cover * 0.22);
-  westCol = mix(westCol, westHi, smoothstep(0.24, 0.80, hNorm * 0.66 + practice * 0.50));
-  westCol += vec3(0.05, 0.20, 0.20) * practice * smoothstep(0.08, 0.55, hNorm);
+vec3 paletteOntology(float hNorm, float onto, float practice, float cover, float worldX, float lightTheme) {
+  // 4-Zone West-to-East Factory Spectrum:
+  // Outer West (X <= -3.0): Product Offering — emerald-teal (#34a87e)
+  // Inner West (-3.0 < X < 0.0): Production Line — glacial cyan (#38a3c7)
+  // Inner East (0.0 < X <= 3.0): R&D Lab — twilight indigo (#8168b8)
+  // Outer East (X > 3.0): Creative Space — luminous amethyst (#a78bfa)
+  float productBand = 1.0 - smoothstep(-3.45, -2.55, worldX);
+  float creativeBand = smoothstep(2.55, 3.45, worldX);
 
-  // East: Exploratory R&D rich architectural indigo-violet
-  vec3 eastSea = vec3(0.042, 0.044, 0.098);
-  vec3 eastMid = vec3(0.365, 0.315, 0.595);
-  vec3 eastHi = vec3(0.575, 0.500, 0.785);
-  vec3 eastCol = mix(eastSea, eastMid, smoothstep(0.02, 0.48, hNorm) * 0.82 + cover * 0.22);
-  eastCol = mix(eastCol, eastHi, smoothstep(0.34, 0.86, hNorm));
+  vec3 prodLineSea = vec3(0.022, 0.064, 0.112);
+  vec3 prodLineMid = vec3(0.155, 0.505, 0.665);
+  vec3 prodLineHi  = vec3(0.305, 0.725, 0.840);
 
-  return mix(eastCol, westCol, onto);
+  vec3 productSea  = vec3(0.018, 0.074, 0.072);
+  vec3 productMid  = vec3(0.135, 0.560, 0.445);
+  vec3 productHi   = vec3(0.285, 0.775, 0.605);
+
+  vec3 westSea = mix(prodLineSea, productSea, productBand);
+  vec3 westMid = mix(prodLineMid, productMid, productBand);
+  vec3 westHi  = mix(prodLineHi,  productHi,  productBand);
+  vec3 westCol = mix(westSea, westMid, smoothstep(0.02, 0.46, hNorm) * 0.82 + cover * 0.24);
+  westCol = mix(westCol, westHi, smoothstep(0.24, 0.80, hNorm * 0.66 + practice * 0.46));
+  westCol += mix(vec3(0.04, 0.18, 0.22), vec3(0.05, 0.22, 0.15), productBand) * practice * smoothstep(0.08, 0.55, hNorm);
+
+  vec3 rndSea      = vec3(0.040, 0.042, 0.104);
+  vec3 rndMid      = vec3(0.345, 0.295, 0.610);
+  vec3 rndHi       = vec3(0.545, 0.475, 0.800);
+
+  vec3 creativeSea = vec3(0.062, 0.040, 0.120);
+  vec3 creativeMid = vec3(0.505, 0.365, 0.755);
+  vec3 creativeHi  = vec3(0.715, 0.585, 0.945);
+
+  vec3 eastSea = mix(rndSea, creativeSea, creativeBand);
+  vec3 eastMid = mix(rndMid, creativeMid, creativeBand);
+  vec3 eastHi  = mix(rndHi,  creativeHi,  creativeBand);
+  vec3 eastCol = mix(eastSea, eastMid, smoothstep(0.02, 0.48, hNorm) * 0.82 + cover * 0.24);
+  eastCol = mix(eastCol, eastHi, smoothstep(0.32, 0.86, hNorm));
+
+  vec3 zoned = mix(eastCol, westCol, onto);
+  // Lift legibility subtly under Light theme while preserving deep holographic contrast
+  return mix(zoned, min(zoned * 1.12 + vec3(0.022, 0.030, 0.042), vec3(0.95)), lightTheme * 0.65);
 }
 
 vec3 paletteSimilarity(float hNorm, vec3 clusterCol, float cover) {
@@ -285,7 +316,7 @@ void main() {
   } else if (uDrapeMode == 1) {
     surfaceCol = paletteBuildUp(hNorm, vEntropy, vPeakCover);
   } else if (uDrapeMode == 2) {
-    surfaceCol = paletteOntology(hNorm, vOntology, vPractice, vPeakCover);
+    surfaceCol = paletteOntology(hNorm, vOntology, vPractice, vPeakCover, vWorldPos.x, uLightTheme);
   } else {
     surfaceCol = paletteSimilarity(hNorm, vClusterCol, vPeakCover);
   }
@@ -317,7 +348,11 @@ void main() {
   } else if (uDrapeMode == 1) {
     contourTint = mix(vec3(0.34, 0.66, 0.62), vec3(0.94, 0.80, 0.48), smoothstep(0.18, 0.70, vEntropy));
   } else if (uDrapeMode == 2) {
-    contourTint = mix(vec3(0.66, 0.58, 0.88), vec3(0.36, 0.80, 0.86), vOntology);
+    float productBand = 1.0 - smoothstep(-3.45, -2.55, vWorldPos.x);
+    float creativeBand = smoothstep(2.55, 3.45, vWorldPos.x);
+    vec3 westContour = mix(vec3(0.34, 0.80, 0.90), vec3(0.32, 0.86, 0.68), productBand);
+    vec3 eastContour = mix(vec3(0.62, 0.54, 0.88), vec3(0.78, 0.64, 0.98), creativeBand);
+    contourTint = mix(eastContour, westContour, vOntology);
   } else {
     contourTint = mix(vec3(0.30, 0.56, 0.78), min(vClusterCol * 1.18 + vec3(0.10), vec3(0.97)), vPeakCover);
   }
@@ -343,16 +378,38 @@ void main() {
   vec3 gridCol = mix(vec3(0.28, 0.24, 0.46), vec3(0.13, 0.40, 0.52), vOntology);
   col += gridCol * (fineGrid * 0.22 + majorGrid * 0.36) * floorFade;
 
-  // Calm floor meridian boundary at X = 0.0 (West Governed Core | East Exploratory R&D)
+  // Primary floor meridian boundary at X = 0.0 (West Production/Product | East R&D/Creative)
   float xDeriv = max(fwidth(vWorldPos.x), 0.002);
   float meridianCore = 1.0 - smoothstep(0.0, xDeriv * 2.1, abs(vWorldPos.x));
   float meridianGlow = exp(-abs(vWorldPos.x) * 7.5);
   vec3 meridianCol = mix(vec3(0.54, 0.46, 0.78), vec3(0.24, 0.68, 0.82), step(vWorldPos.x, 0.0));
   col += meridianCol * (meridianCore * 0.80 + meridianGlow * 0.14);
 
+  // Subtle secondary 4-zone sea-floor dividers at X = -3.0 (Product | Prod Line) and X = +3.0 (R&D | Creative)
+  float westSubDist = abs(vWorldPos.x + 3.0);
+  float westSubCore = 1.0 - smoothstep(0.0, xDeriv * 1.85, westSubDist);
+  float westSubGlow = exp(-westSubDist * 9.0);
+  float eastSubDist = abs(vWorldPos.x - 3.0);
+  float eastSubCore = 1.0 - smoothstep(0.0, xDeriv * 1.85, eastSubDist);
+  float eastSubGlow = exp(-eastSubDist * 9.0);
+  float subZoneFade = mix(1.0, 0.36, smoothstep(0.14, 0.85, vHeight));
+  float subZoneBoost = (uDrapeMode == 2) ? 1.18 : 1.0;
+  vec3 westSubCol = vec3(0.21, 0.65, 0.64);
+  vec3 eastSubCol = vec3(0.58, 0.48, 0.88);
+  col += westSubCol * (westSubCore * 0.28 + westSubGlow * 0.05) * subZoneFade * subZoneBoost;
+  col += eastSubCol * (eastSubCore * 0.28 + eastSubGlow * 0.05) * subZoneFade * subZoneBoost;
+
   // Selected peak steady cyan highlight
   if (vSelected > 0.01) {
     col += vec3(0.24, 0.82, 0.94) * vSelected * (0.28 + contourMask * 0.52);
+  }
+
+  // Live Hover-to-Peak 3D Cyan Beacon rim glow (driven via uPeakVis[i].w -> vBeacon)
+  if (vBeacon > 0.005) {
+    float beaconPulse = 0.78 + 0.22 * sin(uTime * 6.2);
+    float rimTerm = 0.34 + contourMask * 0.74 + fresnel * 0.68;
+    vec3 beaconCyan = mix(vec3(0.22, 0.78, 0.96), vec3(0.42, 0.92, 0.98), uLightTheme * 0.35);
+    col += beaconCyan * vBeacon * rimTerm * 0.68 * beaconPulse;
   }
 
   // Localized Sacred Red summit beacon strictly on critical breaches / active faults / OTel errors
@@ -364,11 +421,13 @@ void main() {
   col *= mix(0.28, 1.0, clamp(vFilterVis, 0.0, 1.0));
   col *= mix(1.0, 0.76, uDim3am);
 
-  // Seamless elliptical horizon depth fog pushed wide to preserve full-bleed terrain fill
-  vec2 normEdge = vWorldPos.xz / vec2(6.65, 4.55);
+  // Seamless elliptical horizon depth fog tuned to reach 1.000 before mesh boundaries
+  // and match exact WebGL clearColor across Graphite, 3 AM, and Light themes (zero rear seam)
+  vec2 normEdge = vWorldPos.xz / vec2(6.9, 5.1);
   float edgeDist = length(normEdge);
-  float horizonFog = smoothstep(0.80, 1.08, edgeDist);
-  vec3 fogBg = mix(vec3(0.0196, 0.0314, 0.0588), vec3(0.095, 0.125, 0.175), uLightTheme * 0.55);
+  float horizonFog = smoothstep(0.78, 0.995, edgeDist);
+  vec3 darkClear = mix(vec3(0.0196, 0.0314, 0.0588), vec3(0.015, 0.022, 0.038), uDim3am);
+  vec3 fogBg = mix(darkClear, vec3(0.08, 0.11, 0.16), uLightTheme);
   col = mix(col, fogBg, horizonFog);
 
   fragColor = vec4(col, 1.0);

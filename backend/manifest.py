@@ -152,8 +152,8 @@ class ManifestConfig:
         raw_topo = dict(self.raw.get("topography", {}))
         return {
             "maxPeaks": int(raw_topo.get("maxPeaks", 36)),
-            "westTerritoryLabel": str(raw_topo.get("westTerritoryLabel", "GOVERNED CORE")),
-            "eastTerritoryLabel": str(raw_topo.get("eastTerritoryLabel", "EXPLORATORY R&D")),
+            "westTerritoryLabel": str(raw_topo.get("westTerritoryLabel", "PRODUCTION & PRODUCT")),
+            "eastTerritoryLabel": str(raw_topo.get("eastTerritoryLabel", "R&D LAB & CREATIVE")),
             "ontologyMarkers": list(raw_topo.get("ontologyMarkers", DEFAULT_ONTOLOGY_MARKERS)),
             "similarityThreshold": float(raw_topo.get("similarityThreshold", 0.14)),
             "copyForkThreshold": float(raw_topo.get("copyForkThreshold", 0.72)),

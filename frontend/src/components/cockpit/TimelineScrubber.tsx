@@ -8,6 +8,7 @@ export interface TimelineScrubberProps {
   loadingDay: boolean;
   onSelectDay: (dayIndex: number) => void;
   onHoverDay?: (dayIndex: number | null) => void;
+  onHoverRepo?: (repoId: string | null) => void;
   onPrevDay: () => void;
   onNextDay: () => void;
   onTogglePlay: () => void;
@@ -21,6 +22,7 @@ export function TimelineScrubber({
   loadingDay,
   onSelectDay,
   onHoverDay,
+  onHoverRepo,
   onPrevDay,
   onNextDay,
   onTogglePlay,
@@ -45,7 +47,7 @@ export function TimelineScrubber({
         <div className="timeline-transport" role="group" aria-label="Replay timeline playback">
           <button
             type="button"
-            className="timeline-ctrl-btn"
+            className="ui-fam-a timeline-ctrl-btn"
             data-testid="timeline-prev-btn"
             onClick={onPrevDay}
             disabled={totalDays === 0}
@@ -57,7 +59,7 @@ export function TimelineScrubber({
 
           <button
             type="button"
-            className={`timeline-ctrl-btn timeline-play-btn ${playing ? 'is-playing' : ''}`}
+            className={`ui-fam-a timeline-ctrl-btn timeline-play-btn ${playing ? 'is-playing' : ''}`}
             data-testid="timeline-play-btn"
             onClick={onTogglePlay}
             disabled={totalDays === 0}
@@ -69,7 +71,7 @@ export function TimelineScrubber({
 
           <button
             type="button"
-            className="timeline-ctrl-btn"
+            className="ui-fam-a timeline-ctrl-btn"
             data-testid="timeline-next-btn"
             onClick={onNextDay}
             disabled={totalDays === 0}
@@ -84,6 +86,10 @@ export function TimelineScrubber({
           className="timeline-days"
           role="tablist"
           aria-label="14-day historical snapshots"
+          onMouseLeave={() => {
+            onHoverDay?.(null);
+            onHoverRepo?.(null);
+          }}
         >
           {days.map((day) => {
             const isActive = day.dayIndex === safeIdx;
@@ -104,9 +110,19 @@ export function TimelineScrubber({
                   isHovered ? 'is-hovered' : ''
                 } ${hasFaultOrBreach ? 'has-breach' : ''}`}
                 onClick={() => onSelectDay(day.dayIndex)}
-                onMouseEnter={() => onHoverDay?.(day.dayIndex)}
-                onMouseLeave={() => onHoverDay?.(null)}
-                title={`Click to morph 3D terrain to ${day.dateLabel} (${day.isoDate}) — ${day.headline} · ${day.healthPct}% hlth · ${day.dirtyFiles} dirty${
+                onMouseEnter={() => {
+                  onHoverDay?.(day.dayIndex);
+                  onHoverRepo?.(day.focusRepoId ?? null);
+                }}
+                onFocus={() => {
+                  onHoverDay?.(day.dayIndex);
+                  onHoverRepo?.(day.focusRepoId ?? null);
+                }}
+                onBlur={() => {
+                  onHoverDay?.(null);
+                  onHoverRepo?.(null);
+                }}
+                title={`Hover to light ${day.focusRepoId ?? 'focal peak'} · Click to morph 3D terrain to ${day.dateLabel} (${day.isoDate}) — ${day.headline} · ${day.healthPct}% hlth · ${day.dirtyFiles} dirty${
                   hasFaultOrBreach
                     ? ` · ${day.breachCount} breach, ${day.activeFaultCount} fault`
                     : ''
@@ -143,7 +159,7 @@ export function TimelineScrubber({
           >
             {shownDay
               ? previewDay
-                ? `Click to morph 3D map: ${shownDay.headline}`
+                ? `${shownDay.focusRepoId ? `${shownDay.focusRepoId} · ` : ''}${shownDay.headline}`
                 : shownDay.headline
               : 'Loading…'}
           </span>

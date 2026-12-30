@@ -1,8 +1,8 @@
 # HoloTopo · Practice -> Ontology Standard Extension (`/ontology`)
 
-> **Why Ontology?** Good engineering habits are rarely style preferences. Mapping everyday code patterns directly to **W3C PROV-O**, **Domain-Driven Design (DDD)**, and **OTel GenAI Semantic Conventions** turns gut instinct into declarative, machine-verifiable workspace governance — rendered across the **West (`GOVERNED CORE`) vs. East (`EXPLORATORY R&D`)** meridian in Drape `3`.
+> **Why Ontology?** Good engineering habits are rarely style preferences. Mapping everyday code patterns directly to **W3C PROV-O**, **Domain-Driven Design (DDD)**, and **OTel GenAI Semantic Conventions** turns gut instinct into declarative, machine-verifiable workspace governance — rendered across the 4-zone **West (`PRODUCT OFFERING · PRODUCTION LINE`) vs. East (`R&D LAB · CREATIVE SPACE`)** meridian in Drape `3` (`Factory Zones`).
 
-- Live 3D Ontology Drape Demo: https://steppe-integrations.github.io/holotopo/#/demo?drape=3&tab=ontology
+- Live 3D Factory Zones Drape Demo: https://steppe-integrations.github.io/holotopo/#/demo?drape=3&tab=ontology
 - Human B&W Show & Tell Page: https://steppe-integrations.github.io/holotopo/#/ontology
 - Agent Self-Grill Protocol: https://steppe-integrations.github.io/holotopo/agent-grill.md
 
@@ -23,17 +23,17 @@
 
 ## 2. Practice -> Ontology Lookup Table
 
-Every rule in `holotopo.manifest.json` (`practiceOntologyRules[]`) scans repositories read-only and cites exact `file:line` evidence in the **Ontology** tab and **Microscope Rail**:
+Every rule in `holotopo.manifest.json` (`practiceOntologyRules[]`) scans repositories read-only and cites exact `file:line` evidence in the **Ontology** view (`More ▾` in the Pulse dock) and **Microscope Rail**:
 
-| Everyday Practice | Rule ID | Formal Ontology Axis | Northwind Mesh Example | Failure Mode Prevented |
+| Everyday Practice | Rule ID | Formal Ontology Axis | Acme Software Factory Example | Failure Mode Prevented |
 | :--- | :--- | :--- | :--- | :--- |
-| SQLite WAL + `BEGIN IMMEDIATE` + `worker_stopped` check | `wal_fencing_lock` | **Independent Lifecycles** | `trace-ingest`, `ledger-api` | Split-brain writers & unsafe stale-lock takeover while a worker is still alive |
-| `0600` + `O_EXCL` token files & secret exclusion | `zero_trust_token_custody` | **Zero-Trust Custody** | `policy-engine`, `edge-gateway` | Symlink/TOCTOU races, world-readable credentials, tracked `.env` / `.venv/` leaks |
-| Returning `None` / rendering `ctx ?` on upstream miss | `honest_degraded_none` | **Zero Proxy Substitution (`Unknown != 0`)** | `mesh-router`, `?simulateOffline=1` | Outages or stalled collectors masquerading as `0%` drift or `"ONLINE"` |
-| Write-ahead JSONL / SQLite intent stub before mutation | `write_ahead_audit` | **Fail-Closed Audit vs. Best-Effort Trace** | `ledger-api`, HoloTopo `write_intents` | Silent partial writes on crash; uncertain mutations reconciled instead of blindly retried |
-| Explicit capability allow-list & `is_relative_to` path jail | `capability_boundary` | **Orthogonal Identity & Path-Jail** | `atlas-kernel`, `schema-guard` | Conflating actor identity with disk permissions (`HTTP 403` on escape) |
-| Appending decisions citing `supersedes_id` | `immutable_supersession` | **Immutable Supersession** | `replay-forge` (Lap 3), `DECISIONS.md` | Silent history rewrites erasing why an earlier architectural call existed |
-| Separate `canonical_slug` & `lineage_parent` from display label | `brand_vs_slug_separation` | **Disjoint Brand vs. Slug** | `replay-forge -> trace-ingest` | Copy-fork confusion when display names evolve faster than repo slugs |
+| SQLite WAL + `BEGIN IMMEDIATE` + `worker_stopped` check | `wal_fencing_lock` | **Independent Lifecycles** | `acme-telemetry-bus`, `acme-billing-api` | Split-brain writers & unsafe stale-lock takeover while a worker is still alive |
+| `0600` + `O_EXCL` token files & secret exclusion | `zero_trust_token_custody` | **Zero-Trust Custody** | `acme-qa-gate`, `acme-storefront` | Symlink/TOCTOU races, world-readable credentials, tracked `.env` / `.venv/` leaks |
+| Returning `None` / rendering `ctx ?` on upstream miss | `honest_degraded_none` | **Zero Proxy Substitution (`Unknown != 0`)** | `acme-orchestrator`, `?simulateOffline=1` | Outages or stalled collectors masquerading as `0%` drift or `"ONLINE"` |
+| Write-ahead JSONL / SQLite intent stub before mutation | `write_ahead_audit` | **Fail-Closed Audit vs. Best-Effort Trace** | `acme-billing-api`, HoloTopo `write_intents` | Silent partial writes on crash; uncertain mutations reconciled instead of blindly retried |
+| Explicit capability allow-list & `is_relative_to` path jail | `capability_boundary` | **Orthogonal Identity & Path-Jail** | `acme-orchestrator`, `acme-public-sdk` | Conflating actor identity with disk permissions (`HTTP 403` on escape) |
+| Appending decisions citing `supersedes_id` | `immutable_supersession` | **Immutable Supersession** | `rnd-telemetry-v2` (Lap 3), `DECISIONS.md` | Silent history rewrites erasing why an earlier architectural call existed |
+| Separate `canonical_slug` & `lineage_parent` from display label | `brand_vs_slug_separation` | **Disjoint Brand vs. Slug** | `rnd-telemetry-v2 -> acme-telemetry-bus` | Copy-fork confusion when display names evolve faster than repo slugs |
 | Testing risky fixes in `--no-hardlinks` clones before patching source | Tier A -> B -> C Quarantine | **Zero-Trust Custody** | `backend/quarantine.py` | Accidental dirty edits on real external repos (`0` source bytes mutated) |
 
 ---
@@ -72,10 +72,10 @@ Optional lightweight repo certification marker (`.holotopo/certified.json`):
 
 ```json
 {
-  "canonical_slug": "edge-gateway",
-  "tier": "T2",
+  "canonical_slug": "acme-qa-gate",
+  "tier": "T3",
   "lineage_parent": null,
-  "owners": ["platform-core"]
+  "owners": ["production-line"]
 }
 ```
 

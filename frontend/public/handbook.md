@@ -3,6 +3,7 @@
 > **Human- and machine-readable index.** Skim in 30 seconds, dive into `/otel` or `/ontology`, copy a command, or hand `llms.txt` / `agent-grill.md` straight to your AI agent.
 
 - Live 3D Demo: https://steppe-integrations.github.io/holotopo/#/demo
+- Field Guide & v2.0 Grammar: https://steppe-integrations.github.io/holotopo/field-guide.md
 - OTel 1-Screen Spec: https://steppe-integrations.github.io/holotopo/otel.md
 - Ontology 1-Screen Spec: https://steppe-integrations.github.io/holotopo/ontology.md
 - Agent Self-Grill Protocol: https://steppe-integrations.github.io/holotopo/agent-grill.md
@@ -27,22 +28,22 @@ python3 holotopo.py setup                      # writes git-ignored holotopo.loc
 python3 holotopo.py --manifest holotopo.local.json
 ```
 
-Open `http://127.0.0.1:8896/`. Skip `setup` to launch on the deterministic 16-repo Northwind Mesh sandbox.
+Open `http://127.0.0.1:8896/`. Skip `setup` to launch on the deterministic 16-repo **Acme Software Factory** sandbox (7 West repos across Product Offering & Production Line; 9 East repos across R&D Lab & Creative Space; 6 Factory Crew members).
 
 ---
 
-## 3. Four Drapes + Two Symbiotic Extensions
+## 3. Four Drapes, 3-Tier Soft Unfold & Two Symbiotic Extensions
 
-| Key | Visual Lens | What It Encodes | Standard Extension |
+| Key / Control | Visual Lens | What It Encodes | Standard Extension |
 | :--- | :--- | :--- | :--- |
 | **`1`** | **Weariness** | Guardrail health & drift; Sacred Red (`#e5484d`) strictly on real breaches, active faults, or OTLP `ERROR` spans | Core Git + OTel |
 | **`2`** | **Build-Up** | Physical worktrees, dirty/untracked files, stale branches, unpushed commits | Core Git |
-| **`3`** | **Ontology / R&D** | West `GOVERNED CORE` vs. East `EXPLORATORY R&D` across the `X = 0` meridian | `/ontology` |
+| **`3`** | **Factory Zones** | 4-zone spectrum across `X = 0` meridian: `PRODUCT OFFERING · PRODUCTION LINE` (West) vs. `R&D LAB · CREATIVE SPACE` (East) | `/ontology` |
 | **`4`** | **Similarity** | Pure-stdlib TF-IDF + Jaccard clusters (`copyForkThreshold >= 0.72`) | Core Stdlib |
-| **`5`** | **Links** | 3D curved lineage, similarity, and amber copy-fork arcs | Core Stdlib |
-| **`6`** | **Trace Theatre** | Chronological OTLP spans, commits, and crew check-ins as 3D comet arcs (`Space`, `←/→`, `0.5×–4×`) | `/otel` |
+| **`5`** | **Links** | 3D curved lineage, similarity, and amber copy-fork arcs (e.g., `rnd-telemetry-v2 <-> acme-telemetry-bus`) | Core Stdlib |
+| **`6` / Arc Click** | **Trace Ribbon & Trace Theatre** | Ambient multi-hop ghost filaments -> click arc or `Live Trace [Recap]` for Tier 1 Floating Trace Ribbon -> Key `6` / `↗` for full Tier 2 Trace Theatre (`Space`, `←/→`, `0.5×–4×`) | `/otel` |
 
-Other controls: **`F`** / double-click Close-Up · **`0`** Reset Camera · **`Esc`** Overview · **`3 AM`** Lock (`HTTP 423`) · **`?obs=1`** 16:9 Broadcast (`?obs=1&drape=1`, `?obs=1&trace=1&speed=2`) · **`?simulateOffline=1`** Honest Degraded Mode (`OFFLINE` + `ctx ?`).
+Other v2.0 controls: **Peak Click** -> Tier 1 Floating Peak Glance Card (`↗` Tier 2 Microscope, `↙` step back, `×` close) · **Time Scrub Pulse** (hover bins/days for live 3D cyan peak beacon; click-and-drag Days `01..14` time fader with top-center Rewind Anchor) · **`F`** / double-click Close-Up · **`0`** Reset Camera · **`Esc`** Step Back · **`Menu ▾` / `More ▾`** consolidated TopBar menus · **`3 AM`** Lock (`HTTP 423`) · **`?obs=1`** 16:9 Broadcast (`?obs=1&drape=1`, `?obs=1&trace=1&speed=2`) · **`?simulateOffline=1`** Honest Degraded Mode (`OFFLINE` + `ctx ?`).
 
 ---
 

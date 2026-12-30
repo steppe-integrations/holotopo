@@ -622,10 +622,10 @@ async function captureSocialPreviewCard(browser, baseUrl) {
       </div>
       <div class="hero-block">
         <h1>Holo<span>Topo</span></h1>
-        <p class="tagline">3D WebGL2 holographic terrain, OTLP Trace Theatre, and 3-tier safety for multi-repo developer &amp; agent estates.</p>
+        <p class="tagline">3D WebGL2 holographic terrain, 3-Tier Soft Unfold Trace Theatre, and 3-tier safety for multi-repo software factories.</p>
         <div class="chips">
           <span class="chip">Zero-Pip Python 3 Stdlib</span>
-          <span class="chip">4 Drapes + 5 Links + 6 Trace</span>
+          <span class="chip">4 Factory Zones + 5 Links + 6 Trace</span>
           <span class="chip accent">3 AM HTTP 423 Lock</span>
           <span class="chip">À La Carte Builder</span>
         </div>
@@ -696,6 +696,27 @@ async function captureVerifyScreenshots(browser, baseUrl, verifyDir) {
       },
     },
     {
+      file: 'verify-cockpit-drape3-zones.png',
+      url: `${baseUrl}/#/demo`,
+      viewport: { width: 1440, height: 900 },
+      prep: async (page) => {
+        await waitForCockpitSettled(page);
+        await page.keyboard.press('3');
+        await page.waitForTimeout(600);
+      },
+    },
+    {
+      file: 'verify-cockpit-tier1-ribbon.png',
+      url: `${baseUrl}/#/demo`,
+      viewport: { width: 1440, height: 900 },
+      prep: async (page) => {
+        await waitForCockpitSettled(page);
+        await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
+        await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible' });
+        await page.waitForTimeout(600);
+      },
+    },
+    {
       file: 'verify-cockpit-trace-theatre.png',
       url: `${baseUrl}/#/demo`,
       viewport: { width: 1440, height: 900 },
@@ -709,7 +730,7 @@ async function captureVerifyScreenshots(browser, baseUrl, verifyDir) {
     },
     {
       file: 'verify-obs-mode.png',
-      url: `${baseUrl}/?obs=1&trace=1&speed=2`,
+      url: `${baseUrl}/#/demo?obs=1&trace=1&speed=2`,
       viewport: { width: 1280, height: 720 },
       prep: async (page) => {
         await waitForCockpitSettled(page);
@@ -799,7 +820,7 @@ async function main() {
       });
     }
 
-    // 2. feat-02-similarity-links: Drape 4 + Key 5 Links + click replay-forge microscope view
+    // 2. feat-02-similarity-links: Drape 4 + Key 5 Links + rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) Tier 1 Peak Glance Card
     if (shouldRun('feat-02')) {
       await recordScenario({
         browser,
@@ -822,23 +843,30 @@ async function main() {
           markStart();
           await page.waitForTimeout(450);
           await page.keyboard.press('5');
-          await page.waitForTimeout(900);
+          await page.waitForTimeout(850);
 
-          // Select replay-forge via river/list/microscope trigger if visible
-          const rfTarget = page.locator('button, [role="button"], li, tr, span', { hasText: /replay-forge/i }).first();
-          if ((await rfTarget.count()) > 0 && (await rfTarget.isVisible())) {
-            await rfTarget.click();
-            await page.waitForTimeout(800);
+          // Open Radar -> focus rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) -> demote to Tier 1 Peak Glance Card
+          const radarBtn = page.locator('[data-testid="float-open-radar-btn"]');
+          if ((await radarBtn.count()) > 0 && (await radarBtn.isVisible())) {
+            await radarBtn.click();
+            await page.waitForSelector('[data-testid="repo-card-rnd-telemetry-v2"]', { state: 'visible', timeout: 5000 });
+            await page.locator('[data-testid="repo-card-rnd-telemetry-v2"]').click();
+            await page.waitForTimeout(550);
+            const collapseBtn = page.locator('[data-testid="rail-collapse-btn"]');
+            if ((await collapseBtn.count()) > 0 && (await collapseBtn.isVisible())) {
+              await collapseBtn.click();
+              await page.waitForTimeout(550);
+            }
           }
-          await smoothOrbitCanvas(page, -110, -14, 14, 42);
+          await smoothOrbitCanvas(page, -95, -12, 14, 40);
           await capturePoster();
-          await page.waitForTimeout(900);
-          return { durationSec: 4.5 };
+          await page.waitForTimeout(850);
+          return { durationSec: 4.6 };
         },
       });
     }
 
-    // 3. feat-03-trace-theatre: Key 6 Trace Theatre comet replay stepping across cross-repo hops
+    // 3. feat-03-trace-theatre: Tier 0 -> Tier 1 Trace Ribbon -> Family-C ↗ Tier 2 Trace Theatre comet replay
     if (shouldRun('feat-03')) {
       await recordScenario({
         browser,
@@ -855,25 +883,30 @@ async function main() {
         runAction: async (page, { markStart, capturePoster }) => {
           await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
-          await page.keyboard.press('6');
-          await page.waitForTimeout(600);
 
           markStart();
+          await page.waitForTimeout(450);
+          // Tier 0 -> Tier 1 Floating Trace Ribbon
+          await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
+          await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
           await page.waitForTimeout(900);
-          await page.keyboard.press('ArrowRight');
+          await page.locator('[data-testid="trace-ribbon-next"]').click();
+          await page.waitForTimeout(750);
+
+          // Promote Tier 1 -> Tier 2 Trace Theatre via Family-C ↗
+          await page.locator('[data-testid="trace-ribbon-expand"]').click();
+          await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
           await page.waitForTimeout(950);
           await capturePoster();
           await page.keyboard.press('ArrowRight');
           await page.waitForTimeout(950);
-          await page.keyboard.press('ArrowRight');
-          await page.waitForTimeout(1050);
-          await smoothOrbitCanvas(page, 80, -12, 12, 40);
+          await smoothOrbitCanvas(page, 70, -10, 10, 38);
           return { durationSec: 4.8 };
         },
       });
     }
 
-    // 4. feat-04-safety-quarantine: Microscope Rail quarantine & 3 AM lock toggle
+    // 4. feat-04-safety-quarantine: TopBar Sacred Red 3 ALERTS -> rnd-drift-probe / acme-qa-gate Microscope + 3 AM lock toggle
     if (shouldRun('feat-04')) {
       await recordScenario({
         browser,
@@ -888,36 +921,35 @@ async function main() {
         maxBytes: FEATURE_MAX_BYTES,
         fps: 18,
         runAction: async (page, { markStart, capturePoster }) => {
-          await page.goto(`${preview.url}/#/demo?panels=all`, { waitUntil: 'networkidle' });
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
-          // Focus a breach repo like drift-probe so Microscope Rail shows quarantine controls
-          const breachTarget = page.locator('button, [role="button"], li, tr, span', { hasText: /drift-probe/i }).first();
-          if ((await breachTarget.count()) > 0 && (await breachTarget.isVisible())) {
-            await breachTarget.click();
-            await page.waitForTimeout(500);
-          }
+          // Open Sacred Red 3 ALERTS -> focus rnd-drift-probe (.venv hygiene leak + stale_lease fault)
+          await page.locator('[data-testid="topbar-alerts-btn"]').click();
+          await page.waitForSelector('[data-testid="repo-card-rnd-drift-probe"]', { state: 'visible', timeout: 5000 });
+          await page.locator('[data-testid="repo-card-rnd-drift-probe"]').click();
+          await page.waitForTimeout(600);
 
           markStart();
-          await page.waitForTimeout(700);
-          const threeAmBtn = page.locator('button', { hasText: /3\s*AM/i }).first();
+          await page.waitForTimeout(650);
+          const threeAmBtn = page.locator('[data-testid="mode-toggle"]');
           if ((await threeAmBtn.count()) > 0) {
             await threeAmBtn.click();
             await page.waitForTimeout(1400);
             await capturePoster();
             await page.waitForTimeout(900);
             await threeAmBtn.click();
-            await page.waitForTimeout(1100);
+            await page.waitForTimeout(1000);
           } else {
             await capturePoster();
-            await page.waitForTimeout(3000);
+            await page.waitForTimeout(2800);
           }
           return { durationSec: 4.5 };
         },
       });
     }
 
-    // 5. feat-05-crew-flow: Activity River Flow tab showing Tripartite SVG + 3D Crew Pawns
+    // 5. feat-05-crew-flow: Physical Time-Machine Pulse hover beacon (rnd-drift-probe) -> Crew Flow Tripartite SVG + 3D Crew Pawns
     if (shouldRun('feat-05')) {
       await recordScenario({
         browser,
@@ -932,20 +964,25 @@ async function main() {
         maxBytes: FEATURE_MAX_BYTES,
         fps: 18,
         runAction: async (page, { markStart, capturePoster }) => {
-          await page.goto(`${preview.url}/#/demo?panels=all&tab=flow`, { waitUntil: 'networkidle' });
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
           markStart();
-          await page.waitForTimeout(600);
-          const flowTab = page.locator('[data-testid="river-tab-flow"]').first();
-          if ((await flowTab.count()) > 0 && (await flowTab.isVisible())) {
-            await flowTab.click();
-            await page.waitForTimeout(900);
-          }
+          await page.locator('[data-testid="float-open-pulse-btn"]').click();
+          await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(350);
+
+          // Hover Day 06 pill to illuminate the 3D cyan hover beacon on rnd-drift-probe
+          await page.locator('[data-testid="timeline-day-6"]').hover();
+          await page.waitForTimeout(950);
+
+          // Switch simplified River Header to Crew Flow (6 Acme Factory Crew)
+          await page.locator('[data-testid="river-tab-flow"]').click();
+          await page.waitForTimeout(850);
           await capturePoster();
-          await smoothOrbitCanvas(page, 105, -15, 16, 45);
-          await page.waitForTimeout(1400);
-          return { durationSec: 4.5 };
+          await smoothOrbitCanvas(page, 95, -14, 14, 42);
+          await page.waitForTimeout(1050);
+          return { durationSec: 4.6 };
         },
       });
     }
@@ -965,7 +1002,7 @@ async function main() {
         maxBytes: FEATURE_MAX_BYTES,
         fps: 20,
         runAction: async (page, { markStart, capturePoster }) => {
-          await page.goto(`${preview.url}/?obs=1&trace=1&speed=2`, { waitUntil: 'networkidle' });
+          await page.goto(`${preview.url}/#/demo?obs=1&trace=1&speed=2`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
           markStart();
@@ -1006,33 +1043,35 @@ async function main() {
           await page.waitForTimeout(350);
 
           markStart();
-          // Smooth establishing orbit across 16-repo Northwind Mesh estate
-          await smoothOrbitCanvas(page, 150, -24, 22, 50);
-          await page.waitForTimeout(550);
+          // Smooth establishing orbit across 16-repo Acme Software Factory (4 zones)
+          await smoothOrbitCanvas(page, 140, -22, 20, 48);
+          await page.waitForTimeout(450);
 
-          // Drape transitions 1 -> 2 -> 3 -> 4
+          // Drape transitions 1 (Weariness) -> 2 (Build-Up) -> 3 (Factory Zones) -> 4 (Similarity)
           await page.keyboard.press('2');
-          await page.waitForTimeout(1050);
+          await page.waitForTimeout(950);
           await page.keyboard.press('3');
           await page.waitForTimeout(1050);
           await page.keyboard.press('4');
-          await page.waitForTimeout(1050);
+          await page.waitForTimeout(950);
 
-          // 5 Links glowing 3D arcs
+          // 5 Links glowing 3D arcs (incl. 78% amber copy-fork rnd-telemetry-v2 <-> acme-telemetry-bus)
           await page.keyboard.press('5');
-          await page.waitForTimeout(1250);
-          await smoothOrbitCanvas(page, -110, 14, 16, 45);
+          await page.waitForTimeout(1100);
+          await smoothOrbitCanvas(page, -100, 14, 14, 42);
 
-          // 6 Trace Theatre comet replay
-          await page.keyboard.press('6');
-          await page.waitForTimeout(1150);
+          // Tier 0 -> Tier 1 Floating Trace Ribbon -> Family-C ↗ Tier 2 Trace Theatre
+          await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
+          await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(1050);
+          await page.locator('[data-testid="trace-ribbon-expand"]').click();
+          await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(950);
           await capturePoster();
           await page.keyboard.press('ArrowRight');
-          await page.waitForTimeout(1150);
-          await page.keyboard.press('ArrowRight');
-          await page.waitForTimeout(1250);
+          await page.waitForTimeout(1050);
 
-          return { durationSec: 10.8 };
+          return { durationSec: 11.2 };
         },
       });
 
@@ -1049,7 +1088,7 @@ async function main() {
       );
     }
 
-    // 7. feat-07-self-tap-guide: Landing -> Builder toggle -> Guide checklist walkthrough
+    // 7. feat-07-self-tap-guide: Landing -> Builder Loadout Bay -> Guide checklist walkthrough
     // Captured AFTER hero + feat-01..06 so Landing & Builder show live media posters!
     if (shouldRun('feat-07')) {
       await recordScenario({
@@ -1073,16 +1112,16 @@ async function main() {
           await page.waitForTimeout(850);
 
           // Navigate to Builder
-          const builderNav = page.locator('a, button', { hasText: /Build Your Stack|Builder/i }).first();
-          if ((await builderNav.count()) > 0) {
+          const builderNav = page.locator('[data-testid="cta-open-builder"]').first();
+          if ((await builderNav.count()) > 0 && (await builderNav.isVisible())) {
             await builderNav.click();
           } else {
             await page.goto(`${preview.url}/#/builder`, { waitUntil: 'networkidle' });
           }
           await page.waitForTimeout(950);
 
-          // Click preset button on Builder to show live manifest/prompt update
-          const obsPreset = page.locator('button', { hasText: /Agent Observability/i }).first();
+          // Click persona preset on Builder to show live manifest/prompt update
+          const obsPreset = page.locator('[data-testid="preset-agent-observability"]').first();
           if ((await obsPreset.count()) > 0 && (await obsPreset.isVisible())) {
             await obsPreset.click();
             await page.waitForTimeout(750);
@@ -1090,8 +1129,8 @@ async function main() {
           await capturePoster();
 
           // Navigate to Guide and toggle a checklist item
-          const guideNav = page.locator('a, button', { hasText: /Guide/i }).first();
-          if ((await guideNav.count()) > 0) {
+          const guideNav = page.locator('header a, header button', { hasText: /^Guide$/i }).first();
+          if ((await guideNav.count()) > 0 && (await guideNav.isVisible())) {
             await guideNav.click();
           } else {
             await page.goto(`${preview.url}/#/guide`, { waitUntil: 'networkidle' });

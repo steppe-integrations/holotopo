@@ -178,3 +178,28 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run test:cli`: **7 / 7 PASS**
   - `npm run test:e2e`: **19 / 19 PASS** (including full-bleed `>=1360x780` default, live trace unpack, `(i)` InfoPopover GitHub links & non-cascading Escape, Time-Shift Anchor, `#/field-guide`, and raw `field-guide.md`)
   - `scripts/audit_zero_leak.py`: **PASS (`0` leaks)** across `149` text files, `37` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist
+
+
+---
+
+## 8. HoloTopo v2.0 — Deep UI Dissection, 3-Family Zero-Word Affordances, 3-Tier Soft Unfold, Physical Time-Machine Pulse & Acme Software Factory (`44 / 44` Automated + Media Refresh + Zero Leaks)
+
+- **UI Dissection & Chrome Reduction (`docs/UI-DISSECTION-V2.md`):**
+  - Frame-0 clickable `<button>` count on `#/demo` (`1440×900`, Day 14): **28 → 14 (`-50%`)**; competing chrome strips: **6 → 2** (`48px` TopBar + bottom-center Command Dock); duplicate triggers: **4 duplicated jobs (9 buttons) → 0**; boxed fake-button telemetry readouts: **2 → 0**; TopBar horizontal overflow: **`0px`** at `1440×900` and `1280×720`.
+- **3-Family Zero-Word Visual Affordance Grammar:**
+  - **Family A** (`.ui-fam-a`): bordered, subtly elevated interactive controls/lenses (`1 Weariness`, `2 Build-Up`, `3 Factory Zones`, `4 Similarity` | `5 Links`, `6 Trace`, `Menu ▾`, `More ▾`, `3 AM`, Sacred Red `3 ALERTS`).
+  - **Family B** (`.ui-fam-b`): strictly borderless, flat typographic telemetry (`HLTH 92%`, `OTEL 22`) with immediate hover tooltips stating what is measured and its canonical data source.
+  - **Family C** (`.ui-fam-c`): uniform `22px` top-right anchored spatial controls (`↗` expand, `↙` collapse, `×` close, `S / M / L` detents, `(i)`).
+- **True 3-Tier Soft Unfold, Physical Time-Machine Pulse & Glance-First `(i)`:**
+  - Tier 0 full-bleed IMAX war-table (`1440×852`) with 4-zone sea-floor markers (`PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE`) and 3–4 multi-hop fading ambient ghost filaments -> Tier 1 Floating Trace Ribbon & Floating Peak Glance Card (~85% open map, zero canvas resize) -> Tier 2 full `TracePlaylistRail`/`TraceDeck`/`MicroscopeRail` via Family-C `↗`/`↙`/`×`.
+  - Hovering any Pulse waveform spike or day illuminates a live 3D cyan beacon directly on the owning factory peak (`Day 06 → rnd-drift-probe`, `Day 09 → acme-telemetry-bus`, `Day 14 → acme-qa-gate`); pointer-down + horizontal drag scrubs Days 01–14 continuously with a top-center `REWOUND` anchor pill and simplified River header (`Time Pulse · Crew Flow · OTel · More ▾`).
+  - Glance-First `(i)` popover renders `340px` wide with zero default scrollbar (3 crisp lines + collapsed `▸ Customize & Source Code` foldout).
+- **Acme Software Factory 4-Zone Estate (16 Repos + 6 Crew):**
+  - West Product Offering (`acme-storefront`, `acme-billing-api`, `acme-public-sdk`), West Production Line (`acme-orchestrator`, `acme-build-line`, `acme-qa-gate`, `acme-telemetry-bus`), East R&D Lab (`rnd-drift-probe`, `rnd-telemetry-v2` 78% copy-fork of `acme-telemetry-bus`, `rnd-prompt-forge`, `rnd-model-bench`, `rnd-chaos-sim`), East Creative Space (`studio-shader-toy`, `studio-ui-sketch`, `studio-story-decks`, `studio-audio-synth`); Crew: `Forge-Bot`, `Sentinel`, `Scout`, `Vesper`, `Kestrel`, `Lyra`.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build` (`tsc --noEmit && vite build`): **PASS** (`0` TS errors, rebuilt post-media capture)
+  - `npm run test:backend`: **16 / 16 PASS**
+  - `npm run test:cli`: **7 / 7 PASS**
+  - `npm run test:e2e`: **21 / 21 PASS** (covering Tier 0/1/2 soft unfold, `<=14` Frame-0 buttons, `0px` TopBar overflow, Family-B borderless checks, Glance-First `(i)` zero-scrollbar + foldout, mouse-drag Pulse rewind, simplified River header, `3 AM` `HTTP 423`, Tier-A `403`, Tier-B/C Quarantine, OTLP ingest, Builder, Guide, B&W Textbook, and Field Guide)
+  - `scripts/capture_media.mjs`: **PASS** (all 7 feature `.webm` clips `< 350 KiB`, hero `.gif` `3.60 MiB <= 4.00 MiB`, OG social preview `1200×630` refreshed)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across all tracked text files, `frontend/dist/`, `37` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist

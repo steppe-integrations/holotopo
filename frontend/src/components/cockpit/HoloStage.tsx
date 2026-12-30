@@ -7,9 +7,11 @@ import type {
   DemoTimelineDay,
   DrapeMode,
   HudState,
+  InspectTier,
   RepoTelemetry,
   ThemeMode,
   TopographyFilter,
+  TraceTier,
 } from '../../types';
 import { formatSpeed } from '../../utils/traceTheatre';
 import type {
@@ -19,11 +21,14 @@ import type {
   TraceTimeWindow,
 } from '../../utils/traceTheatre';
 import { InfoPopover } from './InfoPopover';
+import { PeakGlanceCard } from './PeakGlanceCard';
+import { TraceRibbon } from './TraceRibbon';
 
 export interface HoloStageHandle {
   flyToRepo: (repoId: string, closeUp?: boolean) => void;
   toggleCloseUp: (repoId: string | null) => void;
   resetCamera: () => void;
+  setHoverBeaconRepoId: (repoId: string | null) => void;
 }
 
 interface HoloStageProps {
@@ -33,7 +38,8 @@ interface HoloStageProps {
   drapeMode: DrapeMode;
   filterMode: TopographyFilter;
   showLinks: boolean;
-  traceActive: boolean;
+  traceTier: TraceTier;
+  inspectTier: InspectTier;
   ambientTraceActive?: boolean;
   traceHops: TraceTheatreHop[];
   traceStepIndex: number;
@@ -42,37 +48,45 @@ interface HoloStageProps {
   traceSourceFilter: TraceSourceFilter;
   traceTimeWindow: TraceTimeWindow;
   selectedRepo: RepoTelemetry | null;
+  focusedPile?: PileKind | null;
   mode3am: boolean;
   theme: ThemeMode;
+  obsMode?: boolean;
   showRail?: boolean;
   showPulse?: boolean;
   isStaticDemo?: boolean;
   activeDemoDay?: DemoTimelineDay | null;
   isLatestDemoDay?: boolean;
-  briefingActive?: boolean;
-  briefingStep?: number;
   stageHandleRef: React.MutableRefObject<HoloStageHandle | null>;
   onSetFilter: (filter: TopographyFilter) => void;
   onSetTraceSourceFilter: (src: TraceSourceFilter) => void;
   onSetTraceTimeWindow: (win: TraceTimeWindow) => void;
   onTraceStepAdvance: (nextIndex: number) => void;
+  onTracePrev: () => void;
+  onTraceNext: () => void;
+  onTraceTogglePause: () => void;
+  onTraceCycleSpeed: () => void;
+  onTraceJumpToHop: (index: number) => void;
   onClickTraceArc?: (hopIndex: number) => void;
+  onExpandTraceRibbon: () => void;
+  onCloseTraceRibbon: () => void;
   onSelectRepo: (repoId: string, pileKind?: PileKind) => void;
-  onReturnOverview: () => void;
+  onDoubleClickRepo: (repoId: string) => void;
+  onExpandPeakGlance: () => void;
+  onClosePeakGlance: () => void;
   onRetryTelemetry: () => void;
-  onToggleBriefing?: () => void;
   onTogglePulse?: () => void;
   onToggleRail?: () => void;
   onJumpLatestDay?: () => void;
   onNavigate?: (view: AppView, query?: string) => void;
 }
 
-const FILTERS: Array<{ id: TopographyFilter; label: string }> = [
-  { id: 'all', label: 'ALL' },
-  { id: 'breached', label: 'BREACHED' },
-  { id: 'ontology', label: 'ONTOLOGY' },
-  { id: 'rnd', label: 'R&D' },
-];
+const FILTER_LABELS: Record<TopographyFilter, string> = {
+  all: 'All',
+  breached: 'Breached',
+  ontology: 'Production',
+  rnd: 'R&D',
+};
 
 const TRACE_WINDOWS: Array<{ id: TraceTimeWindow; label: string }> = [
   { id: '24h', label: '24h' },
@@ -87,6 +101,21 @@ const TRACE_SOURCES: Array<{ id: TraceSourceFilter; label: string }> = [
   { id: 'errors', label: 'ERRORS' },
 ];
 
+function RewindIcon() {
+  return (
+    <svg
+      className="rewind-icon-svg"
+      viewBox="0 0 12 12"
+      width="12"
+      height="12"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path d="M6.2 2.2 1.4 6l4.8 3.8V2.2Zm4.6 0L6 6l4.8 3.8V2.2Z" />
+    </svg>
+  );
+}
+
 export function HoloStage({
   state,
   online,
@@ -94,7 +123,8 @@ export function HoloStage({
   drapeMode,
   filterMode,
   showLinks,
-  traceActive,
+  traceTier,
+  inspectTier,
   ambientTraceActive = false,
   traceHops,
   traceStepIndex,
@@ -103,25 +133,33 @@ export function HoloStage({
   traceSourceFilter,
   traceTimeWindow,
   selectedRepo,
+  focusedPile = null,
   mode3am,
   theme,
+  obsMode = false,
   showRail = false,
   showPulse = false,
   isStaticDemo = false,
   activeDemoDay = null,
   isLatestDemoDay = true,
-  briefingActive = false,
-  briefingStep = 0,
   stageHandleRef,
   onSetFilter,
   onSetTraceSourceFilter,
   onSetTraceTimeWindow,
   onTraceStepAdvance,
+  onTracePrev,
+  onTraceNext,
+  onTraceTogglePause,
+  onTraceCycleSpeed,
+  onTraceJumpToHop,
   onClickTraceArc,
+  onExpandTraceRibbon,
+  onCloseTraceRibbon,
   onSelectRepo,
-  onReturnOverview,
+  onDoubleClickRepo,
+  onExpandPeakGlance,
+  onClosePeakGlance,
   onRetryTelemetry,
-  onToggleBriefing,
   onTogglePulse,
   onToggleRail,
   onJumpLatestDay,
@@ -138,14 +176,25 @@ export function HoloStage({
     l1: '',
     l2: '',
   });
-  const [webglActive, setWebglActive] = useState<boolean>(true);
 
   const onSelectRef = useRef(onSelectRepo);
   onSelectRef.current = onSelectRepo;
+  const onDoubleClickRef = useRef(onDoubleClickRepo);
+  onDoubleClickRef.current = onDoubleClickRepo;
   const onAdvanceRef = useRef(onTraceStepAdvance);
   onAdvanceRef.current = onTraceStepAdvance;
   const onClickArcRef = useRef(onClickTraceArc);
   onClickArcRef.current = onClickTraceArc;
+
+  const traceVisualActive = traceTier !== 'ambient';
+  const traceTheatreOpen = traceTier === 'theatre';
+  const traceRibbonOpen = !obsMode && online && traceTier === 'ribbon' && traceHops.length > 0;
+  const peakGlanceOpen =
+    !obsMode &&
+    online &&
+    inspectTier === 'glance' &&
+    selectedRepo !== null &&
+    traceTier === 'ambient';
 
   useEffect(() => {
     const glCanvas = glRef.current;
@@ -154,17 +203,17 @@ export function HoloStage({
 
     const engine = new HoloTerrainEngine(glCanvas, hudCanvas, {
       onSelectRepo: (repoId, pileKind) => onSelectRef.current(repoId, pileKind),
-      onDoubleClickRepo: (repoId) => onSelectRef.current(repoId),
+      onDoubleClickRepo: (repoId) => onDoubleClickRef.current(repoId),
       onHoverReticle: (r) => setReticle(r),
       onTraceStepAdvance: (nextIdx) => onAdvanceRef.current(nextIdx),
       onClickTraceArc: (hopIdx) => onClickArcRef.current?.(hopIdx),
-      onRendererStatus: (isGl2) => setWebglActive(isGl2),
     });
     engineRef.current = engine;
     stageHandleRef.current = {
       flyToRepo: (repoId, closeUp) => engine.flyToRepo(repoId, closeUp),
       toggleCloseUp: (repoId) => engine.toggleCloseUp(repoId),
       resetCamera: () => engine.resetCamera(),
+      setHoverBeaconRepoId: (repoId) => engine.setHoverBeaconRepoId(repoId),
     };
 
     return () => {
@@ -185,14 +234,15 @@ export function HoloStage({
       filterMode,
       showLinks,
       traceTheatre: {
-        active: traceActive,
+        active: traceVisualActive,
         ambientActive: ambientTraceActive,
         hops: traceHops,
         stepIndex: traceStepIndex,
         paused: tracePaused,
         speed: traceSpeed,
       },
-      selectedRepoId: selectedRepo?.id ?? null,
+      selectedRepoId:
+        inspectTier !== 'none' && selectedRepo ? selectedRepo.id : null,
       mode3am,
       theme,
     });
@@ -201,12 +251,13 @@ export function HoloStage({
     drapeMode,
     filterMode,
     showLinks,
-    traceActive,
+    traceVisualActive,
     ambientTraceActive,
     traceHops,
     traceStepIndex,
     tracePaused,
     traceSpeed,
+    inspectTier,
     selectedRepo,
     mode3am,
     theme,
@@ -215,139 +266,105 @@ export function HoloStage({
   const safeIdx =
     traceHops.length > 0 ? Math.max(0, Math.min(traceHops.length - 1, traceStepIndex)) : 0;
   const activeHop = traceHops[safeIdx] ?? null;
+  const alertCount = state
+    ? state.repos.filter(
+        (r) => r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
+      ).length
+    : 0;
 
   return (
     <div className="holo-stage" data-testid="holo-stage">
-      <div className="stage-overlay-tl">
-        {traceActive ? (
-          <>
-            <span className="stage-label trace-stage-label">TRACE THEATRE</span>
+      {/* Tier 2 Trace Theatre Filters (ONLY rendered in Tier 2 Trace Theatre) */}
+      {traceTheatreOpen && (
+        <div className="stage-overlay-tl">
+          <span className="stage-label trace-stage-label">TRACE THEATRE</span>
 
-            <div className="filter-group" role="group" aria-label="Trace time window">
-              {TRACE_WINDOWS.map((w) => (
-                <button
-                  key={w.id}
-                  type="button"
-                  data-testid={`trace-win-${w.id}`}
-                  className={`filter-pill ${traceTimeWindow === w.id ? 'active' : ''}`}
-                  onClick={() => onSetTraceTimeWindow(w.id)}
-                >
-                  {w.label}
-                </button>
-              ))}
-            </div>
+          <div className="filter-group" role="group" aria-label="Trace time window">
+            {TRACE_WINDOWS.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                data-testid={`trace-win-${w.id}`}
+                className={`ui-fam-a filter-pill ${traceTimeWindow === w.id ? 'active is-active' : ''}`}
+                onClick={() => onSetTraceTimeWindow(w.id)}
+              >
+                {w.label}
+              </button>
+            ))}
+          </div>
 
-            <div className="filter-group" role="group" aria-label="Trace source filter">
-              {TRACE_SOURCES.map((s) => (
-                <button
-                  key={s.id}
-                  type="button"
-                  data-testid={`trace-src-${s.id}`}
-                  className={`filter-pill ${traceSourceFilter === s.id ? 'active' : ''}`}
-                  onClick={() => onSetTraceSourceFilter(s.id)}
-                >
-                  {s.label}
-                </button>
-              ))}
-            </div>
+          <div className="filter-group" role="group" aria-label="Trace source filter">
+            {TRACE_SOURCES.map((s) => (
+              <button
+                key={s.id}
+                type="button"
+                data-testid={`trace-src-${s.id}`}
+                className={`ui-fam-a filter-pill ${
+                  traceSourceFilter === s.id ? 'active is-active' : ''
+                }`}
+                onClick={() => onSetTraceSourceFilter(s.id)}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
 
-            <span className="stage-meta" data-testid="trace-theatre-meta">
+          <span
+            className="ui-fam-b tip-left trace-theatre-meta"
+            data-testid="trace-theatre-meta"
+            data-tooltip="Active chronological hop position, playback speed, and target repository · Source: OTLP + Git Collector"
+          >
+            <span className="ui-fam-b-val">
               {online && traceHops.length > 0 && activeHop
-                ? `TRACE THEATRE · HOP ${safeIdx + 1}/${traceHops.length} · ${formatSpeed(
-                    traceSpeed
-                  )} ${tracePaused ? 'PAUSED' : 'PLAYING'} · ${activeHop.repoId}`
-                : 'TRACE THEATRE · 0 HOPS MATCHED'}
+                ? `HOP ${safeIdx + 1}/${traceHops.length} · ${formatSpeed(traceSpeed)} ${
+                    tracePaused ? 'PAUSED' : 'PLAYING'
+                  } · ${activeHop.repoId}`
+                : '0 HOPS MATCHED'}
             </span>
-          </>
-        ) : (
-          <>
-            <span className="stage-label">HOLOGRAPHIC TOPOGRAPHY</span>
-            <div className="filter-group" role="group" aria-label="Topography filter">
-              {FILTERS.map((f) => (
-                <button
-                  key={f.id}
-                  type="button"
-                  data-testid={`filter-${f.id}`}
-                  className={`filter-pill ${filterMode === f.id ? 'active' : ''}`}
-                  onClick={() => onSetFilter(f.id)}
-                >
-                  {f.label}
-                </button>
-              ))}
-            </div>
-            <span className="stage-meta" data-testid="stage-meta">
-              {online && state
-                ? `${state.repos.length} peaks · ${state.topography.westCount}W / ${state.topography.eastCount}E · ${state.topography.totalDirtyFiles} dirty · ${state.topography.totalWorktrees} WT${
-                    webglActive ? '' : ' · 2.5D FALLBACK'
-                  }`
-                : 'OFFLINE · ctx ?'}
-            </span>
-          </>
-        )}
-      </div>
+          </span>
+        </div>
+      )}
 
-      {online && isStaticDemo && activeDemoDay && !isLatestDemoDay && !traceActive && (
+      {/* Removable active filter chip (ONLY shown when filterMode !== 'all') */}
+      {online && !obsMode && !traceTheatreOpen && filterMode !== 'all' && (
+        <div className="active-filter-chip" data-testid="active-filter-chip">
+          <span className="mono">Filter: {FILTER_LABELS[filterMode]}</span>
+          <button
+            type="button"
+            className="ui-fam-c ui-fam-c-close"
+            onClick={() => onSetFilter('all')}
+            title="Clear topography filter"
+            aria-label="Clear topography filter"
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      {/* Top-Center Rewind Anchor Pill (Days 01-13, zero TopBar overlap) */}
+      {online && !obsMode && isStaticDemo && activeDemoDay && !isLatestDemoDay && !traceVisualActive && (
         <div
           className="stage-timeshift-banner"
           data-testid="timeshift-anchor"
           role="status"
         >
-          <span className="timeshift-tag mono">⏪ REWOUND</span>
+          <span className="timeshift-tag mono">
+            <RewindIcon />
+            <span>REWOUND</span>
+          </span>
           <span className="timeshift-text">
-            <strong>{activeDemoDay.dateLabel}</strong> ({activeDemoDay.isoDate}) —{' '}
-            {activeDemoDay.headline}
+            <strong>{activeDemoDay.dateLabel}</strong> — {activeDemoDay.headline}
           </span>
           {onJumpLatestDay && (
             <button
               type="button"
-              className="ctrl-btn is-primary"
+              className="ui-fam-a is-primary"
               data-testid="return-latest-day-btn"
               onClick={onJumpLatestDay}
             >
-              Return to Day 14 →
+              Return to Live Day 14 →
             </button>
           )}
-        </div>
-      )}
-
-      {online && onToggleBriefing && (
-        <div className="stage-overlay-tr">
-          <button
-            type="button"
-            className={`stage-briefing-pill ${briefingActive ? 'is-active' : ''}`}
-            data-testid="start-briefing-btn"
-            onClick={onToggleBriefing}
-            title="Run interactive 7-step HUD walkthrough explaining terrain shapes, colors, links, temporal replay & Trace Theatre"
-          >
-            {briefingActive ? `Briefing ${briefingStep + 1}/7 · Exit` : '▶ 60s Briefing'}
-          </button>
-        </div>
-      )}
-
-      {online && !traceActive && selectedRepo && (
-        <div className="drill-breadcrumb" data-testid="drill-breadcrumb">
-          <button type="button" className="crumb-btn" onClick={onReturnOverview}>
-            Overview
-          </button>
-          <span>›</span>
-          <strong style={{ color: '#e7effa' }}>{selectedRepo.name}</strong>
-          <span>({selectedRepo.tierLabel})</span>
-          <button
-            type="button"
-            className="crumb-btn"
-            onClick={() => stageHandleRef.current?.toggleCloseUp(selectedRepo.id)}
-            title="Hotkey F · Toggle Close-Up vantage"
-          >
-            [F Close-Up]
-          </button>
-          <button
-            type="button"
-            className="crumb-btn"
-            onClick={onReturnOverview}
-            title="Hotkey Esc · Return to Overview"
-          >
-            [Esc]
-          </button>
         </div>
       )}
 
@@ -376,7 +393,7 @@ export function HoloStage({
                 'Collector unreachable. HoloTopo never fabricates ONLINE state or coerces unknown health scores to 0%.'}
             </p>
             <div>
-              <button type="button" className="ctrl-btn" onClick={onRetryTelemetry}>
+              <button type="button" className="ui-fam-a" onClick={onRetryTelemetry}>
                 Retry Telemetry
               </button>
             </div>
@@ -384,184 +401,115 @@ export function HoloStage({
         </div>
       )}
 
-      {/* Floating Progressive-Disclosure Action Dock when bottom Pulse dock is collapsed */}
-      {online && state && !showPulse && !traceActive && (
+      {/* Tier 1 Soft Unfold: Floating Peak Glance Card (top-right, ~85% map open) */}
+      {peakGlanceOpen && selectedRepo && (
+        <PeakGlanceCard
+          repo={selectedRepo}
+          focusedPile={focusedPile}
+          onExpandToMicroscope={onExpandPeakGlance}
+          onClose={onClosePeakGlance}
+          onToggleCloseUp={() => stageHandleRef.current?.toggleCloseUp(selectedRepo.id)}
+          onNavigate={onNavigate}
+        />
+      )}
+
+      {/* Tier 1 Soft Unfold: Floating Trace Ribbon (bottom-center, ~85% map open) */}
+      {traceRibbonOpen && (
+        <TraceRibbon
+          hops={traceHops}
+          stepIndex={safeIdx}
+          paused={tracePaused}
+          speed={traceSpeed}
+          onPrev={onTracePrev}
+          onNext={onTraceNext}
+          onTogglePause={onTraceTogglePause}
+          onCycleSpeed={onTraceCycleSpeed}
+          onJumpToHop={onTraceJumpToHop}
+          onExpandToTheatre={onExpandTraceRibbon}
+          onClose={onCloseTraceRibbon}
+          onNavigate={onNavigate}
+        />
+      )}
+
+      {/* Tier 0 Command Dock (auto-hides whenever Tier 1 Trace Ribbon OR Tier 2 Pulse/TraceDeck is open) */}
+      {online && !obsMode && state && !showPulse && traceTier === 'ambient' && (
         <div className="stage-floating-dock" data-testid="floating-stage-dock">
           {ambientTraceActive && activeHop && onClickTraceArc && (
             <button
               type="button"
-              className={`float-pill float-pill-trace ${
-                activeHop.severity === 'error' ? 'is-error' : ''
+              className={`ui-fam-a float-pill float-pill-trace ${
+                activeHop.severity === 'error' ? 'is-sacred is-error' : ''
               }`}
               data-testid="ambient-trace-unpack-btn"
               onClick={() => onClickTraceArc(safeIdx)}
-              title="Click to unpack the chronological trace path, timeframe & Origin -> Destination deck"
+              title="Open Tier 1 Floating Trace Ribbon to scrub chronological hops without leaving the 3D map"
             >
               <span className="float-live-dot" aria-hidden="true" />
-              <span className="mono float-pill-kicker">LIVE TRACE</span>
+              <span className="mono float-pill-kicker">Live Trace</span>
+              <span className="mono float-pill-sep" aria-hidden="true">
+                ·
+              </span>
               <span className="mono float-pill-route">
                 {activeHop.isCrossRepo && activeHop.prevRepoId
                   ? `${activeHop.prevRepoId} → ${activeHop.repoId}`
                   : activeHop.repoId}
               </span>
-              <span className="float-pill-cta">Unpack recap →</span>
+              <span className="float-pill-cta">Recap</span>
             </button>
           )}
 
           {onTogglePulse && (
             <button
               type="button"
-              className="float-pill"
+              className="ui-fam-a float-pill"
               data-testid="float-open-pulse-btn"
               onClick={onTogglePulse}
-              title="Open Time-Scrub Pulse Waveform — rewind 3D terrain to answer 'Where was I?'"
+              title="Open Physical Time-Machine Pulse — hover spikes to light 3D peaks, drag across Days 01–14"
             >
-              <span>⏪ Time &amp; Pulse</span>
-              {activeDemoDay && <span className="mono float-pill-sub">{activeDemoDay.dateLabel}</span>}
+              <span className="float-pill-label-row">
+                <RewindIcon />
+                <span>Time Scrub</span>
+              </span>
+              {activeDemoDay && (
+                <>
+                  <span className="mono float-pill-sep" aria-hidden="true">
+                    ·
+                  </span>
+                  <span className="mono float-pill-sub">{activeDemoDay.dateLabel}</span>
+                </>
+              )}
             </button>
           )}
 
           {onToggleRail && !showRail && (
             <button
               type="button"
-              className="float-pill"
+              className="ui-fam-a float-pill"
               data-testid="float-open-radar-btn"
               onClick={onToggleRail}
-              title="Open Flow & Anomaly Radar watchlist"
+              title="Open Tier 2 Radar Watchlist & Factory Crew rail"
             >
-              <span>Radar ({state.repos.length})</span>
-              {(() => {
-                const cnt = state.repos.filter(
-                  (r) => r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
-                ).length;
-                return cnt > 0 ? <span className="float-alert-badge">{cnt}!</span> : null;
-              })()}
+              <span>Radar</span>
+              <span className="mono float-pill-sep" aria-hidden="true">
+                ·
+              </span>
+              {alertCount > 0 ? (
+                <span className="float-alert-badge">{alertCount}!</span>
+              ) : (
+                <span className="mono float-pill-sub">{state.repos.length}</span>
+              )}
             </button>
           )}
 
           <InfoPopover
             topicId="elevation"
-            buttonLabel="What am I seeing?"
             align="up-right"
-            compact={false}
+            compact={true}
+            inDock={true}
             onOpenFieldGuide={onNavigate}
           />
         </div>
       )}
-
-      <div className="stage-legend" data-testid="stage-legend">
-        <InfoPopover
-          topicId={
-            traceActive
-              ? 'trace'
-              : drapeMode === 'entropy'
-              ? 'plinths'
-              : drapeMode === 'ontology'
-              ? 'geography'
-              : drapeMode === 'similarity'
-              ? 'links'
-              : 'drapes'
-          }
-          align="up-left"
-          onOpenFieldGuide={onNavigate}
-        />
-        {traceActive ? (
-          <>
-            <span className="leg">
-              <i className="dot dot-amber" />
-              origin peak
-            </span>
-            <span className="leg">
-              <i className="dot dot-cyan" />
-              destination halo &amp; comet
-            </span>
-            {traceHops.some((h) => h.severity === 'error') && (
-              <span className="leg">
-                <i className="dot dot-sacred" />
-                error / fault hop
-              </span>
-            )}
-          </>
-        ) : drapeMode === 'drift' ? (
-          <>
-            <span className="leg">
-              <i className="dot dot-emerald" />
-              healthy
-            </span>
-            <span className="leg">
-              <i className="dot dot-cyan" />
-              steady / crew
-            </span>
-            <span className="leg">
-              <i className="dot dot-amber" />
-              drift / copy-fork
-            </span>
-            <span className="leg">
-              <i className="dot dot-sacred" />
-              breach / active fault / OTel ERR
-            </span>
-          </>
-        ) : drapeMode === 'entropy' ? (
-          <>
-            <span className="leg">
-              <i className="dot dot-emerald" />
-              clean plot
-            </span>
-            <span className="leg">
-              <i className="dot dot-amber" />
-              worktree crates &amp; dirty slabs
-            </span>
-            <span className="leg">
-              <i className="dot dot-cyan" />
-              unpushed discs
-            </span>
-          </>
-        ) : drapeMode === 'ontology' ? (
-          <>
-            <span className="leg">
-              <i className="dot dot-cyan" />
-              west governed core
-            </span>
-            <span className="leg">
-              <i className="dot dot-emerald" />
-              evidenced practices
-            </span>
-            <span className="leg">
-              <i className="dot dot-violet" />
-              east exploratory R&amp;D
-            </span>
-          </>
-        ) : (
-          <>
-            <span className="leg">
-              <i className="dot dot-amber" />
-              buildup / copy-fork
-            </span>
-            <span className="leg">
-              <i className="dot dot-sapphire" />
-              control plane
-            </span>
-            <span className="leg">
-              <i className="dot dot-teal" />
-              governed app
-            </span>
-            <span className="leg">
-              <i className="dot dot-emerald" />
-              harness
-            </span>
-            <span className="leg">
-              <i className="dot dot-violet" />
-              R&amp;D frontier
-            </span>
-          </>
-        )}
-      </div>
-
-      <div className="stage-hint-br" aria-hidden="true">
-        {traceActive
-          ? 'Space Play/Pause · ←/→ Step · Drag/Wheel free cam · 6/Esc exit'
-          : 'Click/Dbl-click · Drag/Wheel · 1–4 drapes · 5 links · 6 trace · 0/Esc'}
-      </div>
 
       {reticle.visible && (
         <div

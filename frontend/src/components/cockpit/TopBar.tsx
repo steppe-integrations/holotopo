@@ -1,5 +1,14 @@
-import type { AppMode, AppView, DrapeMode, HudState, RuntimeMode, ThemeMode } from '../../types';
-import { InfoPopover } from './InfoPopover';
+import { useEffect, useRef, useState } from 'react';
+import type {
+  AppMode,
+  AppView,
+  DrapeMode,
+  HudState,
+  RuntimeMode,
+  ThemeMode,
+  TopographyFilter,
+  TraceTier,
+} from '../../types';
 
 interface TopBarProps {
   state: HudState | null;
@@ -8,10 +17,11 @@ interface TopBarProps {
   effectiveMode: AppMode;
   theme: ThemeMode;
   drapeMode: DrapeMode;
+  filterMode: TopographyFilter;
   showLinks: boolean;
-  showTrace: boolean;
-  showRail: boolean;
-  showPulse: boolean;
+  traceTier: TraceTier;
+  fullCockpitOpen: boolean;
+  briefingActive: boolean;
   readOnlyExternal: boolean;
   mutationsLocked: boolean;
   busyAction: string | null;
@@ -19,11 +29,12 @@ interface TopBarProps {
   shareCopied: boolean;
   onNavigate: (view: AppView, query?: string) => void;
   onSetDrape: (drape: DrapeMode) => void;
+  onSetFilter: (filter: TopographyFilter) => void;
   onToggleLinks: () => void;
   onToggleTrace: () => void;
-  onToggleRail: () => void;
-  onTogglePulse: () => void;
-  onOpenFlowTab: () => void;
+  onOpenAlerts: () => void;
+  onToggleFullCockpit: () => void;
+  onToggleBriefing: () => void;
   onToggleMode: () => void;
   onToggleTheme: () => void;
   onResetCamera: () => void;
@@ -49,8 +60,8 @@ const DRAPES: Array<{ key: number; id: DrapeMode; label: string; title: string }
   {
     key: 3,
     id: 'ontology',
-    label: 'Ontology / R&D',
-    title: 'Hotkey 3 · West Governed Core vs. East Exploratory R&D',
+    label: 'Factory Zones',
+    title: 'Hotkey 3 · 4-zone Acme Software Factory spectrum (Product · Production | R&D · Creative)',
   },
   {
     key: 4,
@@ -60,8 +71,15 @@ const DRAPES: Array<{ key: number; id: DrapeMode; label: string; title: string }
   },
 ];
 
+const FILTERS: Array<{ id: TopographyFilter; label: string }> = [
+  { id: 'all', label: 'All' },
+  { id: 'breached', label: 'Breached' },
+  { id: 'ontology', label: 'Production' },
+  { id: 'rnd', label: 'R&D' },
+];
+
 function formatDelta(delta: number | null): string {
-  if (delta === null) return 'ctx ?';
+  if (delta === null) return 'n/a';
   if (delta > 0) return `+${delta}%`;
   return `${delta}%`;
 }
@@ -73,10 +91,11 @@ export function TopBar({
   effectiveMode,
   theme,
   drapeMode,
+  filterMode,
   showLinks,
-  showTrace,
-  showRail,
-  showPulse,
+  traceTier,
+  fullCockpitOpen,
+  briefingActive,
   readOnlyExternal,
   mutationsLocked,
   busyAction,
@@ -84,11 +103,12 @@ export function TopBar({
   shareCopied,
   onNavigate,
   onSetDrape,
+  onSetFilter,
   onToggleLinks,
   onToggleTrace,
-  onToggleRail,
-  onTogglePulse,
-  onOpenFlowTab,
+  onOpenAlerts,
+  onToggleFullCockpit,
+  onToggleBriefing,
   onToggleMode,
   onToggleTheme,
   onResetCamera,
@@ -97,85 +117,200 @@ export function TopBar({
   onResetSandbox,
   onCancelReset,
 }: TopBarProps) {
+  const [openDropdown, setOpenDropdown] = useState<'menu' | 'more' | null>(null);
+  const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const moreWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!openDropdown) return;
+    const onDown = (e: MouseEvent) => {
+      const target = e.target as Node;
+      if (openDropdown === 'menu' && menuWrapRef.current?.contains(target)) return;
+      if (openDropdown === 'more' && moreWrapRef.current?.contains(target)) return;
+      setOpenDropdown(null);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setOpenDropdown(null);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [openDropdown]);
+
   const is3am = effectiveMode === '3am';
   const isStaticDemo = runtimeMode === 'static-demo';
   const otel = state?.otel ?? null;
-  const pf = state?.progressFeed ?? null;
   const modules = state?.modules;
   const similarityEnabled = modules?.['structural-similarity'] !== false;
   const traceEnabled = modules?.['trace-theatre-otel'] !== false;
-  const crewEnabled = modules?.['crew-progress-flow'] !== false;
-  const showProgressPill = Boolean(crewEnabled && pf && pf.status !== 'disabled');
-  const alertCount = state
-    ? state.repos.filter(
-        (r) => r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
-      ).length
-    : 0;
+  const isTraceTheatre = traceTier === 'theatre';
+
+  const alertCount =
+    online && state
+      ? state.repos.filter(
+          (r) => r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
+        ).length
+      : 0;
+
+  const brandTooltip = !online
+    ? 'HoloTopo · OFFLINE — telemetry unreachable; unverified values shown as ctx ? · Source: Local Collector'
+    : is3am
+    ? 'HoloTopo · 3 AM Lock — low-glare read-only posture (HTTP 423 write lock in Live Local mode) · Source: Runtime Posture'
+    : isStaticDemo
+    ? 'HoloTopo · Static 14-Day Replay (Acme Software Factory, 0 backend calls) · Source: Bundled Demo JSON'
+    : readOnlyExternal
+    ? 'HoloTopo · Live Local (Tier-A Read-Only External Workspace) · Source: Local Git & OTLP Collector'
+    : 'HoloTopo · Live Local Observe Mode (0 workflows blocked, GIT_OPTIONAL_LOCKS=0) · Source: Local Git & OTLP Collector';
+
+  const healthTooltip =
+    online && state && state.portfolio.overallHealthPct != null
+      ? `Estate guardrail health: ${state.portfolio.passingGuardrails ?? 0}/${
+          state.portfolio.totalGuardrails ?? 0
+        } passing (Δ ${formatDelta(state.portfolio.snapshotDeltaPct)} · Laps ${
+          state.portfolio.lapsPassed ?? 0
+        }/${state.portfolio.lapsTotal ?? 3} · ${state.topography.totalDirtyFiles} dirty · ${
+          state.topography.totalWorktrees
+        } WT) · Source: Git & Guardrail Collector`
+      : 'Estate guardrail health unavailable (ctx ?) — collector offline · Source: Git & Guardrail Collector';
+
+  const otelTooltip =
+    online && otel
+      ? `Ingested OpenTelemetry spans: ${otel.totalSpans} total (${otel.errorSpans} ERROR${
+          otel.p95DurationMs != null ? ` · p95 ${Math.round(otel.p95DurationMs)}ms` : ''
+        } · ${otel.activeTraceCount} traces) · Source: POST /v1/traces (SQLite WAL ring buffer)`
+      : 'OpenTelemetry span count unavailable (ctx ?) — collector offline · Source: POST /v1/traces';
+
+  const handleNavClick = (view: AppView) => {
+    setOpenDropdown(null);
+    onNavigate(view);
+  };
 
   return (
     <header className="topbar" data-testid="top-strip">
-      <div className="brand-block">
-        <span className={`brand-dot ${online ? '' : 'degraded'}`} aria-hidden="true" />
-        <span className="brand-title">HOLOTOPO</span>
-        <span className="brand-sub">· HOLOGRAPHIC TOPOGRAPHY</span>
-        <span
-          className={`posture-pill ${!online || is3am || readOnlyExternal ? 'is-warn' : ''} ${
-            online && isStaticDemo && !is3am ? 'is-demo' : ''
-          }`}
-          data-testid="posture-pill"
+      {/* LEFT: Brand Mark (Family B + status tooltip) + Single Consolidated Menu ▾ (Family A) */}
+      <div className="topbar-left">
+        <div
+          className="brand-block ui-fam-b tip-left"
+          data-tooltip={brandTooltip}
+          aria-label={brandTooltip}
         >
-          {!online
-            ? 'OFFLINE'
-            : is3am
-            ? '3 AM LOCK'
-            : isStaticDemo
-            ? 'DEMO REPLAY'
-            : readOnlyExternal
-            ? 'READ-ONLY'
-            : 'OBSERVE'}
-        </span>
+          <span
+            className={`ui-fam-b-led brand-dot ${!online || is3am ? 'degraded' : ''}`}
+            aria-hidden="true"
+          />
+          <span className="brand-title">HOLOTOPO</span>
+        </div>
 
-        <nav className="site-nav-group" aria-label="HoloTopo navigation">
+        <div className="ui-fam-a-menu-wrap" ref={menuWrapRef}>
           <button
             type="button"
-            className="site-nav-btn"
-            data-testid="nav-home-btn"
-            onClick={() => onNavigate('landing')}
-            title="Return to HoloTopo Landing Hub"
+            className={`ui-fam-a ui-fam-a-menu ${openDropdown === 'menu' ? 'is-active' : ''}`}
+            data-testid="topbar-menu-btn"
+            aria-expanded={openDropdown === 'menu'}
+            aria-haspopup="menu"
+            onClick={() => setOpenDropdown((cur) => (cur === 'menu' ? null : 'menu'))}
           >
-            Home
+            <span>Menu</span>
+            <span className="menu-caret" aria-hidden="true">
+              ▾
+            </span>
           </button>
-          <button
-            type="button"
-            className="site-nav-btn"
-            data-testid="nav-builder-btn"
-            onClick={() => onNavigate('builder')}
-            title="Open À La Carte Feature Builder"
-          >
-            Builder
-          </button>
-          <button
-            type="button"
-            className="site-nav-btn"
-            data-testid="nav-guide-btn"
-            onClick={() => onNavigate('guide')}
-            title="Open Interactive Self-Tap Guide"
-          >
-            Guide
-          </button>
-          <button
-            type="button"
-            className="site-nav-btn is-accent"
-            data-testid="nav-field-guide-btn"
-            onClick={() => onNavigate('field-guide')}
-            title="Open Field Guide — Visual Grammar, Design Theory & Base Configs"
-          >
-            Field Guide
-          </button>
-        </nav>
+
+          {openDropdown === 'menu' && (
+            <div
+              className="ui-fam-a-dropdown is-left"
+              data-testid="topbar-menu-dropdown"
+              role="menu"
+              aria-label="HoloTopo pages"
+            >
+              <div className="ui-fam-a-drop-section mono">SITE &amp; GUIDES</div>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem"
+                data-testid="nav-home-btn"
+                onClick={() => handleNavClick('landing')}
+              >
+                <span>Home</span>
+                <span className="drop-meta">Landing Hub</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem is-accent"
+                data-testid="nav-field-guide-btn"
+                onClick={() => handleNavClick('field-guide')}
+              >
+                <span>Field Guide</span>
+                <span className="drop-meta">Visual Grammar</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem"
+                data-testid="nav-builder-btn"
+                onClick={() => handleNavClick('builder')}
+              >
+                <span>À La Carte Builder</span>
+                <span className="drop-meta">Loadout Bay</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem"
+                data-testid="nav-guide-btn"
+                onClick={() => handleNavClick('guide')}
+              >
+                <span>Setup Guide</span>
+                <span className="drop-meta">Self-Tap</span>
+              </button>
+
+              <div className="ui-fam-a-drop-divider" />
+              <div className="ui-fam-a-drop-section mono">TECHNICAL STANDARDS</div>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem"
+                data-testid="nav-handbook-btn"
+                onClick={() => handleNavClick('handbook')}
+              >
+                <span>B&amp;W Textbook</span>
+                <span className="drop-meta">Handbook</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem"
+                data-testid="nav-otel-btn"
+                onClick={() => handleNavClick('otel')}
+              >
+                <span>OTel Spec</span>
+                <span className="drop-meta">POST /v1/traces</span>
+              </button>
+              <button
+                type="button"
+                role="menuitem"
+                className="ui-fam-a-menuitem"
+                data-testid="nav-ontology-btn"
+                onClick={() => handleNavClick('ontology')}
+              >
+                <span>Ontology Spec</span>
+                <span className="drop-meta">4 Zones</span>
+              </button>
+            </div>
+          )}
+        </div>
       </div>
 
-      <nav className="acetate-bar" aria-label="Holographic drapes and overlays">
+      {/* CENTER: Family A Spatial Lenses (1-4 Drapes | 5 Links · 6 Trace) */}
+      <nav className="acetate-bar" aria-label="Spatial lenses and overlays">
         {DRAPES.map((d) => (
           <button
             key={d.id}
@@ -183,7 +318,7 @@ export function TopBar({
             data-testid={`drape-btn-${d.key}`}
             data-drape={d.id}
             aria-pressed={drapeMode === d.id}
-            className={`drape-btn ${drapeMode === d.id ? 'active' : ''}`}
+            className={`ui-fam-a drape-btn ${drapeMode === d.id ? 'active is-active' : ''}`}
             onClick={() => onSetDrape(d.id)}
             title={d.title}
           >
@@ -192,7 +327,7 @@ export function TopBar({
           </button>
         ))}
 
-        <span className="bar-divider" aria-hidden="true" />
+        {(similarityEnabled || traceEnabled) && <span className="bar-divider" aria-hidden="true" />}
 
         {similarityEnabled && (
           <button
@@ -200,7 +335,7 @@ export function TopBar({
             data-testid="toggle-links-btn"
             data-overlay="links"
             aria-pressed={showLinks}
-            className={`overlay-btn ${showLinks ? 'active' : ''}`}
+            className={`ui-fam-a overlay-btn ${showLinks ? 'active is-active' : ''}`}
             onClick={onToggleLinks}
             title="Hotkey 5 · Toggle 3D curved lineage, TF-IDF similarity & copy-fork arcs"
           >
@@ -214,55 +349,28 @@ export function TopBar({
             type="button"
             data-testid="toggle-trace-btn"
             data-overlay="trace"
-            aria-pressed={showTrace}
-            className={`overlay-btn ${showTrace ? 'active' : ''}`}
+            aria-pressed={isTraceTheatre}
+            className={`ui-fam-a overlay-btn ${isTraceTheatre ? 'active is-active' : ''}`}
             onClick={onToggleTrace}
-            title="Hotkey 6 · Recap chronological OTLP spans & Git hops"
+            title="Hotkey 6 · Toggle Tier 2 Full Trace Theatre (Playlist + Split Deck)"
           >
             <kbd>6</kbd>
             <span>Trace</span>
           </button>
         )}
-
-        <span className="bar-divider" aria-hidden="true" />
-
-        <button
-          type="button"
-          data-testid="toggle-pulse-btn"
-          aria-pressed={showPulse}
-          className={`dock-toggle-btn ${showPulse ? 'active' : ''}`}
-          onClick={onTogglePulse}
-          title="Open Time-Scrub Pulse Waveform — rewind 3D terrain & answer 'Where was I?'"
-        >
-          <span>Pulse</span>
-          {isStaticDemo && <span className="dock-toggle-tag">14d</span>}
-        </button>
-
-        <button
-          type="button"
-          data-testid="toggle-rail-btn"
-          aria-pressed={showRail}
-          className={`dock-toggle-btn ${showRail ? 'active' : ''}`}
-          onClick={onToggleRail}
-          title="Open Flow & Anomaly Radar / Plot Microscope rail"
-        >
-          <span>Radar</span>
-          {alertCount > 0 && <span className="dock-toggle-alert">{alertCount}</span>}
-        </button>
-
-        <InfoPopover
-          topicId={showTrace ? 'trace' : showLinks ? 'links' : 'drapes'}
-          align="left"
-          onOpenFieldGuide={onNavigate}
-        />
       </nav>
 
+      {/* RIGHT: Borderless Family B Readouts + Conditional Sacred Red Alerts + 3 AM + More ▾ */}
       <div className="topbar-right">
         <div className="telemetry-readout">
-          <span className="t-item" data-testid="health-pct">
-            <span className="t-lbl">HLTH</span>
+          <span
+            className="ui-fam-b tip-right"
+            data-testid="health-pct"
+            data-tooltip={healthTooltip}
+          >
+            <span className="ui-fam-b-label">HLTH</span>
             <span
-              className={`t-val ${
+              className={`ui-fam-b-val ${
                 !online || state?.portfolio.overallHealthPct == null ? 'is-amber' : ''
               }`}
             >
@@ -272,125 +380,50 @@ export function TopBar({
             </span>
           </span>
 
-          <span className="t-item t-secondary" data-testid="snapshot-delta">
-            <span className="t-lbl">Δ</span>
-            <span
-              className={`t-val ${
-                !online || state?.portfolio.snapshotDeltaPct == null
-                  ? 'is-amber'
-                  : state.portfolio.snapshotDeltaPct > 0
-                  ? 'is-ok'
-                  : ''
-              }`}
-            >
-              {online ? formatDelta(state?.portfolio.snapshotDeltaPct ?? null) : 'ctx ?'}
-            </span>
-          </span>
-
-          <span
-            className="t-item t-secondary"
-            data-testid="dirty-count"
-            title="Total uncommitted dirty files across estate"
-          >
-            <span className="t-lbl">DIRTY</span>
-            <span className="t-val is-amber">
-              {online && state ? state.topography.totalDirtyFiles : 'ctx ?'}
-            </span>
-          </span>
-
-          <span
-            className="t-item t-secondary"
-            data-testid="wt-count"
-            title="Active git worktrees across estate"
-          >
-            <span className="t-lbl">WT</span>
-            <span className="t-val is-cyan">
-              {online && state ? state.topography.totalWorktrees : 'ctx ?'}
-            </span>
-          </span>
-
           {traceEnabled && (
             <span
-              className={`instrument-pill ${
-                online && otel && otel.errorSpans > 0 ? 'is-sacred' : ''
-              }`}
+              className="ui-fam-b tip-right"
               data-testid="otel-pill"
-              title="Native OTLP/HTTP JSON receiver (POST /v1/traces)"
+              data-tooltip={otelTooltip}
             >
-              <span className="t-lbl">OTEL</span>{' '}
-              {online && otel ? (
-                <>
-                  <span className="t-val">{otel.totalSpans}</span>
-                  {otel.errorSpans > 0 && (
-                    <span className="t-val is-sacred"> · {otel.errorSpans} ERR</span>
-                  )}
-                </>
-              ) : (
-                <span className="t-val is-amber">ctx ?</span>
-              )}
+              <span className="ui-fam-b-label">OTEL</span>
+              <span className={`ui-fam-b-val ${!online || !otel ? 'is-amber' : ''}`}>
+                {online && otel ? otel.totalSpans : 'ctx ?'}
+              </span>
             </span>
           )}
-
-          {showProgressPill && pf &&
-            (pf.connected ? (
-              <button
-                type="button"
-                className={`instrument-pill instrument-pill-btn ${
-                  (pf.blocked ?? 0) > 0 ? 'is-amber-pill' : 'is-connected'
-                }`}
-                data-testid="progress-feed-pill"
-                onClick={onOpenFlowTab}
-                title={`Crew Progress Feed (${pf.done ?? 0}/${pf.total ?? 0} done, ${pf.blocked ?? 0} blocked) — click to open Crew & Flow`}
-              >
-                <span className="t-lbl">CREW</span>{' '}
-                <span className="t-val is-ok">{pf.agents.length}</span>
-                <span className="t-val"> · {pf.pct ?? 0}%</span>
-                {(pf.blocked ?? 0) > 0 && (
-                  <span className="t-val is-amber"> · {pf.blocked} BLK</span>
-                )}
-              </button>
-            ) : (
-              <span
-                className="instrument-pill"
-                data-testid="progress-feed-pill"
-                title={pf.reason ?? 'Progress feed offline'}
-              >
-                {!online ? (
-                  <>
-                    <span className="t-lbl">FEED</span>{' '}
-                    <span className="t-val is-amber">ctx ?</span>
-                  </>
-                ) : (
-                  <span className="t-lbl">FEED OFFLINE</span>
-                )}
-              </span>
-            ))}
-
-          <span className="t-item t-secondary" data-testid="laps-count">
-            <span className="t-lbl">LAPS</span>
-            <span
-              className={`t-val ${
-                !online || !state
-                  ? 'is-amber'
-                  : state.portfolio.lapsPassed === state.portfolio.lapsTotal
-                  ? 'is-ok'
-                  : ''
-              }`}
-            >
-              {online &&
-              state &&
-              state.portfolio.lapsPassed !== null &&
-              state.portfolio.lapsTotal !== null
-                ? `${state.portfolio.lapsPassed}/${state.portfolio.lapsTotal}`
-                : 'ctx ?'}
-            </span>
-          </span>
         </div>
 
         <div className="ctrl-group">
+          {online && alertCount > 0 ? (
+            <button
+              type="button"
+              className="ui-fam-a is-sacred topbar-alerts-btn"
+              data-testid="topbar-alerts-btn"
+              onClick={onOpenAlerts}
+              title={`Open Radar Watchlist to triage ${alertCount} active breach/fault/error peak(s)`}
+            >
+              {alertCount} {alertCount === 1 ? 'ALERT' : 'ALERTS'}
+            </button>
+          ) : (
+            <span
+              className="ui-fam-b tip-right"
+              data-testid="topbar-alerts-nominal"
+              data-tooltip={
+                online
+                  ? '0 active guardrail breaches, lease faults, or OTLP errors · Source: Guardrail & Fault Collector'
+                  : 'Alert count unavailable while offline (ctx ?) · Source: Guardrail & Fault Collector'
+              }
+            >
+              <span className={`ui-fam-b-val ${online ? 'is-ok' : 'is-amber'}`}>
+                {online ? '0 ALERTS' : 'ctx ?'}
+              </span>
+            </span>
+          )}
+
           <button
             type="button"
-            className={`ctrl-btn ${is3am ? 'is-warn' : ''}`}
+            className={`ui-fam-a ${is3am ? 'is-warn is-active' : ''}`}
             data-testid="mode-toggle"
             aria-pressed={is3am}
             onClick={onToggleMode}
@@ -404,72 +437,196 @@ export function TopBar({
             {is3am ? '3 AM · ON' : '3 AM'}
           </button>
 
-          <button
-            type="button"
-            className="ctrl-btn"
-            data-testid="theme-toggle"
-            onClick={onToggleTheme}
-            title="Switch Graphite Dark vs Light chrome"
-          >
-            {theme === 'graphite' ? 'Graphite' : 'Light'}
-          </button>
+          <div className="ui-fam-a-menu-wrap" ref={moreWrapRef}>
+            <button
+              type="button"
+              className={`ui-fam-a ui-fam-a-menu ${openDropdown === 'more' ? 'is-active' : ''}`}
+              data-testid="topbar-more-btn"
+              aria-expanded={openDropdown === 'more'}
+              aria-haspopup="menu"
+              onClick={() => setOpenDropdown((cur) => (cur === 'more' ? null : 'more'))}
+            >
+              {filterMode !== 'all' && <span className="more-filter-dot" aria-hidden="true" />}
+              <span>More</span>
+              <span className="menu-caret" aria-hidden="true">
+                ▾
+              </span>
+            </button>
 
-          <button
-            type="button"
-            className="ctrl-btn"
-            data-testid="cam-reset-btn"
-            onClick={onResetCamera}
-            title="Hotkey 0 · Reset 3D camera vantage"
-          >
-            0
-          </button>
-
-          <button
-            type="button"
-            className={`ctrl-btn ${shareCopied ? 'is-primary' : ''}`}
-            data-testid="share-view-btn"
-            onClick={onShareView}
-            title="Copy direct shareable URL for current drape, day, links, and Trace Theatre state"
-          >
-            {shareCopied ? 'Copied!' : 'Share'}
-          </button>
-
-          {!isStaticDemo && (
-            <>
-              <button
-                type="button"
-                className="ctrl-btn is-primary"
-                data-testid="take-snapshot-btn"
-                onClick={onTakeSnapshot}
-                disabled={mutationsLocked}
-                title="Take Snapshot into SQLite WAL"
+            {openDropdown === 'more' && (
+              <div
+                className="ui-fam-a-dropdown is-right topbar-more-dropdown"
+                data-testid="topbar-more-menu"
+                role="menu"
+                aria-label="Topography filter and display tools"
               >
-                {busyAction === 'snapshot' ? '…' : 'Snapshot'}
-              </button>
+                <div className="ui-fam-a-drop-section mono">TOPOGRAPHY FILTER</div>
+                <div className="more-filter-grid" role="group" aria-label="Filter repositories">
+                  {FILTERS.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      data-testid={`filter-${f.id}`}
+                      aria-pressed={filterMode === f.id}
+                      className={`ui-fam-a more-filter-btn ${
+                        filterMode === f.id ? 'is-active' : ''
+                      }`}
+                      onClick={() => {
+                        onSetFilter(f.id);
+                        setOpenDropdown(null);
+                      }}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
 
-              <button
-                type="button"
-                className={`ctrl-btn ${confirmReset ? 'is-warn' : ''}`}
-                data-testid="reset-sandbox-btn"
-                onClick={onResetSandbox}
-                disabled={mutationsLocked}
-                title="Two-step guarded Sandbox Reset"
-              >
-                {busyAction === 'reset' ? '…' : confirmReset ? 'Confirm Reset' : 'Reset'}
-              </button>
+                <div className="ui-fam-a-drop-divider" />
+                <div className="ui-fam-a-drop-section mono">VIEW &amp; DISPLAY</div>
 
-              {confirmReset && (
                 <button
                   type="button"
-                  className="ctrl-btn"
-                  onClick={onCancelReset}
-                  disabled={busyAction !== null}
+                  role="menuitem"
+                  className="ui-fam-a-menuitem"
+                  data-testid="theme-toggle"
+                  onClick={() => {
+                    onToggleTheme();
+                    setOpenDropdown(null);
+                  }}
                 >
-                  ×
+                  <span>Theme: {theme === 'graphite' ? 'Graphite' : 'Light'}</span>
+                  <span className="drop-meta">
+                    Switch to {theme === 'graphite' ? 'Light' : 'Graphite'}
+                  </span>
                 </button>
-              )}
-            </>
-          )}
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-fam-a-menuitem"
+                  data-testid="cam-reset-btn"
+                  onClick={() => {
+                    onResetCamera();
+                    setOpenDropdown(null);
+                  }}
+                >
+                  <span>0 Reset Camera</span>
+                  <span className="drop-meta">IMAX Overview</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-fam-a-menuitem"
+                  data-testid="share-view-btn"
+                  onClick={() => {
+                    onShareView();
+                    setOpenDropdown(null);
+                  }}
+                >
+                  <span>{shareCopied ? 'Copied View Link!' : 'Share View'}</span>
+                  <span className="drop-meta">Copy URL</span>
+                </button>
+
+                <div className="ui-fam-a-drop-divider" />
+                <div className="ui-fam-a-drop-section mono">GUIDED &amp; WORKSPACE</div>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-fam-a-menuitem"
+                  data-testid="start-briefing-btn"
+                  onClick={() => {
+                    onToggleBriefing();
+                    setOpenDropdown(null);
+                  }}
+                >
+                  <span>{briefingActive ? 'Exit 60s Briefing' : '▶ 60s Briefing'}</span>
+                  <span className="drop-meta">7-Beat Tour</span>
+                </button>
+
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="ui-fam-a-menuitem"
+                  data-testid="open-full-cockpit-btn"
+                  onClick={() => {
+                    onToggleFullCockpit();
+                    setOpenDropdown(null);
+                  }}
+                >
+                  <span>
+                    {fullCockpitOpen ? 'Return to Full-Bleed Map' : 'Full 3-Pane Cockpit'}
+                  </span>
+                  <span className="drop-meta">{fullCockpitOpen ? 'Tier 0' : 'Radar + Pulse'}</span>
+                </button>
+
+                {!isStaticDemo && (
+                  <>
+                    <div className="ui-fam-a-drop-divider" />
+                    <div className="ui-fam-a-drop-section mono">LIVE LOCAL ACTIONS</div>
+
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="ui-fam-a-menuitem"
+                      data-testid="take-snapshot-btn"
+                      disabled={mutationsLocked}
+                      onClick={() => {
+                        onTakeSnapshot();
+                        setOpenDropdown(null);
+                      }}
+                    >
+                      <span>{busyAction === 'snapshot' ? 'Taking Snapshot…' : 'Take Snapshot'}</span>
+                      <span className="drop-meta">SQLite WAL</span>
+                    </button>
+
+                    <div className="more-reset-row">
+                      <button
+                        type="button"
+                        role="menuitem"
+                        className={`ui-fam-a-menuitem ${confirmReset ? 'is-warn-item' : ''}`}
+                        data-testid="reset-sandbox-btn"
+                        disabled={mutationsLocked}
+                        onClick={() => {
+                          if (confirmReset) {
+                            onResetSandbox();
+                            setOpenDropdown(null);
+                          } else {
+                            onResetSandbox();
+                          }
+                        }}
+                      >
+                        <span>
+                          {busyAction === 'reset'
+                            ? 'Resetting…'
+                            : confirmReset
+                            ? 'Confirm Reset Sandbox'
+                            : 'Reset Sandbox'}
+                        </span>
+                        <span className="drop-meta">
+                          {confirmReset ? 'Step 2/2' : '2-Step'}
+                        </span>
+                      </button>
+
+                      {confirmReset && (
+                        <button
+                          type="button"
+                          className="ui-fam-c ui-fam-c-close"
+                          onClick={onCancelReset}
+                          disabled={busyAction !== null}
+                          title="Cancel sandbox reset"
+                          aria-label="Cancel sandbox reset"
+                        >
+                          ×
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </header>

@@ -1,6 +1,6 @@
-# HoloTopo Integration Contracts (v1.0)
+# HoloTopo Integration Contracts (v2.0)
 
-This contract locks the shared boundaries between Backend/CLI, 14-Day Replay Dataset, 3D Cockpit, and Public Site/Builder so all tracks integrate cleanly without drift.
+This contract locks the shared boundaries between Backend/CLI, 14-Day Replay Dataset, 3D Cockpit, and Public Site/Builder so all tracks integrate cleanly without drift. For the complete v2.0 UI affordance grammar, 3-Tier Soft Unfold choreography, WebGL2 engine API, and `data-testid` contract matrix, see [`docs/UI-DISSECTION-V2.md`](UI-DISSECTION-V2.md).
 
 ## 1. Runtime Detection (Zero 404 Guarantee on Static Hosts)
 - `frontend/index.html` ships with `<meta name="holotopo-runtime" content="static" />`.
@@ -14,12 +14,12 @@ This contract locks the shared boundaries between Backend/CLI, 14-Day Replay Dat
   6. Otherwise (GitHub Pages, `vite preview`, static CDN) -> `'static-demo'` (**zero `/api/*` network calls**).
 
 ## 2. Routing Contract (Hash + Path + Query Compatible)
-- Views: `'landing' | 'demo' | 'builder' | 'guide'`.
+- Views: `'landing' | 'demo' | 'field-guide' | 'handbook' | 'otel' | 'ontology' | 'builder' | 'guide'`.
 - URL parsing supports:
   - `?obs=1` -> immediately renders `'demo'` (3D Cockpit in chrome-stripped OBS overlay mode).
-  - Hash routes: `#/` -> default, `#/demo` or `#/cockpit` -> `'demo'`, `#/builder` -> `'builder'`, `#/guide` -> `'guide'`, `#/landing` -> `'landing'`.
-  - Pathname routes (when served by `backend/server.py`): `/demo`, `/cockpit`, `/builder`, `/guide`, `/landing`.
-  - Query param override: `?view=landing|demo|builder|guide`.
+  - Hash routes: `#/` -> default, `#/demo` or `#/cockpit` -> `'demo'`, `#/field-guide` -> `'field-guide'`, `#/handbook` -> `'handbook'`, `#/otel` -> `'otel'`, `#/ontology` -> `'ontology'`, `#/builder` -> `'builder'`, `#/guide` -> `'guide'`, `#/landing` -> `'landing'`.
+  - Pathname routes (when served by `backend/server.py`): `/demo`, `/cockpit`, `/field-guide`, `/handbook`, `/otel`, `/ontology`, `/builder`, `/guide`, `/landing`.
+  - Query param override: `?view=landing|demo|field-guide|handbook|otel|ontology|builder|guide`.
 - Default root `/` view:
   - In `'static-demo'` mode -> `'landing'` (Public Landing & Self-Tap Hub).
   - In `'live'` mode -> `'demo'` (Live 3D Cockpit directly over local workspace).
@@ -41,6 +41,7 @@ This contract locks the shared boundaries between Backend/CLI, 14-Day Replay Dat
     isoDate: string;        // "2026-12-16".."2026-12-29"
     headline: string;
     eventNote: string;
+    focusRepoId?: string;   // Primary owning peak illuminated by Pulse hover-to-peak 3D cyan beacon
     stateFile: string;      // "days/day-01.json".."days/day-14.json"
     healthPct: number;
     dirtyFiles: number;
@@ -72,20 +73,31 @@ This contract locks the shared boundaries between Backend/CLI, 14-Day Replay Dat
 - Default loaded day on initial static demo entry: **Day 14** (`dayIndex: 13`), with seamless scrubbing across Days 1–14.
 
 ## 5. `CockpitView` Component Contract (`frontend/src/components/cockpit/CockpitView.tsx`)
-Exported by `cockpit-3d` and mounted by `site-builder-docs` inside `App.tsx`:
+Mounted inside `App.tsx`:
 ```ts
-export type AppView = 'landing' | 'demo' | 'builder' | 'guide';
+export type AppView =
+  | 'landing'
+  | 'demo'
+  | 'field-guide'
+  | 'handbook'
+  | 'otel'
+  | 'ontology'
+  | 'builder'
+  | 'guide';
 
 export interface CockpitViewProps {
   runtimeMode: 'live' | 'static-demo';
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, query?: string) => void;
 }
 ```
-- `CockpitView` renders the full-height `100vh` 3D Cockpit workbench (with TopBar navigation pills back to `Landing`, `Builder`, `Guide` unless `?obs=1` is active!).
-- In `'static-demo'` mode, `CockpitView` loads `./demo-data/timeline.json` + day JSONs, renders the **Multi-Day Historical Time Scrubber** bar cleanly inside the cockpit layout, supports honest simulated `3 AM` lock banner (clearly stating static replay mode with no backend writes), and makes **zero** `/api/*` HTTP calls.
+- `CockpitView` renders the full-height `100vh` v2.0 3D Cockpit workbench: Single-Horizon `48px` TopBar (with consolidated `Menu ▾` back to all 7 site views and `More ▾` utilities unless `?obs=1` is active), 3-Tier Soft Unfold (Tier 0 full-bleed war-table + Command Dock -> Tier 1 Floating Trace Ribbon / Floating Peak Glance Card -> Tier 2 Full Analytical Cockpit), and Physical Time-Machine Pulse. See [`docs/UI-DISSECTION-V2.md`](UI-DISSECTION-V2.md) for the locked `data-testid` and `HoloTerrainEngine` contract.
+- In `'static-demo'` mode, `CockpitView` loads `./demo-data/timeline.json` + day JSONs, supports click-and-drag 14-day time scrubbing with hover-to-peak cyan beacon and top-center Rewind Anchor, supports honest simulated `3 AM` lock banner (clearly stating static replay mode with no backend writes), and makes **zero** `/api/*` HTTP calls.
 - In `'live'` mode, `CockpitView` talks to `/api/*`, supports real `3 AM` HTTP 423 lock, snapshots, verdicts, fault drills, and 3-tier quarantine.
 
-## 6. Canonical 16-Repo Fictional Estate (`Northwind Mesh`)
-- **West (`GOVERNED CORE` — 7):** `atlas-kernel`, `ledger-api`, `mesh-router`, `schema-guard`, `trace-ingest`, `policy-engine`, `edge-gateway`
-- **East (`EXPLORATORY R&D` — 9):** `shader-bench`, `synth-planner`, `drift-probe`, `vector-lab`, `pulse-sim`, `terrain-exp`, `graph-sketch`, `replay-forge`, `signal-weave`
-- **Crew (6):** `Astra`, `Kestrel`, `Rowan`, `Bram`, `Talia`, `Nori`
+## 6. Canonical 16-Repo Fictional Estate (`Acme Software Factory`)
+4 spatial zones flanking the `X = 0` meridian (`PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE`, with subtle zone sub-dividers at `X = ±3.0`):
+- **West — Product Offering (`product_offering`, outer ridge — 3):** `acme-storefront`, `acme-billing-api`, `acme-public-sdk`
+- **West — Production Line (`production_line`, inner spine — 4):** `acme-orchestrator`, `acme-build-line` (Day 14 5-branch cap `BREACH`), `acme-qa-gate` (Day 14 active `policy_drift` `FAULT`), `acme-telemetry-bus` (Day 09 `stale_lease` resolved Day 10; clean spine Day 14)
+- **East — R&D Lab (`rnd_lab`, inner frontier — 5):** `rnd-drift-probe` (Day 06 hygiene breach; Day 14 `.venv` leak + `stale_lease` `FAULT`), `rnd-telemetry-v2` (78% amber copy-fork of `acme-telemetry-bus` across meridian), `rnd-prompt-forge`, `rnd-model-bench`, `rnd-chaos-sim`
+- **East — Creative Space (`creative_space`, outer ridge — 4):** `studio-shader-toy`, `studio-ui-sketch`, `studio-story-decks`, `studio-audio-synth`
+- **Factory Crew (6):** `Forge-Bot` (Line Builder), `Sentinel` (QA Gatekeeper), `Scout` (R&D Researcher), `Vesper` (Product UI), `Kestrel` (SDK Contracts), `Lyra` (Creative Studio)

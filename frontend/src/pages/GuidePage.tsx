@@ -35,7 +35,7 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
   {
     id: 'drapes',
     title: 'Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace Theatre)',
-    detail: 'Confirm Weariness, Build-Up, Ontology / R&D, Similarity, and Links switch cleanly.',
+    detail: 'Confirm Weariness, Build-Up, Factory Zones, Similarity, and Links switch cleanly.',
   },
   {
     id: 'safety',
@@ -71,7 +71,7 @@ function buildAgentOnboardingPrompt(agent: AgentTarget): string {
 
 const OTLP_SMOKE_CMD = `curl -sS -X POST http://127.0.0.1:8896/v1/traces \\
   -H "Content-Type: application/json" \\
-  -d '{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"atlas-kernel"}}]},"scopeSpans":[{"spans":[{"traceId":"0123456789abcdef0123456789abcdef","spanId":"0123456789abcdef","name":"smoke.check","startTimeUnixNano":"1735540000000000000","endTimeUnixNano":"1735540000042000000","status":{"code":1}}]}]}]}'`;
+  -d '{"resourceSpans":[{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"acme-orchestrator"}}]},"scopeSpans":[{"spans":[{"traceId":"0123456789abcdef0123456789abcdef","spanId":"0123456789abcdef","name":"smoke.check","startTimeUnixNano":"1735540000000000000","endTimeUnixNano":"1735540000042000000","status":{"code":1}}]}]}]}'`;
 
 const ROLLBACK_COMMANDS = `# 1. Stop the running HoloTopo server (Ctrl+C in its terminal)
 
@@ -335,7 +335,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                   </td>
                   <td>
                     Switch terrain drapes: <strong>1 Weariness</strong> ·{' '}
-                    <strong>2 Build-Up</strong> · <strong>3 Ontology / R&amp;D</strong> ·{' '}
+                    <strong>2 Build-Up</strong> · <strong>3 Factory Zones</strong> ·{' '}
                     <strong>4 Similarity</strong>
                   </td>
                 </tr>
@@ -349,25 +349,52 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                   <td>
                     <kbd>6</kbd>
                   </td>
-                  <td>Enter or exit <strong>Trace Theatre</strong> (OTLP + commit + crew comet replay)</td>
+                  <td>
+                    Enter or exit Tier 2 <strong>Trace Theatre</strong> (OTLP + commit + crew comet
+                    replay); click any ambient arc or <code>Live Trace [Recap]</code> for the Tier 1
+                    Floating Trace Ribbon
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Click Peak / Stack</strong> · <kbd>↗</kbd> / <kbd>↙</kbd>
+                  </td>
+                  <td>
+                    Single-click opens the Tier 1 <strong>Floating Peak Glance Card</strong> (~85%
+                    map open); Family-C <kbd>↗</kbd> expands to full Tier 2 Microscope, <kbd>↙</kbd>{' '}
+                    steps back
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Time Scrub · Pulse</strong>
+                  </td>
+                  <td>
+                    Hover the waveform or Days 01–14 to light a live 3D cyan beacon on the owning
+                    peak; click-and-drag the time fader to morph terrain across days
+                  </td>
                 </tr>
                 <tr>
                   <td>
                     <kbd>Space</kbd> · <kbd>←</kbd> <kbd>→</kbd>
                   </td>
-                  <td>Play/Pause Trace Theatre and step previous/next hop (speed <code>0.5×–4×</code>)</td>
+                  <td>Play/Pause Trace Ribbon or Trace Theatre and step previous/next hop (speed <code>0.5×–4×</code>)</td>
                 </tr>
                 <tr>
                   <td>
                     <kbd>F</kbd> or double-click
                   </td>
-                  <td>Focus Close-Up camera on the selected repository peak</td>
+                  <td>Focus Close-Up camera on the selected repository peak (opens Tier 2 Microscope)</td>
                 </tr>
                 <tr>
                   <td>
-                    <kbd>0</kbd> / <kbd>Esc</kbd>
+                    <kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Menu ▾ / More ▾</strong>
                   </td>
-                  <td>Reset overview camera (<kbd>0</kbd>) or exit focus/theatre (<kbd>Esc</kbd>)</td>
+                  <td>
+                    Reset overview camera (<kbd>0</kbd>) or step back/close (<kbd>Esc</kbd>); site
+                    routes live in TopBar <strong>Menu ▾</strong> and filters/theme/briefing live in{' '}
+                    <strong>More ▾</strong>
+                  </td>
                 </tr>
                 <tr>
                   <td>

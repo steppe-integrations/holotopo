@@ -80,7 +80,7 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             />
             <div className="site-media-caption">
               <span>
-                Real WebGL2 capture from the 14-day <strong>Northwind Mesh</strong> replay dataset.
+                Real WebGL2 capture from the 14-day <strong>Acme Software Factory</strong> replay dataset.
               </span>
               <button
                 type="button"
@@ -111,11 +111,12 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
           <div className="site-cognition-grid">
             <article className="site-cognition-beat">
               <span className="site-cognition-num">01 · SPATIAL MEMORY</span>
-              <h3>Fixed Coordinates — Learn Where Each Repo Lives Once</h3>
+              <h3>Fixed 4-Zone Coordinates — Learn Where Each Repo Lives Once</h3>
               <p>
-                Every repo keeps a permanent <code>(x, z)</code> ridge position. Just like cities on
-                a map, once you know where a service sits, you recognize movement immediately —
-                without re-reading 16 folder names or terminal logs.
+                Every repo keeps a permanent <code>(x, z)</code> position across four spatial zones
+                (<strong>Product Offering · Production Line</strong> West of the meridian;{' '}
+                <strong>R&amp;D Lab · Creative Space</strong> East). Once you know where a service
+                sits, you spot movement immediately without re-reading folder lists.
               </p>
             </article>
 
@@ -134,11 +135,12 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             </article>
 
             <article className="site-cognition-beat">
-              <span className="site-cognition-num">03 · TEMPORAL EXPOSURE</span>
-              <h3>See Rhythm Across Days — Zoom In Only When Earned</h3>
+              <span className="site-cognition-num">03 · TEMPORAL EXPOSURE &amp; SOFT UNFOLD</span>
+              <h3>Scrub Rhythm Across Days — Unfold Depth Only When Earned</h3>
               <p>
-                Watch hills swell, flare red, and settle across time, or follow live OTLP comets in
-                Trace Theatre. Take the{' '}
+                Start on a full-bleed Tier 0 map with multi-hop ambient trace filaments, click any
+                peak or arc for Tier 1 floating glass, or drag the Physical Time-Machine Pulse
+                (with live hover-to-peak cyan beacon) across Days 01–14. Take the{' '}
                 <button
                   type="button"
                   className="site-inline-link"
@@ -412,10 +414,11 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
           <div className="site-pillars-grid">
             <article className="site-pillar">
               <div className="site-pillar-meta">Hotkeys 1 · 2 · 3 · 4 · 5</div>
-              <h3>3D Holographic Drapes &amp; Kinship Arcs</h3>
+              <h3>3D Holographic Drapes &amp; 4-Zone Kinship Arcs</h3>
               <p>
                 Switch instantaneously between <strong>Weariness</strong>,{' '}
-                <strong>Build-Up</strong>, <strong>Ontology / R&amp;D</strong>, and{' '}
+                <strong>Build-Up</strong>, <strong>Factory Zones</strong> (Product Offering ·
+                Production Line ◀ | ▶ R&amp;D Lab · Creative Space), and{' '}
                 <strong>Similarity</strong> drapes on a vanilla WebGL2 terrain (with automatic
                 2.5D Canvas fallback). Press <code>5</code> to reveal pure-stdlib TF-IDF and
                 Jaccard similarity arcs plus copy-fork warnings.
@@ -423,13 +426,14 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             </article>
 
             <article className="site-pillar">
-              <div className="site-pillar-meta">Hotkey 6 · POST /v1/traces</div>
+              <div className="site-pillar-meta">Tier 0 Ghost Trails · Tier 1 Ribbon · Key 6</div>
               <h3>Trace Theatre &amp; Native OTLP Receiver</h3>
               <p>
                 Point any OpenTelemetry SDK at <code>http://127.0.0.1:8896/v1/traces</code>{' '}
-                (JSON/HTTP). HoloTopo stores spans in a SQLite WAL ring buffer and replays
-                cross-repo hops, commit bursts, and error paths as glowing 3D comet arcs with{' '}
-                <code>Space</code> play/pause and <code>0.5×–4×</code> speed control.
+                (JSON/HTTP). HoloTopo stores spans in a SQLite WAL ring buffer, streams multi-hop
+                ambient ghost filaments over the map, unfolds into a compact Tier 1 Floating Trace
+                Ribbon on click, and opens full Key <code>6</code> Trace Theatre (<code>Space</code>{' '}
+                play/pause, <code>0.5×–4×</code> speed) on demand.
               </p>
             </article>
 
@@ -473,10 +477,13 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <code>?obs=1</code> overlays load zero third-party scripts or external telemetry).
               Its 14-day interactive timeline is an{' '}
               <strong>anonymized statistical topology replay</strong> projected onto a fictional
-              16-repository workspace (<strong>Northwind Mesh</strong>: 7 Governed Core repos on
-              the West ridge, 9 Exploratory R&amp;D repos on the East ridge, and 6 fictional crew
-              members). No real repository names, commit messages, authors, file paths, or source
-              code exist anywhere in the dataset.
+              16-repository workspace (<strong>Acme Software Factory</strong>: 7 West repos across{' '}
+              <strong>Product Offering</strong> and <strong>Production Line</strong>, 9 East repos
+              across <strong>R&amp;D Lab</strong> and <strong>Creative Space</strong>, and 6
+              fictional Factory Crew members: <code>Forge-Bot</code>, <code>Sentinel</code>,{' '}
+              <code>Scout</code>, <code>Vesper</code>, <code>Kestrel</code>, and <code>Lyra</code>).
+              No real repository names, commit messages, authors, file paths, or source code exist
+              anywhere in the dataset.
             </p>
           </div>
           <div className="site-disclosure-actions">

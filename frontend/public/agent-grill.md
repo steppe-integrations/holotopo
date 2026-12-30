@@ -1,4 +1,4 @@
-# HoloTopo Agent Self-Grill Protocol (v1.1)
+# HoloTopo Agent Self-Grill Protocol (v2.0)
 
 > **Purpose:** Teach any external AI agent (or chat model) how to interview the user and inspect their workspace *before* touching a single file — eliminating generic boilerplate and producing an exact, read-only, standards-aligned HoloTopo setup in under 3 minutes.
 
@@ -35,7 +35,7 @@ Report a crisp 3-line summary of what you observed so the user sees you did your
 Never dump a 15-question survey. Ask ONLY the questions that recon could not answer, offering a `(Recommended)` default for each:
 
 1. **Workspace Boundary & Safety Tier:**
-   - *"I found `<N>` Git repos under `<dir>`. Should HoloTopo monitor `<dir>` in strict **Tier-A Read-Only Observe** mode (`0` writes to your repos, recommended), or start with the bundled 16-repo Northwind Mesh sandbox first?"*
+   - *"I found `<N>` Git repos under `<dir>`. Should HoloTopo monitor `<dir>` in strict **Tier-A Read-Only Observe** mode (`0` writes to your repos, recommended), or start with the bundled 16-repo Acme Software Factory sandbox first?"*
 2. **OpenTelemetry (`/otel`) Wiring Timing:**
    - *"Do you want Git-only 3D topography first (zero code edits, recommended for minute 1), or also wire standard OTLP/HTTP JSON (`POST http://127.0.0.1:8896/v1/traces`) from `<detected-service>` right now?"*
 3. **Ontology (`/ontology`) Guardrails & Markers:**
@@ -93,6 +93,7 @@ If you do NOT have shell access (e.g., Claude.ai, ChatGPT, Gemini Web), act as a
 
 ## Companion 1-Screen Standard Specs
 
+- Field Guide & v2.0 3-Tier Soft Unfold: https://steppe-integrations.github.io/holotopo/field-guide.md
 - Visual Grammar & Customization Dictionary: https://steppe-integrations.github.io/holotopo/visual-grammar.md
 - OpenTelemetry OTLP/HTTP JSON Spec: https://steppe-integrations.github.io/holotopo/otel.md
 - Practice -> Ontology Standard Spec: https://steppe-integrations.github.io/holotopo/ontology.md

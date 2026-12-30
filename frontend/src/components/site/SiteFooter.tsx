@@ -49,6 +49,11 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 </a>
               </li>
               <li>
+                <a href="#/field-guide" onClick={(e) => go(e, 'field-guide')}>
+                  Field Guide &amp; Visual Grammar
+                </a>
+              </li>
+              <li>
                 <a href="#/handbook" onClick={(e) => go(e, 'handbook')}>
                   B&amp;W Textbook &amp; Agent Self-Grill
                 </a>
@@ -82,6 +87,11 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
               <li>
                 <a href="./llms.txt" target="_blank" rel="noreferrer">
                   llms.txt (Agent Index)
+                </a>
+              </li>
+              <li>
+                <a href="./field-guide.md" target="_blank" rel="noreferrer">
+                  field-guide.md (Field Guide &amp; v2.0 Grammar)
                 </a>
               </li>
               <li>

@@ -505,9 +505,9 @@
         <li class="check-item"><label><input type="checkbox" data-check-id="clone" /><span><strong>Clone HoloTopo and confirm Python 3.10+ &amp; git</strong><small>Zero pip packages and zero Node.js required for local operation.</small></span></label></li>
         <li class="check-item"><label><input type="checkbox" data-check-id="setup" /><span><strong>Run <code>python3 holotopo.py setup</code> for git-ignored config</strong><small>Writes <code>holotopo.local.json</code> without editing tracked <code>holotopo.manifest.json</code>.</small></span></label></li>
         <li class="check-item"><label><input type="checkbox" data-check-id="launch" /><span><strong>Launch <code>python3 holotopo.py</code> and confirm HTTP 200 on <code>/api/health</code></strong><small>Open <code>http://127.0.0.1:8896/</code> and confirm WebGL2 terrain renders cleanly.</small></span></label></li>
-        <li class="check-item"><label><input type="checkbox" data-check-id="drapes" /><span><strong>Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace Theatre)</strong><small>Confirm Weariness, Build-Up, Ontology / R&amp;D, Similarity, and Links switch cleanly.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="drapes" /><span><strong>Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace Theatre)</strong><small>Confirm Weariness, Build-Up, Factory Zones, Similarity, and Links switch cleanly.</small></span></label></li>
         <li class="check-item"><label><input type="checkbox" data-check-id="safety" /><span><strong>Confirm Observe posture, 3 AM Lock (HTTP 423), and Tier-B Quarantine</strong><small>External repos stay Tier-A Read-Only (HTTP 403) while 3 AM blocks all mutations.</small></span></label></li>
-        <li class="check-item"><label><input type="checkbox" data-check-id="otel" /><span><strong>(Optional) Send one smoke-test OTLP/HTTP JSON trace to <code>POST /v1/traces</code></strong><small>Verify the OTEL pill increments and Key 6 replays the hop.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="otel" /><span><strong>(Optional) Send one smoke-test OTLP/HTTP JSON trace to <code>POST /v1/traces</code></strong><small>Verify the flat OTEL readout increments and Key 6 replays the hop.</small></span></label></li>
         <li class="check-item"><label><input type="checkbox" data-check-id="obs-or-feed" /><span><strong>(Optional) Wire <code>progressFeed.url</code> or <code>?obs=1</code> 16:9 overlay</strong><small>Connect a read-only crew JSON feed or copy an OBS Browser Source URL.</small></span></label></li>
       </ul>
     </section>
@@ -601,12 +601,14 @@ Read COLD-START.md and docs/CONTRACTS.md first.
         <table>
           <thead><tr><th>Key / Control</th><th>Action in 3D Cockpit</th></tr></thead>
           <tbody>
-            <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Switch 3D drapes: <strong>1 Weariness</strong> · <strong>2 Build-Up</strong> · <strong>3 Ontology / R&amp;D</strong> · <strong>4 Similarity</strong></td></tr>
+            <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Switch 3D drapes: <strong>1 Weariness</strong> · <strong>2 Build-Up</strong> · <strong>3 Factory Zones</strong> · <strong>4 Similarity</strong></td></tr>
             <tr><td><kbd>5</kbd></td><td>Toggle 3D curved structural similarity, lineage, and copy-fork arcs</td></tr>
-            <tr><td><kbd>6</kbd></td><td>Enter or exit <strong>Trace Theatre</strong> (OTLP + commit + crew comet replay)</td></tr>
-            <tr><td><kbd>Space</kbd> · <kbd>←</kbd> <kbd>→</kbd></td><td>Play/Pause Trace Theatre and step hops (<code>0.5×–4×</code> speed)</td></tr>
-            <tr><td><kbd>F</kbd> or double-click</td><td>Focus Close-Up camera on the selected repository peak</td></tr>
-            <tr><td><kbd>0</kbd> / <kbd>Esc</kbd></td><td>Reset camera (<kbd>0</kbd>) or return to overview (<kbd>Esc</kbd>)</td></tr>
+            <tr><td><kbd>6</kbd> / Click Arc</td><td>Click any ambient arc or <code>Live Trace [Recap]</code> for the Tier 1 Floating Trace Ribbon; Key <kbd>6</kbd> or <kbd>↗</kbd> opens full Tier 2 <strong>Trace Theatre</strong></td></tr>
+            <tr><td><strong>Click Peak</strong> · <kbd>↗</kbd> / <kbd>↙</kbd></td><td>Single-click opens the Tier 1 <strong>Floating Peak Glance Card</strong> (~85% map open); Family-C <kbd>↗</kbd> promotes to Tier 2 Microscope, <kbd>↙</kbd> steps back</td></tr>
+            <tr><td><strong>Time Scrub · Pulse</strong></td><td>Hover waveform bins or Days 01–14 for a live 3D cyan peak beacon; click-and-drag the time fader to morph terrain across days</td></tr>
+            <tr><td><kbd>Space</kbd> · <kbd>←</kbd> <kbd>→</kbd></td><td>Play/Pause Trace Ribbon or Trace Theatre and step hops (<code>0.5×–4×</code> speed)</td></tr>
+            <tr><td><kbd>F</kbd> or double-click</td><td>Focus Close-Up camera on the selected repository peak (opens Tier 2 Microscope)</td></tr>
+            <tr><td><kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Menu ▾ / More ▾</strong></td><td>Reset camera (<kbd>0</kbd>) or step back (<kbd>Esc</kbd>); site views live in <strong>Menu ▾</strong> and filters/theme/briefing live in <strong>More ▾</strong></td></tr>
             <tr><td><strong>3 AM Lock</strong></td><td>Dims glare and enforces <code>HTTP 423 Locked</code> on every mutating backend route</td></tr>
           </tbody>
         </table>

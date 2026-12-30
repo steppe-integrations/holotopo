@@ -148,6 +148,84 @@ CLUSTER_ORDER = {
     "rnd_frontier": 5,
 }
 
+FACTORY_ZONE_LABELS: dict[str, str] = {
+    "product_offering": "Product Offering",
+    "production_line": "Production Line",
+    "rnd_lab": "R&D Lab",
+    "creative_space": "Creative Space",
+}
+
+PRODUCT_OFFERING_EXACT = frozenset(
+    {"acme-storefront", "acme-billing-api", "acme-public-sdk"}
+)
+PRODUCT_OFFERING_TOKENS = frozenset(
+    {
+        "storefront",
+        "billing",
+        "sdk",
+        "portal",
+        "checkout",
+        "customer",
+        "frontend",
+        "web",
+        "mobile",
+        "client",
+        "payments",
+        "marketplace",
+    }
+)
+CREATIVE_SPACE_TOKENS = frozenset(
+    {
+        "studio",
+        "shader",
+        "sketch",
+        "story",
+        "decks",
+        "deck",
+        "audio",
+        "synth",
+        "visual",
+        "motion",
+        "design",
+        "creative",
+        "art",
+        "music",
+        "toy",
+    }
+)
+
+
+def classify_factory_zone(repo: dict[str, Any], tokens: Counter[str] | None = None) -> tuple[str, str]:
+    """Deterministically assign each repo to one of the 4 spatial factory zones.
+
+    West (`ontology`): `product_offering` (outer west ridge) | `production_line` (inner west spine)
+    East (`rnd`):      `rnd_lab` (inner east frontier)       | `creative_space` (outer east ridge)
+
+    Works cleanly for the 16-repo Acme Software Factory estate AND falls back sensibly for
+    arbitrary external user workspaces.
+    """
+    side = str(repo.get("governanceSide", "rnd"))
+    rid = str(repo.get("id", "")).strip().lower()
+    id_tokens = set(_split_identifier(rid))
+    cluster = str(repo.get("resourceCluster", ""))
+
+    if side == "ontology":
+        if (
+            rid in PRODUCT_OFFERING_EXACT
+            or bool(id_tokens & PRODUCT_OFFERING_TOKENS)
+            or cluster == "governed_app"
+        ):
+            zone = "product_offering"
+        else:
+            zone = "production_line"
+    else:
+        if rid.startswith("studio-") or bool(id_tokens & CREATIVE_SPACE_TOKENS):
+            zone = "creative_space"
+        else:
+            zone = "rnd_lab"
+
+    return zone, FACTORY_ZONE_LABELS[zone]
+
 
 def _split_identifier(token: str) -> list[str]:
     """Split camelCase, snake_case, kebab-case, and dot paths into normalized lowercase tokens."""
@@ -326,10 +404,10 @@ def classify_resource_cluster(repo: dict[str, Any], tokens: Counter[str]) -> str
         return "rnd_frontier"
 
     id_tokens = set(_split_identifier(repo_id_lower))
-    if id_tokens & {"client", "web", "frontend", "console", "hud", "ui", "policy"}:
+    if id_tokens & {"client", "web", "frontend", "console", "hud", "ui", "storefront", "portal"}:
         return "governed_app"
 
-    if id_tokens & {"harness", "runner", "scheduler", "worker", "orchestrator", "router", "ingest"}:
+    if id_tokens & {"harness", "runner", "scheduler", "worker", "orchestrator", "router", "ingest", "bus", "build"}:
         return "orchestration"
 
     if tier == "T3" or id_tokens & {
@@ -337,11 +415,15 @@ def classify_resource_cluster(repo: dict[str, Any], tokens: Counter[str]) -> str
         "contracts",
         "contract",
         "ledger",
+        "billing",
+        "sdk",
         "gateway",
         "audit",
         "platform",
         "kernel",
         "guard",
+        "gate",
+        "policy",
     }:
         return "control_plane"
 
@@ -357,13 +439,15 @@ def classify_resource_cluster(repo: dict[str, Any], tokens: Counter[str]) -> str
     return "tooling_harness"
 
 
-def _layout_territory(
+def _layout_band(
     repos: list[dict[str, Any]],
     *,
+    x_min: float,
+    x_max: float,
     is_west: bool,
     sim_matrix: dict[tuple[str, str], float],
 ) -> dict[str, tuple[float, float]]:
-    """Deterministic non-overlapping layout inside West [-4.85, -0.90] or East [+0.90, +4.85] x [-2.85, +2.85]."""
+    """Deterministic non-overlapping layout inside an explicit [x_min, x_max] x [-2.55, +2.55] band."""
     n = len(repos)
     if n == 0:
         return {}
@@ -378,11 +462,15 @@ def _layout_territory(
         return (CLUSTER_ORDER.get(r["resourceCluster"], 9), -round(sim_sum, 4), rid)
 
     ordered = sorted(repos, key=sort_key)
+    z_min, z_max = (-2.35, 2.35)
 
-    x_min, x_max = (-4.65, -1.05) if is_west else (1.05, 4.65)
-    z_min, z_max = (-2.65, 2.65)
-
-    cols = max(1, min(4, math.ceil(math.sqrt(n * 0.85))))
+    band_width = x_max - x_min
+    if n <= 3:
+        cols = 1
+    elif n <= 8:
+        cols = 2 if band_width >= 0.70 else 1
+    else:
+        cols = max(2, min(4, math.ceil(math.sqrt(n * 0.85))))
     rows = max(1, math.ceil(n / cols))
 
     positions: dict[str, list[float]] = {}
@@ -391,15 +479,20 @@ def _layout_territory(
         row = idx % rows
         u = 0.5 if cols == 1 else col / (cols - 1)
         v = 0.5 if rows == 1 else row / (rows - 1)
-        x = (x_max - u * (x_max - x_min)) if is_west else (x_min + u * (x_max - x_min))
-        stagger = 0.28 if (col % 2 == 1 and rows > 1) else (-0.14 if rows > 1 else 0.0)
-        z = z_min + v * (z_max - z_min) + stagger
-        z = max(z_min, min(z_max, z))
+        # Keep mild horizontal stagger even for single-column outer ridges for organic depth
+        if cols == 1 and n >= 2:
+            x_mid = 0.5 * (x_min + x_max)
+            x_jitter = (0.14 if (row % 2 == 1) else -0.14) * (1.0 if is_west else -1.0)
+            x = max(x_min, min(x_max, x_mid + x_jitter))
+        else:
+            x = (x_max - u * band_width) if is_west else (x_min + u * band_width)
+        stagger = 0.24 if (col % 2 == 1 and rows > 1) else (-0.12 if (cols > 1 and rows > 1) else 0.0)
+        z = max(z_min, min(z_max, z_min + v * (z_max - z_min) + stagger))
         positions[repo["id"]] = [x, z]
 
-    min_dist = 1.25 if n <= 10 else (1.02 if n <= 18 else 0.82)
+    min_dist = 1.32 if n <= 6 else (1.12 if n <= 10 else 0.90)
     ids = [r["id"] for r in ordered]
-    for _ in range(32):
+    for _ in range(36):
         forces: dict[str, list[float]] = {rid: [0.0, 0.0] for rid in ids}
         for i in range(n):
             a = ids[i]
@@ -423,23 +516,112 @@ def _layout_territory(
                 else:
                     sim = sim_matrix.get((min(a, b), max(a, b)), 0.0)
                     if sim > 0.22 and dist > min_dist * 1.15:
-                        pull = (sim - 0.20) * 0.08
+                        pull = (sim - 0.20) * 0.06
                         forces[a][0] += ux * pull
                         forces[a][1] += uz * pull
                         forces[b][0] -= ux * pull
                         forces[b][1] -= uz * pull
 
         for rid in ids:
-            nx = max(x_min - 0.15, min(x_max + 0.15, positions[rid][0] + forces[rid][0]))
-            nz = max(z_min - 0.20, min(z_max + 0.20, positions[rid][1] + forces[rid][1]))
-            if is_west:
-                nx = min(-0.85, max(-4.90, nx))
-            else:
-                nx = max(0.85, min(4.90, nx))
-            nz = max(-2.95, min(2.95, nz))
+            nx = max(x_min, min(x_max, positions[rid][0] + forces[rid][0]))
+            nz = max(-2.65, min(2.65, positions[rid][1] + forces[rid][1]))
             positions[rid] = [nx, nz]
 
     return {rid: (round(pos[0], 3), round(pos[1], 3)) for rid, pos in positions.items()}
+
+
+def _relax_cross_band(
+    coords: dict[str, tuple[float, float]],
+    x_bounds: dict[str, tuple[float, float]],
+    min_dist: float = 1.35,
+) -> dict[str, tuple[float, float]]:
+    """Gentle pairwise repulsion across adjacent zone bands while keeping each repo inside its zone X-band."""
+    ids = sorted(coords.keys())
+    pos: dict[str, list[float]] = {rid: [coords[rid][0], coords[rid][1]] for rid in ids}
+    for _ in range(24):
+        forces: dict[str, list[float]] = {rid: [0.0, 0.0] for rid in ids}
+        for i in range(len(ids)):
+            a = ids[i]
+            ax, az = pos[a]
+            for j in range(i + 1, len(ids)):
+                b = ids[j]
+                bx, bz = pos[b]
+                dx = bx - ax
+                dz = bz - az
+                dist = math.hypot(dx, dz)
+                if dist < 1e-4:
+                    dx, dz, dist = 0.05, 0.05, 0.07
+                if dist < min_dist:
+                    ux, uz = dx / dist, dz / dist
+                    push = (min_dist - dist) * 0.45
+                    forces[a][0] -= ux * push
+                    forces[a][1] -= uz * push
+                    forces[b][0] += ux * push
+                    forces[b][1] += uz * push
+        for rid in ids:
+            lo, hi = x_bounds[rid]
+            nx = max(lo, min(hi, pos[rid][0] + forces[rid][0]))
+            nz = max(-2.65, min(2.65, pos[rid][1] + forces[rid][1]))
+            pos[rid] = [nx, nz]
+    return {rid: (round(p[0], 3), round(p[1], 3)) for rid, p in pos.items()}
+
+
+def _layout_territory(
+    repos: list[dict[str, Any]],
+    *,
+    is_west: bool,
+    sim_matrix: dict[tuple[str, str], float],
+) -> dict[str, tuple[float, float]]:
+    """Deterministic 4-zone-aware non-overlapping layout inside West or East territory.
+
+    When both outer and inner zones exist on a side:
+      - West outer (`product_offering`): [-4.35, -3.55]
+      - West inner (`production_line`):  [-2.45, -1.40]
+      - East inner (`rnd_lab`):          [+1.40, +2.55]
+      - East outer (`creative_space`):   [+3.55, +4.35]
+    When only one zone is populated on a side (e.g., arbitrary external workspace), uses the
+    full side span [-4.65, -1.05] or [+1.05, +4.65] cleanly.
+    """
+    n = len(repos)
+    if n == 0:
+        return {}
+
+    if is_west:
+        outer = [r for r in repos if r.get("factoryZone") == "product_offering"]
+        inner = [r for r in repos if r.get("factoryZone") != "product_offering"]
+        if outer and inner:
+            coords = _layout_band(
+                outer, x_min=-4.35, x_max=-3.55, is_west=True, sim_matrix=sim_matrix
+            )
+            coords.update(
+                _layout_band(
+                    inner, x_min=-2.45, x_max=-1.40, is_west=True, sim_matrix=sim_matrix
+                )
+            )
+            bounds = {r["id"]: (-4.35, -3.55) for r in outer}
+            bounds.update({r["id"]: (-2.45, -1.40) for r in inner})
+            return _relax_cross_band(coords, bounds, min_dist=1.35)
+        return _layout_band(
+            repos, x_min=-4.65, x_max=-1.05, is_west=True, sim_matrix=sim_matrix
+        )
+
+    inner = [r for r in repos if r.get("factoryZone") != "creative_space"]
+    outer = [r for r in repos if r.get("factoryZone") == "creative_space"]
+    if inner and outer:
+        coords = _layout_band(
+            inner, x_min=1.40, x_max=2.55, is_west=False, sim_matrix=sim_matrix
+        )
+        coords.update(
+            _layout_band(
+                outer, x_min=3.55, x_max=4.35, is_west=False, sim_matrix=sim_matrix
+            )
+        )
+        bounds = {r["id"]: (1.40, 2.55) for r in inner}
+        bounds.update({r["id"]: (3.55, 4.35) for r in outer})
+        return _relax_cross_band(coords, bounds, min_dist=1.35)
+    return _layout_band(
+        repos, x_min=1.05, x_max=4.65, is_west=False, sim_matrix=sim_matrix
+    )
 
 
 def enrich_with_similarity_and_layout(
@@ -564,6 +746,9 @@ def enrich_with_similarity_and_layout(
     for repo in repos:
         rid = repo["id"]
         repo["resourceCluster"] = classify_resource_cluster(repo, profiles[rid])
+        zone_id, zone_label = classify_factory_zone(repo, profiles[rid])
+        repo["factoryZone"] = zone_id
+        repo["factoryZoneLabel"] = zone_label
         top_neighbors = sorted(
             neighbors[rid], key=lambda item: (-item["score"], item["repoId"])
         )[:3]

@@ -33,8 +33,8 @@
   },
   "topography": {
     "maxPeaks": 36,
-    "westTerritoryLabel": "GOVERNED CORE",
-    "eastTerritoryLabel": "EXPLORATORY R&D",
+    "westTerritoryLabel": "PRODUCTION & PRODUCT",
+    "eastTerritoryLabel": "R&D LAB & CREATIVE",
     "ontologyMarkers": [
       "DECISIONS.md",
       "CHARTER.md",
@@ -244,20 +244,20 @@
       "id": "lap-1",
       "number": 1,
       "title": "Lap 1 — Hygiene & Branch Cap",
-      "goal": "Clean the drift-probe .venv leak and prune atlas-kernel branches to <= 3.",
+      "goal": "Clean the rnd-drift-probe .venv leak and prune acme-build-line branches to <= 3.",
       "ontologyFocus": "Bounded Context Hygiene & WIP Discipline",
       "criteria": [
         {
           "type": "guardrail_pass",
-          "repo": "drift-probe",
+          "repo": "rnd-drift-probe",
           "guardrail": "hygiene_clean",
-          "label": "drift-probe passes Artifact Hygiene (.venv untracked)"
+          "label": "rnd-drift-probe passes Artifact Hygiene (.venv untracked)"
         },
         {
           "type": "branch_count_lte",
-          "repo": "atlas-kernel",
+          "repo": "acme-build-line",
           "value": 3,
-          "label": "atlas-kernel local branch count <= 3"
+          "label": "acme-build-line local branch count <= 3"
         }
       ]
     },
@@ -265,14 +265,14 @@
       "id": "lap-2",
       "number": 2,
       "title": "Lap 2 — Fault Diagnosis & Stale-Lock Resolution",
-      "goal": "Inject a stale lease fault on trace-ingest, verify Sacred Red activates, then resolve with explicit worker_stopped=true and rationale.",
+      "goal": "Inject a stale lease fault on acme-telemetry-bus, verify Sacred Red activates, then resolve with explicit worker_stopped=true and rationale.",
       "ontologyFocus": "Independent Lifecycles & Lease Fencing",
       "criteria": [
         {
           "type": "fault_resolved_with_worker_stopped",
-          "repo": "trace-ingest",
+          "repo": "acme-telemetry-bus",
           "faultType": "stale_lease",
-          "label": "trace-ingest stale_lease injected and resolved with worker_stopped=true + rationale"
+          "label": "acme-telemetry-bus stale_lease injected and resolved with worker_stopped=true + rationale"
         }
       ]
     },
@@ -280,18 +280,18 @@
       "id": "lap-3",
       "number": 3,
       "title": "Lap 3 — Ontology-Clean Verdict & Supersession",
-      "goal": "Record an initial 'archive' verdict on replay-forge, then supersede it non-destructively via supersedes_id.",
+      "goal": "Record an initial 'archive' verdict on rnd-telemetry-v2, then supersede it non-destructively via supersedes_id.",
       "ontologyFocus": "Immutable Supersession",
       "criteria": [
         {
           "type": "verdict_exists",
-          "repo": "replay-forge",
+          "repo": "rnd-telemetry-v2",
           "action": "archive",
-          "label": "Initial 'archive' verdict recorded on replay-forge"
+          "label": "Initial 'archive' verdict recorded on rnd-telemetry-v2"
         },
         {
           "type": "verdict_superseded",
-          "repo": "replay-forge",
+          "repo": "rnd-telemetry-v2",
           "label": "Superseding verdict appended via supersedes_id while preserving original"
         }
       ]

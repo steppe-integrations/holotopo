@@ -57,7 +57,7 @@ The repository includes [`.github/workflows/pages.yml`](../.github/workflows/pag
 
 1. `frontend/index.html` ships with `<meta name="holotopo-runtime" content="static" />`.
 2. `frontend/vite.config.ts` uses `base: './'` so assets, `./media/*`, and `./demo-data/*` resolve properly under both root domains and repo subpaths (like `/holotopo/`).
-3. `frontend/public/404.html` cleanly redirects direct path links (`/holotopo/demo`, `/holotopo/builder`, `/holotopo/guide`) to hash routes (`#/demo`, `#/builder`, `#/guide`) while preserving query parameters like `?obs=1`.
+3. `frontend/public/404.html` cleanly redirects direct path links (`/holotopo/demo`, `/holotopo/field-guide`, `/holotopo/handbook`, `/holotopo/otel`, `/holotopo/ontology`, `/holotopo/builder`, `/holotopo/guide`) to hash routes (`#/demo`, `#/field-guide`, `#/handbook`, `#/otel`, `#/ontology`, `#/builder`, `#/guide`) while preserving query parameters like `?obs=1`.
 4. `frontend/src/api.ts` detects static mode and loads the 14-day replay from `./demo-data/timeline.json` with **zero `/api/*` network requests**.
 
 ### Enabling Pages on a Fork

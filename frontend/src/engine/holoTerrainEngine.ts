@@ -23,6 +23,7 @@ import {
   drawProjectedDisc3D,
   drawRoundedRect,
   evalSurfaceHeight,
+  getFactoryZone,
   hitTestTargets,
   mat4LookAt,
   mat4Multiply,
@@ -30,6 +31,7 @@ import {
   mergeRect,
   padRect,
   projectToScreen,
+  rectsOverlap,
   stepLerp,
 } from './terrainMath';
 import type { CameraTarget, HitTarget, PeakSurfacePoint, PileKind, ScreenRect } from './terrainMath';
@@ -78,6 +80,7 @@ export interface TerrainSceneData {
   showLinks: boolean;
   traceTheatre: TraceTheatreInput;
   selectedRepoId: string | null;
+  hoverBeaconRepoId?: string | null;
   mode3am: boolean;
   theme: ThemeMode;
 }
@@ -111,6 +114,8 @@ interface PeakAnimState {
   selected01: number;
   sacred01: number;
   targetSacred01: number;
+  beaconEnergy: number;
+  targetBeaconEnergy: number;
   clusterRgb: [number, number, number];
   repo: RepoTelemetry;
 }
@@ -192,11 +197,13 @@ export class HoloTerrainEngine {
   private peakList: PeakAnimState[] = [];
   private hitTargets: HitTarget[] = [];
   private hoveredHit: HitTarget | null = null;
+  private hoverBeaconRepoId: string | null = null;
 
   // Camera
   private cam: CameraTarget = { ...DEFAULT_CAMERA };
   private camTarget: CameraTarget = { ...DEFAULT_CAMERA };
   private closeUpRepoId: string | null = null;
+  private userAdjustedCamera = false;
   private userOrbitedInTrace = false;
   private camEye: [number, number, number] = [0, 6, 10];
   private projMat = new Float32Array(16);
@@ -243,7 +250,24 @@ export class HoloTerrainEngine {
     this.callbacks.onRendererStatus?.(this.webglOk);
     this.bindEvents();
     this.syncSize();
+    this.cam = this.getDefaultOverviewCamera();
+    this.camTarget = { ...this.cam };
     this.startLoop();
+  }
+
+  private getDefaultOverviewCamera(): CameraTarget {
+    // Keep exact DEFAULT_CAMERA at full widescreen (>=1240px & aspect >=1.66, e.g. 1440x852, 1280x672).
+    // When Tier 2 rails compress canvas width/aspect (e.g. ?panels=all at 1100x687 or rail-only 1100x852),
+    // gently pull back overview distance so outer plinths & labels remain 100% unclipped.
+    const aspect = this.cssW / Math.max(1, this.cssH);
+    const aspectScale = aspect < 1.66 ? clamp(1.72 / Math.max(aspect, 1.0), 1.0, 1.36) : 1.0;
+    const widthScale =
+      this.cssW < 1240 ? clamp(1.0 + ((1240 - this.cssW) / 1240) * 0.62, 1.0, 1.16) : 1.0;
+    const distScale = Math.max(aspectScale, widthScale);
+    return {
+      ...DEFAULT_CAMERA,
+      dist: Number((DEFAULT_CAMERA.dist * distScale).toFixed(3)),
+    };
   }
 
   public isWebGL2Active(): boolean {
@@ -494,6 +518,12 @@ export class HoloTerrainEngine {
 
   public update(data: TerrainSceneData): void {
     this.scene = data;
+    if (data.hoverBeaconRepoId !== undefined) {
+      this.hoverBeaconRepoId =
+        data.hoverBeaconRepoId && data.hoverBeaconRepoId.trim().length > 0
+          ? data.hoverBeaconRepoId
+          : null;
+    }
     const tt = data.traceTheatre;
 
     if (tt.active && !this.lastTraceActive) {
@@ -559,6 +589,7 @@ export class HoloTerrainEngine {
         ? curr?.repoId === repo.id
         : repo.id === data.selectedRepoId;
       const targetSacred01 = isSacred ? 1.0 : 0.0;
+      const targetBeaconEnergy = repo.id === this.hoverBeaconRepoId ? 1.0 : 0.0;
 
       const existing = this.peaks.get(repo.id);
       if (existing) {
@@ -573,6 +604,7 @@ export class HoloTerrainEngine {
         existing.targetFilterAlpha = targetFilter;
         existing.selected01 = isHighlightedPeak ? 1.0 : 0.0;
         existing.targetSacred01 = targetSacred01;
+        existing.targetBeaconEnergy = targetBeaconEnergy;
         existing.clusterRgb = cluster.rgb;
         existing.repo = repo;
       } else {
@@ -596,6 +628,8 @@ export class HoloTerrainEngine {
           selected01: isHighlightedPeak ? 1.0 : 0.0,
           sacred01: targetSacred01,
           targetSacred01,
+          beaconEnergy: targetBeaconEnergy,
+          targetBeaconEnergy,
           clusterRgb: cluster.rgb,
           repo,
         });
@@ -611,9 +645,20 @@ export class HoloTerrainEngine {
     this.renderNow();
   }
 
+  public setHoverBeaconRepoId(repoId: string | null): void {
+    const normalized = repoId && repoId.trim().length > 0 ? repoId : null;
+    if (this.hoverBeaconRepoId === normalized) return;
+    this.hoverBeaconRepoId = normalized;
+    for (let i = 0; i < this.peakList.length; i++) {
+      const p = this.peakList[i];
+      p.targetBeaconEnergy = p.id === normalized ? 1.0 : 0.0;
+    }
+  }
+
   public flyToRepo(repoId: string, closeUp = false): void {
     const peak = this.peaks.get(repoId);
     if (!peak) return;
+    this.userAdjustedCamera = true;
     this.closeUpRepoId = closeUp ? repoId : null;
     const surfaceY = evalSurfaceHeight(peak.x, peak.z, this.peakList);
     this.camTarget = {
@@ -640,8 +685,9 @@ export class HoloTerrainEngine {
 
   public resetCamera(): void {
     this.closeUpRepoId = null;
+    this.userAdjustedCamera = false;
     this.userOrbitedInTrace = false;
-    this.camTarget = { ...DEFAULT_CAMERA };
+    this.camTarget = this.getDefaultOverviewCamera();
   }
 
   private bindEvents(): void {
@@ -685,6 +731,7 @@ export class HoloTerrainEngine {
       this.glCanvas.width !== backingW ||
       this.glCanvas.height !== backingH
     ) {
+      const dimsChanged = w !== this.cssW || h !== this.cssH;
       this.cssW = w;
       this.cssH = h;
       this.dpr = dpr;
@@ -694,6 +741,12 @@ export class HoloTerrainEngine {
       this.hudCanvas.height = backingH;
       if (this.gl) {
         this.gl.viewport(0, 0, backingW, backingH);
+      }
+      if (dimsChanged && !this.userAdjustedCamera && !this.scene?.traceTheatre.active) {
+        this.camTarget = this.getDefaultOverviewCamera();
+        if (this.renderedFrames <= 2) {
+          this.cam = { ...this.camTarget };
+        }
       }
     }
   }
@@ -722,6 +775,7 @@ export class HoloTerrainEngine {
 
       if (!this.dragging && Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 4) {
         this.dragging = true;
+        this.userAdjustedCamera = true;
         this.hudCanvas.classList.add('dragging');
         if (this.scene?.traceTheatre.active) {
           this.userOrbitedInTrace = true;
@@ -805,11 +859,12 @@ export class HoloTerrainEngine {
 
   private onWheel = (e: WheelEvent): void => {
     e.preventDefault();
+    this.userAdjustedCamera = true;
     if (this.scene?.traceTheatre.active) {
       this.userOrbitedInTrace = true;
     }
     const factor = e.deltaY > 0 ? 1.08 : 0.92;
-    this.camTarget.dist = clamp(this.camTarget.dist * factor, 3.6, 15.8);
+    this.camTarget.dist = clamp(this.camTarget.dist * factor, 3.6, 17.5);
   };
 
   private onDoubleClick = (e: MouseEvent): void => {
@@ -849,14 +904,14 @@ export class HoloTerrainEngine {
           const focusZ = pPrev && pPrev !== pCurr ? pPrev.z * 0.4 + pCurr.z * 0.6 : pCurr.z;
           const span =
             pPrev && pPrev !== pCurr ? Math.hypot(pCurr.x - pPrev.x, pCurr.z - pPrev.z) : 0;
-          const followDist = clamp(6.8 + span * 0.36, 6.4, 9.2);
-          const followYaw = clamp(focusX * 0.035, -0.22, 0.22);
+          const followDist = clamp(7.2 + span * 0.38, 6.8, 10.2);
+          const followYaw = clamp(focusX * 0.032, -0.22, 0.22);
           const soft = clamp(dt * 2.7, 0.025, 0.08);
           this.camTarget.tx = stepLerp(this.camTarget.tx, clamp(focusX * 0.55, -2.4, 2.4), soft);
-          this.camTarget.ty = stepLerp(this.camTarget.ty, 0.32, soft);
+          this.camTarget.ty = stepLerp(this.camTarget.ty, 0.14, soft);
           this.camTarget.tz = stepLerp(this.camTarget.tz, clamp(focusZ * 0.55, -1.6, 1.6), soft);
           this.camTarget.yaw = stepLerp(this.camTarget.yaw, followYaw, soft);
-          this.camTarget.pitch = stepLerp(this.camTarget.pitch, 0.54, soft);
+          this.camTarget.pitch = stepLerp(this.camTarget.pitch, 0.58, soft);
           this.camTarget.dist = stepLerp(this.camTarget.dist, followDist, soft);
         }
       }
@@ -891,8 +946,10 @@ export class HoloTerrainEngine {
     this.cam.pitch = stepLerp(this.cam.pitch, this.camTarget.pitch, camLerp);
     this.cam.dist = stepLerp(this.cam.dist, this.camTarget.dist, camLerp);
 
-    // Smooth elevation, position & signal interpolation across 14-day timeline scrubs
+    // Smooth elevation, position, signal & hover-beacon damping (~120ms rise / ~180ms fall)
     const peakLerp = clamp(dt * 6.5, 0.08, 0.45);
+    const beaconRise = 1 - Math.exp(-dt / 0.045);
+    const beaconFall = 1 - Math.exp(-dt / 0.068);
     for (let i = 0; i < this.peakList.length; i++) {
       const p = this.peakList[i];
       const prevH = p.peakH;
@@ -905,6 +962,10 @@ export class HoloTerrainEngine {
       p.entropy01 = stepLerp(p.entropy01, p.targetEntropy01, peakLerp);
       p.sacred01 = stepLerp(p.sacred01, p.targetSacred01, peakLerp);
       p.filterAlpha = stepLerp(p.filterAlpha, p.targetFilterAlpha, peakLerp);
+      const bRate = p.targetBeaconEnergy > p.beaconEnergy ? beaconRise : beaconFall;
+      p.beaconEnergy = stepLerp(p.beaconEnergy, p.targetBeaconEnergy, bRate);
+      if (p.beaconEnergy < 0.004 && p.targetBeaconEnergy === 0) p.beaconEnergy = 0;
+      if (p.beaconEnergy > 0.996 && p.targetBeaconEnergy === 1) p.beaconEnergy = 1;
       if (
         Math.abs(p.peakH - prevH) > 1e-4 ||
         Math.abs(p.x - prevX) > 1e-4 ||
@@ -1088,7 +1149,7 @@ export class HoloTerrainEngine {
       this.peakVis[o + 0] = p.filterAlpha;
       this.peakVis[o + 1] = p.selected01;
       this.peakVis[o + 2] = p.sacred01;
-      this.peakVis[o + 3] = 0.0;
+      this.peakVis[o + 3] = p.beaconEnergy;
 
       this.peakCluster[o + 0] = p.clusterRgb[0];
       this.peakCluster[o + 1] = p.clusterRgb[1];
@@ -1192,11 +1253,240 @@ export class HoloTerrainEngine {
     gl.bindVertexArray(null);
   }
 
+  private collectAmbientGhostHops(
+    hops: TraceTheatreHop[],
+    activeIdx: number,
+    maxGhosts = 3
+  ): Array<{
+    hop: TraceTheatreHop;
+    hopIndex: number;
+    originPeak: PeakAnimState;
+    destPeak: PeakAnimState;
+  }> {
+    const total = hops.length;
+    if (total < 2) return [];
+    const results: Array<{
+      hop: TraceTheatreHop;
+      hopIndex: number;
+      originPeak: PeakAnimState;
+      destPeak: PeakAnimState;
+    }> = [];
+    const seenPairs = new Set<string>();
+    const activeHop = hops[activeIdx];
+    if (activeHop?.isCrossRepo && activeHop.prevRepoId && activeHop.prevRepoId !== activeHop.repoId) {
+      seenPairs.add(`${activeHop.prevRepoId}->${activeHop.repoId}`);
+    }
+
+    for (let stepBack = 1; stepBack < total && results.length < maxGhosts; stepBack++) {
+      const candIdx = (activeIdx - stepBack + total) % total;
+      const cand = hops[candIdx];
+      if (!cand || !cand.isCrossRepo || !cand.prevRepoId || cand.prevRepoId === cand.repoId) {
+        continue;
+      }
+      const pairKey = `${cand.prevRepoId}->${cand.repoId}`;
+      if (seenPairs.has(pairKey)) continue;
+      const originPeak = this.peaks.get(cand.prevRepoId);
+      const destPeak = this.peaks.get(cand.repoId);
+      if (!originPeak || !destPeak || originPeak === destPeak) continue;
+      seenPairs.add(pairKey);
+      results.push({ hop: cand, hopIndex: candIdx, originPeak, destPeak });
+    }
+    return results;
+  }
+
+  private placeNonCollidingPill(
+    anchorX: number,
+    anchorY: number,
+    boxW: number,
+    boxH: number,
+    W: number,
+    H: number,
+    obstacles: ScreenRect[]
+  ): { x: number; y: number } {
+    const minX = 14;
+    const maxX = Math.max(minX, W - boxW - 14);
+    const minY = 50;
+    const maxY = Math.max(minY, H - boxH - 76);
+
+    const offsets: Array<[number, number]> = [
+      [0, -44],
+      [0, -68],
+      [0, -92],
+      [0, 26],
+      [0, 50],
+      [-(boxW * 0.55 + 16), -36],
+      [boxW * 0.55 + 16, -36],
+      [-(boxW * 0.55 + 16), 24],
+      [boxW * 0.55 + 16, 24],
+      [0, -116],
+      [0, 74],
+      [-(boxW * 0.8 + 20), -64],
+      [boxW * 0.8 + 20, -64],
+    ];
+
+    const overlapArea = (a: ScreenRect, b: ScreenRect): number => {
+      const ix = Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0));
+      const iy = Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+      return ix * iy;
+    };
+
+    let bestX = clamp(anchorX - boxW * 0.5, minX, maxX);
+    let bestY = clamp(anchorY - 44, minY, maxY);
+    let bestScore = Infinity;
+
+    for (let i = 0; i < offsets.length; i++) {
+      const [ox, oy] = offsets[i];
+      const cx = clamp(anchorX + ox - boxW * 0.5, minX, maxX);
+      const cy = clamp(anchorY + oy, minY, maxY);
+      const cand: ScreenRect = { x0: cx, y0: cy, x1: cx + boxW, y1: cy + boxH };
+
+      let touches = false;
+      let area = 0;
+      for (let j = 0; j < obstacles.length; j++) {
+        if (rectsOverlap(cand, obstacles[j], 6)) {
+          touches = true;
+          area += overlapArea(padRect(cand, 6)!, obstacles[j]);
+        }
+      }
+      if (!touches) {
+        return { x: cx, y: cy };
+      }
+      const distPenalty = Math.hypot(cx + boxW * 0.5 - anchorX, cy + boxH * 0.5 - anchorY) * 0.15;
+      const score = area + distPenalty;
+      if (score < bestScore) {
+        bestScore = score;
+        bestX = cx;
+        bestY = cy;
+      }
+    }
+
+    // Final upward sweep if all local offsets were dense
+    for (let y = bestY - 22; y >= minY; y -= 22) {
+      const cand: ScreenRect = { x0: bestX, y0: y, x1: bestX + boxW, y1: y + boxH };
+      if (!obstacles.some((o) => rectsOverlap(cand, o, 6))) {
+        return { x: bestX, y };
+      }
+    }
+    return { x: bestX, y: bestY };
+  }
+
+  private renderHoverBeaconOverlay(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+    if (!this.scene) return;
+    const isLight = this.scene.theme === 'light';
+    const modeMul = this.scene.mode3am ? 0.8 : 1.0;
+
+    for (let i = 0; i < this.peakList.length; i++) {
+      const p = this.peakList[i];
+      if (p.beaconEnergy <= 0.01) continue;
+
+      const energy = p.beaconEnergy;
+      const alphaMul = energy * modeMul;
+      const surfY = evalSurfaceHeight(p.x, p.z, this.peakList);
+      const basePt = projectToScreen(p.x, surfY + 0.06, p.z, this.viewProjMat, W, H);
+      if (!basePt || !basePt.visible) continue;
+      const topPt = projectToScreen(p.x, surfY + 1.82, p.z, this.viewProjMat, W, H);
+
+      ctx.save();
+
+      // 1. Grounded cyan radial bloom hugging the mountain summit
+      ctx.save();
+      ctx.translate(basePt.sx, basePt.sy);
+      ctx.scale(1.0, 0.52);
+      const bloom = ctx.createRadialGradient(0, 0, 4, 0, 0, 56);
+      bloom.addColorStop(0.0, `rgba(103, 232, 249, ${((isLight ? 0.42 : 0.34) * alphaMul).toFixed(3)})`);
+      bloom.addColorStop(0.45, `rgba(56, 189, 248, ${((isLight ? 0.22 : 0.16) * alphaMul).toFixed(3)})`);
+      bloom.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+      ctx.beginPath();
+      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.fillStyle = bloom;
+      ctx.fill();
+      ctx.restore();
+
+      // 2. Subtle tapered vertical cyan light column + crisp luminous core spine
+      if (topPt) {
+        const colGrad = ctx.createLinearGradient(basePt.sx, basePt.sy, topPt.sx, topPt.sy);
+        colGrad.addColorStop(0.0, `rgba(103, 232, 249, ${((isLight ? 0.58 : 0.46) * alphaMul).toFixed(3)})`);
+        colGrad.addColorStop(0.42, `rgba(56, 189, 248, ${((isLight ? 0.26 : 0.20) * alphaMul).toFixed(3)})`);
+        colGrad.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+
+        const baseHalfW = 14 * (0.75 + 0.25 * energy);
+        const topHalfW = 4.5;
+        ctx.beginPath();
+        ctx.moveTo(basePt.sx - baseHalfW, basePt.sy);
+        ctx.lineTo(basePt.sx + baseHalfW, basePt.sy);
+        ctx.lineTo(topPt.sx + topHalfW, topPt.sy);
+        ctx.lineTo(topPt.sx - topHalfW, topPt.sy);
+        ctx.closePath();
+        ctx.fillStyle = colGrad;
+        ctx.fill();
+
+        const spineGrad = ctx.createLinearGradient(basePt.sx, basePt.sy, topPt.sx, topPt.sy);
+        spineGrad.addColorStop(0.0, `rgba(224, 242, 254, ${((isLight ? 0.94 : 0.86) * alphaMul).toFixed(3)})`);
+        spineGrad.addColorStop(0.55, `rgba(103, 232, 249, ${((isLight ? 0.52 : 0.42) * alphaMul).toFixed(3)})`);
+        spineGrad.addColorStop(1.0, 'rgba(103, 232, 249, 0.0)');
+        ctx.beginPath();
+        ctx.moveTo(basePt.sx, basePt.sy);
+        ctx.lineTo(topPt.sx, topPt.sy);
+        ctx.strokeStyle = spineGrad;
+        ctx.lineWidth = 2.0;
+        ctx.stroke();
+      }
+
+      // 3. Pulsing 3D cyan locator ring + expanding radar wave + cardinal lock ticks
+      const pulse = 0.84 + 0.16 * Math.sin(this.time * 6.2);
+      const rx = 34 * (0.94 + 0.06 * energy);
+      const ry = rx * 0.52;
+
+      ctx.beginPath();
+      ctx.ellipse(basePt.sx, basePt.sy, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(56, 189, 248, ${(0.16 * alphaMul).toFixed(3)})`;
+      ctx.fill();
+      ctx.strokeStyle = `rgba(103, 232, 249, ${(0.96 * alphaMul * pulse).toFixed(3)})`;
+      ctx.lineWidth = 2.2;
+      ctx.stroke();
+
+      // Secondary inner lock ring
+      ctx.beginPath();
+      ctx.ellipse(basePt.sx, basePt.sy, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.62 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.05;
+      ctx.stroke();
+
+      // Expanding rhythmic wave ring
+      const wavePhase = (this.time * 1.35) % 1.0;
+      const waveRx = 28 + wavePhase * 28;
+      const waveRy = waveRx * 0.52;
+      ctx.beginPath();
+      ctx.ellipse(basePt.sx, basePt.sy, waveRx, waveRy, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = `rgba(103, 232, 249, ${((1.0 - wavePhase) * 0.78 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      // 4 crisp cardinal lock ticks on locator ring
+      const tickLen = 6;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.92 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(basePt.sx - rx - tickLen, basePt.sy);
+      ctx.lineTo(basePt.sx - rx + 2, basePt.sy);
+      ctx.moveTo(basePt.sx + rx - 2, basePt.sy);
+      ctx.lineTo(basePt.sx + rx + tickLen, basePt.sy);
+      ctx.moveTo(basePt.sx, basePt.sy - ry - tickLen * 0.7);
+      ctx.lineTo(basePt.sx, basePt.sy - ry + 1.5);
+      ctx.moveTo(basePt.sx, basePt.sy + ry - 1.5);
+      ctx.lineTo(basePt.sx, basePt.sy + ry + tickLen * 0.7);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
   private renderTraceTheatreOverlay(
     ctx: CanvasRenderingContext2D,
     W: number,
     H: number,
-    nextHits: HitTarget[]
+    nextHits: HitTarget[],
+    placedLabels: ScreenRect[]
   ): void {
     const tt = this.scene?.traceTheatre;
     if (!tt || (!tt.active && !tt.ambientActive)) return;
@@ -1204,15 +1494,17 @@ export class HoloTerrainEngine {
     if (!curr || total === 0) return;
 
     const isAmbientOnly = !tt.active && Boolean(tt.ambientActive);
-    const isArcHovered = this.hoveredHit?.kind === 'trace-arc';
+    const isActiveArcHovered =
+      this.hoveredHit?.kind === 'trace-arc' && this.hoveredHit.traceHopIndex === idx;
     const currPeak = this.peaks.get(curr.repoId);
     if (!currPeak) return;
     const prevPeak = prev ? this.peaks.get(prev.repoId) : null;
 
     const rawT = this.getTraceProgress01();
     const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
-    const baseMul = isAmbientOnly ? (isArcHovered ? 0.98 : 0.84) : 1.0;
-    const alphaMul = (this.scene?.mode3am ? 0.82 : 1.0) * baseMul;
+    const modeMul = this.scene?.mode3am ? 0.82 : 1.0;
+    const baseMul = isAmbientOnly ? (isActiveArcHovered ? 0.98 : 0.86) : 1.0;
+    const alphaMul = modeMul * baseMul;
     const isErr = curr.severity === 'error';
 
     const currSurfY = evalSurfaceHeight(currPeak.x, currPeak.z, this.peakList);
@@ -1220,16 +1512,116 @@ export class HoloTerrainEngine {
 
     let dotScreen: { sx: number; sy: number; visible: boolean } | null = null;
     let captionAnchor: { sx: number; sy: number } | null = null;
-    let arcMidScreen: { sx: number; sy: number } | null = null;
     const hopSummaryL1 =
       curr.isCrossRepo && curr.prevRepoId
         ? `Live Trace Hop ${idx + 1}/${total}: ${curr.prevRepoId} → ${curr.repoId}`
         : `Live Trace Event ${idx + 1}/${total}: ${curr.repoId}`;
     const hopSummaryL2 = `${curr.isOtel ? 'OTLP Span' : curr.kind.toUpperCase()}${
       curr.durationMs ? ` · ${Math.round(curr.durationMs)}ms` : ''
-    } · ${isAmbientOnly ? 'Click glowing arc to unpack trace timeline' : curr.label}`;
+    } · ${isAmbientOnly ? 'Click filament to open Trace Ribbon' : curr.label}`;
 
     ctx.save();
+
+    // Tier 0 Ambient Multi-Hop Ghost Filaments: render previous 3 chronological cross-repo hops
+    // with smooth ~3s decaying opacity (~0.42, ~0.26, ~0.14) and slender widths (1.55, 1.25, 1.0px)
+    if (isAmbientOnly) {
+      const ghosts = this.collectAmbientGhostHops(tt.hops, idx, 3);
+      const ghostStartAlpha = [0.48, 0.32, 0.19];
+      const ghostEndAlpha = [0.34, 0.2, 0.07];
+      const ghostWidths = [1.55, 1.25, 1.0];
+
+      for (let gIdx = ghosts.length - 1; gIdx >= 0; gIdx--) {
+        const g = ghosts[gIdx];
+        const gHovered =
+          this.hoveredHit?.kind === 'trace-arc' && this.hoveredHit.traceHopIndex === g.hopIndex;
+        const gErr = g.hop.severity === 'error';
+        const decayedAlpha =
+          ghostStartAlpha[gIdx] + (ghostEndAlpha[gIdx] - ghostStartAlpha[gIdx]) * rawT;
+        const gAlpha = (gHovered ? 0.88 : decayedAlpha) * modeMul;
+        const gWidth = gHovered ? 2.4 : ghostWidths[gIdx];
+
+        const oSurf = evalSurfaceHeight(g.originPeak.x, g.originPeak.z, this.peakList);
+        const dSurf = evalSurfaceHeight(g.destPeak.x, g.destPeak.z, this.peakList);
+        const gx0 = g.originPeak.x;
+        const gy0 = oSurf + 0.22;
+        const gz0 = g.originPeak.z;
+        const gx2 = g.destPeak.x;
+        const gy2 = dSurf + 0.22;
+        const gz2 = g.destPeak.z;
+        const gDist = Math.hypot(gx2 - gx0, gz2 - gz0);
+        const gx1 = (gx0 + gx2) * 0.5;
+        const gy1 = Math.max(gy0, gy2) + 0.58 + gDist * 0.2;
+        const gz1 = (gz0 + gz2) * 0.5;
+
+        const gPts: Array<{ sx: number; sy: number }> = [];
+        for (let s = 0; s <= 22; s++) {
+          const t = s / 22;
+          const u = 1 - t;
+          const px = u * u * gx0 + 2 * u * t * gx1 + t * t * gx2;
+          const py = u * u * gy0 + 2 * u * t * gy1 + t * t * gy2;
+          const pz = u * u * gz0 + 2 * u * t * gz1 + t * t * gz2;
+          const sp = projectToScreen(px, py, pz, this.viewProjMat, W, H);
+          if (sp) gPts.push(sp);
+        }
+
+        if (gPts.length >= 2) {
+          const gGrad = ctx.createLinearGradient(
+            gPts[0].sx,
+            gPts[0].sy,
+            gPts[gPts.length - 1].sx,
+            gPts[gPts.length - 1].sy
+          );
+          gGrad.addColorStop(0.0, `rgba(217, 155, 56, ${(gAlpha * 0.72).toFixed(3)})`);
+          gGrad.addColorStop(0.5, `rgba(186, 214, 218, ${(gAlpha * 0.85).toFixed(3)})`);
+          gGrad.addColorStop(
+            1.0,
+            gErr
+              ? `rgba(229, 72, 77, ${(gAlpha * 1.15).toFixed(3)})`
+              : `rgba(94, 234, 212, ${(gAlpha * 1.1).toFixed(3)})`
+          );
+
+          ctx.beginPath();
+          ctx.moveTo(gPts[0].sx, gPts[0].sy);
+          for (let k = 1; k < gPts.length; k++) {
+            ctx.lineTo(gPts[k].sx, gPts[k].sy);
+          }
+          ctx.strokeStyle = gGrad;
+          ctx.lineWidth = gWidth;
+          ctx.lineCap = 'round';
+          ctx.stroke();
+
+          // Subtle receding destination ring grounding the ghost trail on its peak
+          const gDestPt = projectToScreen(gx2, dSurf + 0.08, gz2, this.viewProjMat, W, H);
+          if (gDestPt && gDestPt.visible) {
+            ctx.beginPath();
+            ctx.ellipse(gDestPt.sx, gDestPt.sy, 20, 10.5, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = gErr
+              ? `rgba(229, 72, 77, ${(gAlpha * 0.85).toFixed(3)})`
+              : `rgba(94, 234, 212, ${(gAlpha * 0.8).toFixed(3)})`;
+            ctx.lineWidth = gHovered ? 1.5 : 1.0;
+            ctx.stroke();
+          }
+
+          const gL1 = `Recent Trace Hop ${g.hopIndex + 1}/${total}: ${g.hop.prevRepoId} → ${g.hop.repoId}`;
+          const gL2 = `${g.hop.isOtel ? 'OTLP Span' : g.hop.kind.toUpperCase()}${
+            g.hop.durationMs ? ` · ${Math.round(g.hop.durationMs)}ms` : ''
+          } · Click ghost filament to jump here`;
+
+          for (let k = 3; k < gPts.length - 3; k += 3) {
+            const fp = gPts[k];
+            nextHits.push({
+              kind: 'trace-arc',
+              repoId: g.hop.repoId,
+              traceHopIndex: g.hopIndex,
+              rect: { x0: fp.sx - 14, y0: fp.sy - 14, x1: fp.sx + 14, y1: fp.sy + 14 },
+              ndcZ: -0.84 + gIdx * 0.02,
+              reticleL1: gL1,
+              reticleL2: gL2,
+            });
+          }
+        }
+      }
+    }
 
     if (prevPeak && prevPeak !== currPeak) {
       const prevSurfY = evalSurfaceHeight(prevPeak.x, prevPeak.z, this.peakList);
@@ -1237,7 +1629,7 @@ export class HoloTerrainEngine {
       const y0 = prevSurfY + 0.24;
       const z0 = prevPeak.z;
       const x2 = currPeak.x;
-      const y2 = currDeckY + 0.10;
+      const y2 = currDeckY + 0.1;
       const z2 = currPeak.z;
       const dist = Math.hypot(x2 - x0, z2 - z0);
       const x1 = (x0 + x2) * 0.5;
@@ -1283,7 +1675,6 @@ export class HoloTerrainEngine {
         if (sp) fullPts.push(sp);
       }
       if (fullPts.length >= 2) {
-        arcMidScreen = fullPts[Math.floor(fullPts.length * 0.5)] ?? null;
         const gFull = ctx.createLinearGradient(
           fullPts[0].sx,
           fullPts[0].sy,
@@ -1291,12 +1682,12 @@ export class HoloTerrainEngine {
           fullPts[fullPts.length - 1].sy
         );
         gFull.addColorStop(0, `rgba(217, 155, 56, ${(0.46 * alphaMul).toFixed(3)})`);
-        gFull.addColorStop(0.55, `rgba(237, 209, 138, ${(0.40 * alphaMul).toFixed(3)})`);
+        gFull.addColorStop(0.55, `rgba(237, 209, 138, ${(0.4 * alphaMul).toFixed(3)})`);
         gFull.addColorStop(
           1,
           isErr
             ? `rgba(229, 72, 77, ${(0.68 * alphaMul).toFixed(3)})`
-            : `rgba(94, 234, 212, ${(0.60 * alphaMul).toFixed(3)})`
+            : `rgba(94, 234, 212, ${(0.6 * alphaMul).toFixed(3)})`
         );
         ctx.beginPath();
         ctx.moveTo(fullPts[0].sx, fullPts[0].sy);
@@ -1304,10 +1695,10 @@ export class HoloTerrainEngine {
           ctx.lineTo(fullPts[k].sx, fullPts[k].sy);
         }
         ctx.strokeStyle = gFull;
-        ctx.lineWidth = isArcHovered ? 2.6 : 1.75;
+        ctx.lineWidth = isActiveArcHovered ? 2.6 : 1.75;
         ctx.stroke();
 
-        // Register clickable hit boxes along the mid-flight ballistic curve so visitors can click the flowing arc!
+        // Register clickable hit boxes along the mid-flight ballistic curve
         if (isAmbientOnly) {
           for (let k = 3; k < fullPts.length - 3; k += 3) {
             const fp = fullPts[k];
@@ -1351,16 +1742,14 @@ export class HoloTerrainEngine {
           ctx.lineTo(progPts[k].sx, progPts[k].sy);
         }
         ctx.strokeStyle = grad;
-        ctx.lineWidth = isArcHovered ? 3.8 : 3.0;
+        ctx.lineWidth = isActiveArcHovered ? 3.8 : 3.0;
         ctx.lineCap = 'round';
         ctx.stroke();
       }
 
       const [dx, dy, dz] = sampleArc(eased);
       dotScreen = projectToScreen(dx, dy, dz, this.viewProjMat, W, H);
-      captionAnchor = isAmbientOnly
-        ? arcMidScreen ?? dotScreen
-        : projectToScreen(x2, y2 + 0.28, z2, this.viewProjMat, W, H) ?? dotScreen;
+      captionAnchor = projectToScreen(x2, y2 + 0.28, z2, this.viewProjMat, W, H) ?? dotScreen;
     } else {
       dotScreen = projectToScreen(currPeak.x, currDeckY + 0.22, currPeak.z, this.viewProjMat, W, H);
       captionAnchor =
@@ -1394,7 +1783,7 @@ export class HoloTerrainEngine {
       ctx.beginPath();
       ctx.ellipse(destPt.sx, destPt.sy, 25, 13, 0, 0, Math.PI * 2);
       ctx.fillStyle = isErr
-        ? `rgba(229, 72, 77, ${(0.20 * alphaMul).toFixed(3)})`
+        ? `rgba(229, 72, 77, ${(0.2 * alphaMul).toFixed(3)})`
         : `rgba(45, 212, 191, ${(0.18 * alphaMul).toFixed(3)})`;
       ctx.fill();
       ctx.strokeStyle = isErr
@@ -1433,7 +1822,7 @@ export class HoloTerrainEngine {
         1,
         dotScreen.sx,
         dotScreen.sy,
-        isArcHovered ? 19 : 16
+        isActiveArcHovered ? 19 : 16
       );
       halo.addColorStop(0, `rgba(255, 255, 255, ${(0.98 * alphaMul).toFixed(3)})`);
       if (isErr) {
@@ -1447,7 +1836,7 @@ export class HoloTerrainEngine {
       }
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(dotScreen.sx, dotScreen.sy, isArcHovered ? 19 : 16, 0, Math.PI * 2);
+      ctx.arc(dotScreen.sx, dotScreen.sy, isActiveArcHovered ? 19 : 16, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
@@ -1473,13 +1862,15 @@ export class HoloTerrainEngine {
       }
     }
 
-    // Floating 3D Hop Caption Pill (clickable in ambient mode to unpack Trace Chronology!)
-    if (captionAnchor) {
+    // Active Trace Step Pill ONLY in Tier 1/Tier 2 active trace mode (tt.active === true).
+    // Hidden in Tier 0 ambient mode to guarantee zero peak nameplate clutter; positioned with
+    // explicit screen-space collision avoidance against all projected peak nameplates.
+    if (tt.active && captionAnchor) {
       const hopTitle =
         curr.isCrossRepo && curr.prevRepoId
           ? `${curr.prevRepoId} → ${curr.repoId}`
           : `${curr.repoId}`;
-      const stepTag = isAmbientOnly ? 'TRACE ↗' : `${idx + 1}/${total}`;
+      const stepTag = `${idx + 1}/${total}`;
       ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       const capW = ctx.measureText(hopTitle).width;
       ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -1487,22 +1878,35 @@ export class HoloTerrainEngine {
 
       const boxW = capW + stepW + 22;
       const boxH = 22;
-      const cx = clamp(captionAnchor.sx - boxW * 0.5, 14, Math.max(14, W - boxW - 14));
-      const cy = clamp(
-        captionAnchor.sy - (isAmbientOnly ? 30 : 46),
-        52,
-        Math.max(52, H - boxH - 54)
+      const { x: cx, y: cy } = this.placeNonCollidingPill(
+        captionAnchor.sx,
+        captionAnchor.sy,
+        boxW,
+        boxH,
+        W,
+        H,
+        placedLabels
       );
 
+      // Subtle leader tether when collision avoidance shifted the pill clear of peak nameplates
+      const pillCenterX = cx + boxW * 0.5;
+      const pillEdgeY = cy + boxH < captionAnchor.sy ? cy + boxH : cy;
+      if (Math.hypot(pillCenterX - captionAnchor.sx, pillEdgeY - captionAnchor.sy) > 16) {
+        ctx.beginPath();
+        ctx.moveTo(captionAnchor.sx, captionAnchor.sy);
+        ctx.lineTo(pillCenterX, pillEdgeY);
+        ctx.strokeStyle = isErr ? 'rgba(229, 72, 77, 0.52)' : 'rgba(94, 234, 212, 0.48)';
+        ctx.lineWidth = 1.0;
+        ctx.setLineDash([3, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
       drawRoundedRect(ctx, cx, cy, boxW, boxH, 4);
-      ctx.fillStyle = isArcHovered ? 'rgba(12, 26, 42, 0.97)' : 'rgba(6, 14, 24, 0.93)';
+      ctx.fillStyle = 'rgba(6, 14, 24, 0.94)';
       ctx.fill();
-      ctx.strokeStyle = isErr
-        ? 'rgba(229, 72, 77, 0.90)'
-        : isArcHovered
-        ? '#5eead4'
-        : 'rgba(94, 234, 212, 0.78)';
-      ctx.lineWidth = isArcHovered ? 1.6 : 1.15;
+      ctx.strokeStyle = isErr ? 'rgba(229, 72, 77, 0.90)' : 'rgba(94, 234, 212, 0.78)';
+      ctx.lineWidth = 1.15;
       ctx.stroke();
 
       ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -1521,18 +1925,6 @@ export class HoloTerrainEngine {
       ctx.fillStyle = isErr ? '#f28b8e' : '#5eead4';
       ctx.fillText(stepTag, sx + stepW * 0.5, cy + boxH * 0.5 + 0.5);
       ctx.textAlign = 'left';
-
-      if (isAmbientOnly) {
-        nextHits.push({
-          kind: 'trace-arc',
-          repoId: curr.repoId,
-          traceHopIndex: idx,
-          rect: { x0: cx - 4, y0: cy - 4, x1: cx + boxW + 4, y1: cy + boxH + 4 },
-          ndcZ: -0.98,
-          reticleL1: hopSummaryL1,
-          reticleL2: hopSummaryL2,
-        });
-      }
     }
 
     ctx.restore();
@@ -1567,8 +1959,8 @@ export class HoloTerrainEngine {
       }
     }
 
-    const mA = projectToScreen(0, 0.02, -4.2, this.viewProjMat, W, H);
-    const mB = projectToScreen(0, 0.02, 4.2, this.viewProjMat, W, H);
+    const mA = projectToScreen(0, 0.02, -4.6, this.viewProjMat, W, H);
+    const mB = projectToScreen(0, 0.02, 4.6, this.viewProjMat, W, H);
     if (mA && mB) {
       ctx.strokeStyle = 'rgba(56, 163, 199, 0.55)';
       ctx.lineWidth = 2;
@@ -1576,6 +1968,25 @@ export class HoloTerrainEngine {
       ctx.moveTo(mA.sx, mA.sy);
       ctx.lineTo(mB.sx, mB.sy);
       ctx.stroke();
+    }
+
+    // Subtle secondary 4-zone floor dividers at X = -3.0 and X = +3.0
+    for (const [subX, subCol] of [
+      [-3.0, 'rgba(52, 168, 126, 0.24)'],
+      [3.0, 'rgba(167, 139, 250, 0.24)'],
+    ] as const) {
+      const sA = projectToScreen(subX, 0.02, -4.6, this.viewProjMat, W, H);
+      const sB = projectToScreen(subX, 0.02, 4.6, this.viewProjMat, W, H);
+      if (sA && sB) {
+        ctx.strokeStyle = subCol;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(sA.sx, sA.sy);
+        ctx.lineTo(sB.sx, sB.sy);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
 
     for (const p of this.peakList) {
@@ -2130,18 +2541,23 @@ export class HoloTerrainEngine {
       ctx.restore();
     }
 
+    // PASS 1.5: Live Hover-to-Peak 3D Cyan Beacon (locator rings + vertical light column)
+    this.renderHoverBeaconOverlay(ctx, W, H);
+
     // PASS 2: Crisp non-occluded projected nameplates
     for (const item of deferredLabels) {
       const { p, deckY, capTopCenter, capNdcZ, alpha } = item;
       let { plotRect } = item;
       const repo = p.repo;
       const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
+      const isBeaconed = p.beaconEnergy > 0.08;
       const isHovered = this.hoveredHit?.repoId === repo.id;
       const isSacred = isRepoSacred(repo);
       const isOnto = repo.governanceSide === 'ontology';
+      const zone = getFactoryZone(repo);
 
       ctx.save();
-      ctx.globalAlpha = alpha;
+      ctx.globalAlpha = isBeaconed ? 1.0 : alpha;
 
       const anchor = projectToScreen(p.x, deckY + 0.28, p.z, this.viewProjMat, W, H);
       if (anchor) {
@@ -2166,15 +2582,26 @@ export class HoloTerrainEngine {
           badgeFg = '#e4b165';
           badgeBg = 'rgba(212, 148, 58, 0.22)';
         } else if (drapeMode === 'ontology') {
-          badgeText = isOnto ? `CORE ${repo.practices.length}P` : 'R&D';
-          badgeFg = isOnto ? '#67bdd9' : '#a490cf';
+          badgeText =
+            isOnto && repo.practices.length > 0
+              ? `${zone.shortLabel} · ${repo.practices.length}P`
+              : zone.shortLabel;
+          badgeFg = zone.accentHex;
+          badgeBg =
+            zone.id === 'product_offering'
+              ? 'rgba(52, 168, 126, 0.20)'
+              : zone.id === 'production_line'
+              ? 'rgba(56, 163, 199, 0.20)'
+              : zone.id === 'rnd_lab'
+              ? 'rgba(129, 104, 184, 0.22)'
+              : 'rgba(167, 139, 250, 0.22)';
         } else if (drapeMode === 'drift' && (repo.dirtyFiles >= 5 || repo.branchCount > 3)) {
           badgeText = 'BUILDUP';
           badgeFg = '#e4b165';
           badgeBg = 'rgba(212, 148, 58, 0.22)';
         } else if (drapeMode === 'drift') {
-          badgeText = isOnto ? cluster.short : 'R&D';
-          badgeFg = isOnto ? cluster.accent : '#a490cf';
+          badgeText = isOnto ? cluster.short : zone.shortLabel;
+          badgeFg = isOnto ? cluster.accent : zone.accentHex;
           badgeBg = isOnto ? 'rgba(18, 42, 56, 0.85)' : 'rgba(34, 26, 56, 0.85)';
         }
 
@@ -2186,12 +2613,11 @@ export class HoloTerrainEngine {
         const pillW = nameW + badgeW + 15;
         const pillH = 18;
         const lx = clamp(anchor.sx - pillW * 0.5, 8, Math.max(8, W - pillW - 8));
-        let ly = clamp(anchor.sy - pillH - 5, 44, Math.max(44, H - pillH - 36));
+        let ly = clamp(anchor.sy - pillH - 5, 44, Math.max(44, H - pillH - 74));
 
         for (let tries = 0; tries < 6; tries++) {
-          const overlaps = placedLabels.some(
-            (r) => lx < r.x1 + 4 && lx + pillW > r.x0 - 4 && ly < r.y1 + 3 && ly + pillH > r.y0 - 3
-          );
+          const cand: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
+          const overlaps = placedLabels.some((r) => rectsOverlap(cand, r, 4));
           if (!overlaps) break;
           ly = Math.max(44, ly - 21);
         }
@@ -2203,29 +2629,37 @@ export class HoloTerrainEngine {
         ctx.beginPath();
         ctx.moveTo(capTopCenter.sx, capTopCenter.sy);
         ctx.lineTo(lx + pillW * 0.5, ly + pillH);
-        ctx.strokeStyle = isSacred
+        ctx.strokeStyle = isBeaconed
+          ? 'rgba(103, 232, 249, 0.90)'
+          : isSacred
           ? 'rgba(229, 72, 77, 0.55)'
           : isSelected
           ? 'rgba(56, 163, 199, 0.72)'
           : 'rgba(98, 119, 147, 0.32)';
-        ctx.lineWidth = 1;
+        ctx.lineWidth = isBeaconed ? 1.5 : 1;
         ctx.stroke();
 
         drawRoundedRect(ctx, lx, ly, pillW, pillH, 3.5);
-        ctx.fillStyle = isSelected ? 'rgba(13, 30, 44, 0.96)' : 'rgba(6, 11, 19, 0.90)';
+        ctx.fillStyle = isBeaconed
+          ? 'rgba(10, 36, 54, 0.97)'
+          : isSelected
+          ? 'rgba(13, 30, 44, 0.96)'
+          : 'rgba(6, 11, 19, 0.90)';
         ctx.fill();
-        ctx.strokeStyle = isSacred
+        ctx.strokeStyle = isBeaconed
+          ? '#67e8f9'
+          : isSacred
           ? 'rgba(229, 72, 77, 0.85)'
           : isSelected
           ? '#38a3c7'
           : isHovered
           ? '#67bdd9'
           : 'rgba(38, 56, 82, 0.86)';
-        ctx.lineWidth = isSelected ? 1.4 : 0.95;
+        ctx.lineWidth = isBeaconed ? 1.8 : isSelected ? 1.4 : 0.95;
         ctx.stroke();
 
         ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
-        ctx.fillStyle = '#e7effa';
+        ctx.fillStyle = isBeaconed ? '#f0fdfa' : '#e7effa';
         ctx.textBaseline = 'middle';
         ctx.fillText(repo.name, lx + 5.5, ly + pillH * 0.5);
 
@@ -2265,7 +2699,7 @@ export class HoloTerrainEngine {
           rect: padded,
           ndcZ: capNdcZ,
           reticleL1: `${repo.name} · ${repo.tierLabel} · Health ${repo.healthPct}%`,
-          reticleL2: `${isOnto ? 'West Core' : 'East R&D'} · ${repo.branchCount} br · ${repo.dirtyFiles} dirty · ${repo.worktreeCount} WT${
+          reticleL2: `${zone.label} · ${repo.branchCount} br · ${repo.dirtyFiles} dirty · ${repo.worktreeCount} WT${
             extras.length > 0 ? ` · ${extras.join(' · ')}` : ''
           }`,
         });
@@ -2274,48 +2708,92 @@ export class HoloTerrainEngine {
       ctx.restore();
     }
 
-    // PASS 3: Trace Theatre Choreography (both full 6 Trace Theatre & clickable live ambient comets)
+    // PASS 3: Trace Theatre & Ambient Multi-Hop Filament Choreography
     if (traceTheatre.active || traceTheatre.ambientActive) {
-      this.renderTraceTheatreOverlay(ctx, W, H, nextHits);
+      this.renderTraceTheatreOverlay(ctx, W, H, nextHits, placedLabels);
     }
 
-    // Territory pills anchored cleanly along front meridian edge
-    const westFront = projectToScreen(-1.35, 0.02, 3.05, this.viewProjMat, W, H);
-    const eastFront = projectToScreen(1.35, 0.02, 3.05, this.viewProjMat, W, H);
-    ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-    ctx.textBaseline = 'middle';
-    const drawTerritoryTag = (
-      pt: { sx: number; sy: number } | null,
-      text: string,
-      fg: string,
-      border: string
-    ) => {
-      if (!pt) return;
-      const tw = ctx.measureText(text).width + 14;
+    // 4-Zone Sea-Floor Horizon Markers flanking the X = 0 meridian above the bottom Command Dock
+    // Format: PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE
+    const meridianFront = projectToScreen(0.0, 0.02, 3.3, this.viewProjMat, W, H);
+    if (meridianFront) {
+      const isLight = this.scene.theme === 'light';
       const th = 18;
-      const tx = clamp(pt.sx - tw * 0.5, 12, Math.max(12, W - tw - 12));
-      const ty = clamp(pt.sy - th * 0.5, 56, Math.max(56, H - 52));
-      drawRoundedRect(ctx, tx, ty, tw, th, 4);
-      ctx.fillStyle = 'rgba(5, 8, 15, 0.84)';
-      ctx.fill();
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 1;
-      ctx.stroke();
-      ctx.fillStyle = fg;
-      ctx.fillText(text, tx + 7, ty + th * 0.5 + 0.5);
-    };
-    drawTerritoryTag(
-      westFront,
-      `◀ ${this.scene.topography.westLabel} (${this.scene.topography.westCount})`,
-      '#67bdd9',
-      'rgba(56, 163, 199, 0.45)'
-    );
-    drawTerritoryTag(
-      eastFront,
-      `${this.scene.topography.eastLabel} (${this.scene.topography.eastCount}) ▶`,
-      '#a490cf',
-      'rgba(129, 104, 184, 0.45)'
-    );
+      const gapHalf = 9;
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      const westSegs: Array<{ text: string; color: string }> = [
+        { text: 'PRODUCT OFFERING', color: isLight ? '#6ee7b7' : '#5dc49c' },
+        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.65)' : 'rgba(148, 163, 184, 0.55)' },
+        { text: 'PRODUCTION LINE', color: isLight ? '#7dd3fc' : '#67bdd9' },
+        { text: ' ◀', color: isLight ? '#7dd3fc' : '#67bdd9' },
+      ];
+      const eastSegs: Array<{ text: string; color: string }> = [
+        { text: '▶ ', color: isLight ? '#c4b5fd' : '#a490cf' },
+        { text: 'R&D LAB', color: isLight ? '#c4b5fd' : '#a490cf' },
+        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.65)' : 'rgba(148, 163, 184, 0.55)' },
+        { text: 'CREATIVE SPACE', color: isLight ? '#ddd6fe' : '#c4b5fd' },
+      ];
+
+      const measureSegs = (segs: Array<{ text: string }>) =>
+        segs.reduce((acc, s) => acc + ctx.measureText(s.text).width, 0);
+
+      const westW = measureSegs(westSegs) + 14;
+      const eastW = measureSegs(eastSegs) + 14;
+      const minCenterX = 12 + westW + gapHalf;
+      const maxCenterX = Math.max(minCenterX, W - 12 - eastW - gapHalf);
+      const centerX = clamp(meridianFront.sx, minCenterX, maxCenterX);
+      // Strictly keep sea-floor horizon markers above the bottom Command Dock (y + th <= H - 72px)
+      const ty = clamp(meridianFront.sy - th * 0.5, 56, Math.max(56, H - th - 72));
+
+      const drawZoneBand = (
+        x: number,
+        w: number,
+        segs: Array<{ text: string; color: string }>,
+        borderCol: string
+      ) => {
+        drawRoundedRect(ctx, x, ty, w, th, 4);
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.86)' : 'rgba(5, 9, 17, 0.78)';
+        ctx.fill();
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 0.95;
+        ctx.stroke();
+
+        let cursorX = x + 7;
+        const textY = ty + th * 0.5 + 0.5;
+        for (let s = 0; s < segs.length; s++) {
+          ctx.fillStyle = segs[s].color;
+          ctx.fillText(segs[s].text, cursorX, textY);
+          cursorX += ctx.measureText(segs[s].text).width;
+        }
+      };
+
+      if (W >= westW + eastW + gapHalf * 2 + 24) {
+        drawZoneBand(
+          centerX - gapHalf - westW,
+          westW,
+          westSegs,
+          isLight ? 'rgba(103, 189, 217, 0.48)' : 'rgba(56, 163, 199, 0.36)'
+        );
+
+        // Subtle meridian vertical divider tick between West and East bands
+        ctx.beginPath();
+        ctx.moveTo(centerX, ty + 2);
+        ctx.lineTo(centerX, ty + th - 2);
+        ctx.strokeStyle = isLight ? 'rgba(203, 213, 225, 0.55)' : 'rgba(148, 163, 184, 0.42)';
+        ctx.lineWidth = 1.1;
+        ctx.stroke();
+
+        drawZoneBand(
+          centerX + gapHalf,
+          eastW,
+          eastSegs,
+          isLight ? 'rgba(167, 139, 250, 0.48)' : 'rgba(129, 104, 184, 0.36)'
+        );
+      }
+    }
 
     this.hitTargets = nextHits;
     ctx.restore();

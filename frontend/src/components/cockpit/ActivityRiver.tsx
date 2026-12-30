@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { AppView, DemoTimelineManifest, HudState, RiverDetent, RiverTab } from '../../types';
 import { formatSpeed } from '../../utils/traceTheatre';
 import type { TracePlaybackSpeed, TraceTheatreHop } from '../../utils/traceTheatre';
@@ -29,28 +29,33 @@ interface ActivityRiverProps {
   onPrevDay?: () => void;
   onNextDay?: () => void;
   onToggleTimelinePlay?: () => void;
+  onHoverRepo?: (repoId: string | null) => void;
   onSetTab: (tab: RiverTab) => void;
   onSetDetent: (detent: RiverDetent) => void;
   onFocusRepo: (repoId: string, focusRuleId?: string) => void;
   onInspectFromTrace: (repoId: string) => void;
+  onCollapseTraceToRibbon?: () => void;
   onCloseDock?: () => void;
   onNavigate?: (view: AppView, query?: string) => void;
 }
 
-const ALL_TABS: Array<{ id: RiverTab; label: string; moduleKey?: string }> = [
-  { id: 'river', label: '• Pulse' },
-  { id: 'flow', label: 'Crew', moduleKey: 'crew-progress-flow' },
-  { id: 'workstreams', label: 'Flow', moduleKey: 'crew-progress-flow' },
+const PRIMARY_TABS: Array<{ id: RiverTab; label: string; moduleKey?: string }> = [
+  { id: 'river', label: 'Time Pulse' },
+  { id: 'flow', label: 'Crew Flow', moduleKey: 'crew-progress-flow' },
   { id: 'otel', label: 'OTel', moduleKey: 'trace-theatre-otel' },
-  { id: 'snapshots', label: 'Snaps' },
-  { id: 'ontology', label: 'Ont' },
-  { id: 'laps', label: 'Laps' },
 ];
 
-const DETENTS: Array<{ id: RiverDetent; label: string }> = [
-  { id: 'compact', label: 'Compact' },
-  { id: 'std', label: 'Std' },
-  { id: 'tall', label: 'Tall' },
+const MORE_TABS: Array<{ id: RiverTab; label: string; moduleKey?: string }> = [
+  { id: 'snapshots', label: 'Snapshots' },
+  { id: 'ontology', label: 'Ontology' },
+  { id: 'laps', label: 'Laps' },
+  { id: 'workstreams', label: 'Workstreams', moduleKey: 'crew-progress-flow' },
+];
+
+const DETENTS: Array<{ id: RiverDetent; glyph: string; title: string }> = [
+  { id: 'compact', glyph: 'S', title: 'Small dock height (72px)' },
+  { id: 'std', glyph: 'M', title: 'Medium dock height (164px)' },
+  { id: 'tall', glyph: 'L', title: 'Large dock height (264px)' },
 ];
 
 const OTLP_QUICKWIRE = 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8896/v1/traces';
@@ -80,16 +85,41 @@ export function ActivityRiver({
   onPrevDay,
   onNextDay,
   onToggleTimelinePlay,
+  onHoverRepo,
   onSetTab,
   onSetDetent,
   onFocusRepo,
   onInspectFromTrace,
+  onCollapseTraceToRibbon,
   onCloseDock,
   onNavigate,
 }: ActivityRiverProps) {
   const [copiedOtlp, setCopiedOtlp] = useState<boolean>(false);
   const [scrubReadout, setScrubReadout] = useState<PulseScrubReadout | null>(null);
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
+  const [moreOpen, setMoreOpen] = useState<boolean>(false);
+  const moreWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (moreWrapRef.current?.contains(e.target as Node)) return;
+      setMoreOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        setMoreOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onDown);
+    window.addEventListener('keydown', onKey, true);
+    return () => {
+      window.removeEventListener('mousedown', onDown);
+      window.removeEventListener('keydown', onKey, true);
+    };
+  }, [moreOpen]);
 
   const snapshots = state?.snapshots ?? [];
   const gitTraceHops = state?.traceHops ?? [];
@@ -107,7 +137,13 @@ export function ActivityRiver({
       ).length
     : gitTraceHops.filter((h) => h.isMilestone).length;
 
-  const visibleTabs = ALL_TABS.filter((tab) => !tab.moduleKey || modules?.[tab.moduleKey] !== false);
+  const visiblePrimaryTabs = PRIMARY_TABS.filter(
+    (tab) => !tab.moduleKey || modules?.[tab.moduleKey] !== false
+  );
+  const visibleMoreTabs = MORE_TABS.filter(
+    (tab) => !tab.moduleKey || modules?.[tab.moduleKey] !== false
+  );
+  const activeMoreTab = visibleMoreTabs.find((t) => t.id === activeTab) ?? null;
 
   const safeTraceIdx =
     traceHops.length > 0 ? Math.max(0, Math.min(traceHops.length - 1, traceStepIndex)) : 0;
@@ -244,7 +280,7 @@ export function ActivityRiver({
               </code>
               <button
                 type="button"
-                className="ctrl-btn"
+                className="ui-fam-a"
                 onClick={() => {
                   void navigator.clipboard?.writeText(OTLP_QUICKWIRE);
                   setCopiedOtlp(true);
@@ -344,11 +380,22 @@ export function ActivityRiver({
     );
   };
 
+  const tabCountLabel = (tabId: RiverTab): string => {
+    if (!online) return '';
+    if (tabId === 'flow' && pf?.connected) return ` (${pf.agents.length})`;
+    if (tabId === 'workstreams' && pf?.connected) return ` (${pf.pct ?? 0}%)`;
+    if (tabId === 'otel' && otel) return ` (${otel.totalSpans})`;
+    if (tabId === 'snapshots' && state) return ` (${state.snapshots.length})`;
+    if (tabId === 'laps' && state)
+      return ` (${state.portfolio.lapsPassed ?? 0}/${state.portfolio.lapsTotal ?? 3})`;
+    return '';
+  };
+
   return (
     <section
       className="river-dock"
       data-testid="activity-river"
-      aria-label={traceActive ? 'Trace Deck' : 'Activity River Observatory'}
+      aria-label={traceActive ? 'Trace Deck' : 'Physical Time-Machine Pulse Dock'}
     >
       <div className="river-header">
         <div className="river-header-left">
@@ -374,33 +421,69 @@ export function ActivityRiver({
               </span>
             </>
           ) : (
-            <>
-              <span className="stage-label">ACTIVITY RIVER</span>
-              <div className="river-tabs" role="tablist">
-                {visibleTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={activeTab === tab.id}
-                    data-testid={`river-tab-${tab.id}`}
-                    className={`river-tab-btn ${activeTab === tab.id ? 'active' : ''}`}
-                    onClick={() => onSetTab(tab.id)}
+            <div className="river-tabs" role="tablist" aria-label="Pulse dock views">
+              {visiblePrimaryTabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={activeTab === tab.id}
+                  data-testid={`river-tab-${tab.id}`}
+                  className={`ui-fam-a river-tab-btn ${activeTab === tab.id ? 'active is-active' : ''}`}
+                  onClick={() => {
+                    onSetTab(tab.id);
+                    setMoreOpen(false);
+                  }}
+                >
+                  {tab.label}
+                  {tabCountLabel(tab.id)}
+                </button>
+              ))}
+
+              <div className="ui-fam-a-menu-wrap" ref={moreWrapRef}>
+                <button
+                  type="button"
+                  className={`ui-fam-a ui-fam-a-menu river-tab-btn ${
+                    activeMoreTab || moreOpen ? 'active is-active' : ''
+                  }`}
+                  data-testid="river-tab-more"
+                  aria-expanded={moreOpen}
+                  aria-haspopup="menu"
+                  onClick={() => setMoreOpen((v) => !v)}
+                >
+                  <span>{activeMoreTab ? `More · ${activeMoreTab.label}` : 'More'}</span>
+                  <span className="menu-caret" aria-hidden="true">
+                    ▾
+                  </span>
+                </button>
+
+                {moreOpen && (
+                  <div
+                    className="ui-fam-a-dropdown is-up is-left river-more-dropdown"
+                    data-testid="river-more-menu"
+                    role="menu"
+                    aria-label="Additional river views"
                   >
-                    {tab.label}
-                    {tab.id === 'flow' && online && pf?.connected ? ` (${pf.agents.length})` : ''}
-                    {tab.id === 'workstreams' && online && pf?.connected
-                      ? ` (${pf.pct ?? 0}%)`
-                      : ''}
-                    {tab.id === 'otel' && online && otel ? ` (${otel.totalSpans})` : ''}
-                    {tab.id === 'snapshots' && online && state ? ` (${state.snapshots.length})` : ''}
-                    {tab.id === 'laps' && online && state
-                      ? ` (${state.portfolio.lapsPassed ?? 0}/${state.portfolio.lapsTotal ?? 3})`
-                      : ''}
-                  </button>
-                ))}
+                    {visibleMoreTabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="menuitem"
+                        data-testid={`river-tab-${tab.id}`}
+                        className={`ui-fam-a-menuitem ${activeTab === tab.id ? 'is-active' : ''}`}
+                        onClick={() => {
+                          onSetTab(tab.id);
+                          setMoreOpen(false);
+                        }}
+                      >
+                        <span>{tab.label}</span>
+                        <span className="drop-meta">{tabCountLabel(tab.id).trim()}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            </>
+            </div>
           )}
         </div>
 
@@ -430,13 +513,14 @@ export function ActivityRiver({
                     {activeFaultCount}!
                   </span>
                 )}
-                <span className="pulse-scrub-hint">click wave to morph 3D map ↗</span>
+                <span className="pulse-scrub-hint">drag wave to time-travel</span>
               </>
             )}
           </div>
         )}
 
-        <div className="river-tabs" role="group" aria-label="Dock height and info">
+        {/* Uniform Top-Right Family-C Windowing Controls: (i), S, M, L, ↙ (in Trace), × */}
+        <div className="ui-fam-c-group" role="group" aria-label="Dock sizing and controls">
           <InfoPopover
             topicId={traceActive ? 'trace' : 'pulse'}
             align="up-right"
@@ -447,20 +531,34 @@ export function ActivityRiver({
               key={d.id}
               type="button"
               data-testid={`detent-${d.id}`}
-              className={`detent-btn ${detent === d.id ? 'active' : ''}`}
+              className={`ui-fam-c ui-fam-c-detent ${detent === d.id ? 'active is-active' : ''}`}
               onClick={() => onSetDetent(d.id)}
+              title={d.title}
+              aria-label={d.title}
             >
-              {d.label}
+              {d.glyph}
             </button>
           ))}
+          {traceActive && onCollapseTraceToRibbon && (
+            <button
+              type="button"
+              className="ui-fam-c ui-fam-c-collapse"
+              data-testid="trace-deck-collapse-btn"
+              onClick={onCollapseTraceToRibbon}
+              title="Collapse Trace Theatre back to Tier 1 Floating Trace Ribbon"
+              aria-label="Collapse to Floating Trace Ribbon"
+            >
+              ↙
+            </button>
+          )}
           {onCloseDock && !traceActive && (
             <button
               type="button"
-              className="detent-btn"
+              className="ui-fam-c ui-fam-c-close"
               data-testid="close-pulse-dock-btn"
               onClick={onCloseDock}
-              title="Hide Pulse dock to maximize 3D map"
-              aria-label="Hide Pulse dock"
+              title="Close Pulse dock to return to full-bleed 3D map"
+              aria-label="Close Pulse dock"
             >
               ×
             </button>
@@ -491,126 +589,127 @@ export function ActivityRiver({
                 selectedRepoId={selectedRepoId}
                 onSelectDay={onSelectDay}
                 onHoverDay={setHoveredDayIndex}
+                onHoverRepo={onHoverRepo}
                 onFocusRepo={(id) => onFocusRepo(id)}
                 onScrubChange={setScrubReadout}
               />
             ) : activeTab === 'flow' ? (
-            <TripartiteFlow
-              progressFeed={pf}
-              online={online}
-              detent={detent}
-              onFocusRepo={(repoId) => onFocusRepo(repoId)}
-            />
-          ) : activeTab === 'workstreams' ? (
-            <WorkstreamsPanel
-              progressFeed={pf}
-              online={online}
-              detent={detent}
-              onFocusRepo={(repoId) => onFocusRepo(repoId)}
-            />
-          ) : activeTab === 'otel' ? (
-            renderOtelTab()
-          ) : activeTab === 'snapshots' ? (
-            <div>{renderSnapshotsSvg()}</div>
-          ) : activeTab === 'ontology' ? (
-            <div className="river-ontology-grid">
-              {state.ontologyCoverage.map((item) => {
-                const pct = Math.max(0, Math.min(100, item.coveragePct));
-                return (
-                  <div key={item.id} className="river-ont-card">
-                    <div className="row-between">
-                      <strong style={{ fontSize: 11.5 }}>{item.intuitivePractice}</strong>
-                      <span className="mono" style={{ fontWeight: 700 }}>
-                        {pct}%
-                      </span>
-                    </div>
-                    <div className="row-between">
-                      <span className="pill pill-cyan">{item.ontologyAxis}</span>
-                      <span className="muted mono" style={{ fontSize: 10 }}>
-                        {item.matchedRepoCount}/{item.totalRepos} repos · {item.evidenceCount} hits
-                      </span>
-                    </div>
-                    <svg viewBox="0 0 220 8" width="100%" height="8" aria-hidden="true">
-                      <rect x="0" y="1" width="220" height="6" rx="2" fill="var(--bg-0)" />
-                      <rect
-                        x="0"
-                        y="1"
-                        width={Math.max(pct > 0 ? 6 : 0, (pct / 100) * 220)}
-                        height="6"
-                        rx="2"
-                        fill={pct >= 40 ? 'var(--emerald)' : 'var(--cyan)'}
-                      />
-                    </svg>
-                    <div className="chip-row">
-                      {item.matchedRepos.map((repoId) => (
-                        <button
-                          key={repoId}
-                          type="button"
-                          className="repo-chip"
-                          onClick={() => onFocusRepo(repoId, item.id)}
-                        >
-                          {repoId}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="river-laps-grid">
-              {state.laps.map((lap) => {
-                const targetRepos = Array.from(
-                  new Set(lap.criteria.map((c) => c.repo).filter((r): r is string => Boolean(r)))
-                );
-                return (
-                  <div
-                    key={lap.id}
-                    data-testid={`lap-card-${lap.id}`}
-                    className={`lap-card ${lap.passed ? 'is-passed' : ''}`}
-                  >
-                    <div className="row-between">
-                      <strong style={{ fontSize: 11.5 }}>{lap.title}</strong>
-                      <span className={`pill ${lap.passed ? 'pill-ok' : 'pill-warn'}`}>
-                        {lap.passed ? 'PASS' : 'PENDING'}
-                      </span>
-                    </div>
-                    <div className="muted" style={{ fontSize: 10.5 }}>
-                      {lap.goal}
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
-                      {lap.criteria.map((c, idx) => (
-                        <div key={idx} style={{ fontSize: 10.5, display: 'flex', gap: 5 }}>
-                          <span
-                            className="mono"
-                            style={{ color: c.passed ? 'var(--emerald)' : 'var(--amber)' }}
-                          >
-                            {c.passed ? '✓' : '○'}
-                          </span>
-                          <span>{c.label}</span>
-                        </div>
-                      ))}
-                    </div>
-                    {targetRepos.length > 0 && (
-                      <div className="chip-row" style={{ marginTop: 'auto' }}>
-                        {targetRepos.map((repoId) => (
+              <TripartiteFlow
+                progressFeed={pf}
+                online={online}
+                detent={detent}
+                onFocusRepo={(repoId) => onFocusRepo(repoId)}
+              />
+            ) : activeTab === 'workstreams' ? (
+              <WorkstreamsPanel
+                progressFeed={pf}
+                online={online}
+                detent={detent}
+                onFocusRepo={(repoId) => onFocusRepo(repoId)}
+              />
+            ) : activeTab === 'otel' ? (
+              renderOtelTab()
+            ) : activeTab === 'snapshots' ? (
+              <div>{renderSnapshotsSvg()}</div>
+            ) : activeTab === 'ontology' ? (
+              <div className="river-ontology-grid">
+                {state.ontologyCoverage.map((item) => {
+                  const pct = Math.max(0, Math.min(100, item.coveragePct));
+                  return (
+                    <div key={item.id} className="river-ont-card">
+                      <div className="row-between">
+                        <strong style={{ fontSize: 11.5 }}>{item.intuitivePractice}</strong>
+                        <span className="mono" style={{ fontWeight: 700 }}>
+                          {pct}%
+                        </span>
+                      </div>
+                      <div className="row-between">
+                        <span className="pill pill-cyan">{item.ontologyAxis}</span>
+                        <span className="muted mono" style={{ fontSize: 10 }}>
+                          {item.matchedRepoCount}/{item.totalRepos} repos · {item.evidenceCount} hits
+                        </span>
+                      </div>
+                      <svg viewBox="0 0 220 8" width="100%" height="8" aria-hidden="true">
+                        <rect x="0" y="1" width="220" height="6" rx="2" fill="var(--bg-0)" />
+                        <rect
+                          x="0"
+                          y="1"
+                          width={Math.max(pct > 0 ? 6 : 0, (pct / 100) * 220)}
+                          height="6"
+                          rx="2"
+                          fill={pct >= 40 ? 'var(--emerald)' : 'var(--cyan)'}
+                        />
+                      </svg>
+                      <div className="chip-row">
+                        {item.matchedRepos.map((repoId) => (
                           <button
                             key={repoId}
                             type="button"
-                            data-testid={`lap-focus-${repoId}`}
                             className="repo-chip"
-                            onClick={() => onFocusRepo(repoId)}
+                            onClick={() => onFocusRepo(repoId, item.id)}
                           >
-                            Focus {repoId}
+                            {repoId}
                           </button>
                         ))}
                       </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="river-laps-grid">
+                {state.laps.map((lap) => {
+                  const targetRepos = Array.from(
+                    new Set(lap.criteria.map((c) => c.repo).filter((r): r is string => Boolean(r)))
+                  );
+                  return (
+                    <div
+                      key={lap.id}
+                      data-testid={`lap-card-${lap.id}`}
+                      className={`lap-card ${lap.passed ? 'is-passed' : ''}`}
+                    >
+                      <div className="row-between">
+                        <strong style={{ fontSize: 11.5 }}>{lap.title}</strong>
+                        <span className={`pill ${lap.passed ? 'pill-ok' : 'pill-warn'}`}>
+                          {lap.passed ? 'PASS' : 'PENDING'}
+                        </span>
+                      </div>
+                      <div className="muted" style={{ fontSize: 10.5 }}>
+                        {lap.goal}
+                      </div>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                        {lap.criteria.map((c, idx) => (
+                          <div key={idx} style={{ fontSize: 10.5, display: 'flex', gap: 5 }}>
+                            <span
+                              className="mono"
+                              style={{ color: c.passed ? 'var(--emerald)' : 'var(--amber)' }}
+                            >
+                              {c.passed ? '✓' : '○'}
+                            </span>
+                            <span>{c.label}</span>
+                          </div>
+                        ))}
+                      </div>
+                      {targetRepos.length > 0 && (
+                        <div className="chip-row" style={{ marginTop: 'auto' }}>
+                          {targetRepos.map((repoId) => (
+                            <button
+                              key={repoId}
+                              type="button"
+                              data-testid={`lap-focus-${repoId}`}
+                              className="repo-chip"
+                              onClick={() => onFocusRepo(repoId)}
+                            >
+                              Focus {repoId}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
 
           {showScrubber && onSelectDay && onPrevDay && onNextDay && onToggleTimelinePlay && (
@@ -622,6 +721,7 @@ export function ActivityRiver({
               loadingDay={loadingDemoDay}
               onSelectDay={onSelectDay}
               onHoverDay={setHoveredDayIndex}
+              onHoverRepo={onHoverRepo}
               onPrevDay={onPrevDay}
               onNextDay={onNextDay}
               onTogglePlay={onToggleTimelinePlay}

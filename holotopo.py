@@ -5,7 +5,7 @@ Subcommands:
     launch   Start single-process API + OTLP receiver + static 3D UI (default if omitted)
     setup    Interactive or --yes setup wizard writing git-ignored holotopo.local.json
     builder  À La Carte feature configurator generating manifests, requirements, and agent prompts
-    seed     Seed or reset the deterministic 16-repo Northwind Mesh sandbox estate
+    seed     Seed or reset the deterministic 16-repo Acme Software Factory sandbox estate
 
 Examples:
     python3 holotopo.py
@@ -37,7 +37,7 @@ Usage:
   python3 holotopo.py [launch] [launch options]     Start local API + OTLP + static 3D UI (default)
   python3 holotopo.py setup   [setup options]       Write git-ignored holotopo.local.json wizard
   python3 holotopo.py builder [builder options]     À La Carte feature stack & agent prompt builder
-  python3 holotopo.py seed    [seed options]        Seed/reset 16-repo Northwind Mesh sandbox
+  python3 holotopo.py seed    [seed options]        Seed/reset 16-repo Acme Software Factory sandbox
   python3 holotopo.py --version                     Print HoloTopo CLI version
 
 Quick Examples:

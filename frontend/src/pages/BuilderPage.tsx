@@ -186,7 +186,11 @@ export function BuilderPage() {
                 copy-ready output directly beside your cursor.
               </p>
             </div>
-            <div className="lb-summary-badge" data-testid="builder-selection-summary">
+            <div
+              className="lb-summary-badge"
+              data-testid="builder-selection-summary"
+              title="Read-only loadout readout computed from selected modules in shared/modules_catalog.json"
+            >
               <strong>
                 {normalizedIds.length} of {MODULES_CATALOG.modules.length}
               </strong>{' '}
@@ -489,7 +493,7 @@ export function BuilderPage() {
                       type="button"
                       className="site-btn site-btn-ghost site-btn-sm lb-sandbox-btn"
                       onClick={() => setWorkspaceRoot('./sandbox/repos')}
-                      title="Use the bundled 16-repo Northwind Mesh sandbox instead of your own repos"
+                      title="Use the bundled 16-repo Acme Software Factory sandbox instead of your own repos"
                     >
                       Use sandbox
                     </button>

@@ -136,7 +136,7 @@ def build_local_manifest_data(
         "workspaceExists": ws_resolved.is_dir(),
         "repoCount": repo_count,
         "isSandbox": sandbox_mode,
-        "safetyTier": "sandbox (16-repo Northwind Mesh demo)"
+        "safetyTier": "sandbox (16-repo Acme Software Factory demo)"
         if sandbox_mode
         else "Tier-A Read-Only Observe",
         "port": int(port),
@@ -193,7 +193,7 @@ def format_ready_summary(meta: dict[str, Any]) -> str:
         f"{meta['repoCount']} git repo(s) detected"
         if meta["repoCount"] > 0
         else (
-            "demo sandbox will auto-seed 16 Northwind Mesh repos on launch"
+            "demo sandbox will auto-seed 16 Acme Software Factory repos on launch"
             if meta["isSandbox"]
             else "0 git repos detected yet"
         )
@@ -267,7 +267,7 @@ def main(argv: list[str] | None = None) -> int:
     if not args.yes:
         print("HoloTopo — Local Setup Wizard (writes git-ignored local config only)\n")
         workspace = _prompt(
-            "1. Local repositories folder (or ./sandbox/repos for 16-repo Northwind Mesh demo)",
+            "1. Local repositories folder (or ./sandbox/repos for 16-repo Acme Software Factory demo)",
             workspace,
         )
         ws_preview = (

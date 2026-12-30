@@ -61,7 +61,7 @@ export function TraceDeck({ hops, stepIndex, onInspectRepo }: TraceDeckProps) {
                   origin.governanceSide === 'ontology' ? 'pill-cyan' : 'pill-violet'
                 }`}
               >
-                {origin.governanceSide === 'ontology' ? 'WEST CORE' : 'EAST R&D'}
+                {origin.governanceSide === 'ontology' ? 'WEST PROD' : 'EAST R&D'}
               </span>
               <span className="pill trace-branch-badge" title={origin.branch}>
                 {origin.branch}
@@ -148,7 +148,7 @@ export function TraceDeck({ hops, stepIndex, onInspectRepo }: TraceDeckProps) {
                   curr.governanceSide === 'ontology' ? 'pill-cyan' : 'pill-violet'
                 }`}
               >
-                {curr.governanceSide === 'ontology' ? 'WEST CORE' : 'EAST R&D'}
+                {curr.governanceSide === 'ontology' ? 'WEST PROD' : 'EAST R&D'}
               </span>
               <span className="pill trace-branch-badge" title={curr.branch}>
                 {curr.branch}
@@ -161,7 +161,7 @@ export function TraceDeck({ hops, stepIndex, onInspectRepo }: TraceDeckProps) {
 
           <button
             type="button"
-            className="trace-inspect-btn"
+            className="ui-fam-a trace-inspect-btn"
             data-testid="trace-inspect-btn"
             onClick={() => onInspectRepo(curr.repoId)}
             title={`Exit Trace Theatre and inspect ${curr.repoId} in Plot Microscope`}

@@ -28,8 +28,8 @@ flowchart LR
 
   subgraph Browser["React + Vanilla WebGL2 Frontend"]
     Router["App.tsx (data-surface: site | cockpit)"]
-    Site["Landing / Builder / Guide (site.css)"]
-    Cockpit["CockpitView + HoloStage WebGL2 (cockpit.css)"]
+    Site["Landing / Field Guide / Textbook / Builder / Guide (site.css + textbook.css)"]
+    Cockpit["CockpitView + HoloStage WebGL2 (cockpit.css · 3-Family Affordances)"]
     Demo["demoLoader.ts (./demo-data/days/day-01..14.json)"]
   end
 
@@ -56,7 +56,7 @@ Full rules are locked in [`docs/CONTRACTS.md`](CONTRACTS.md):
 - `frontend/index.html` ships with `<meta name="holotopo-runtime" content="static" />`.
 - When `backend/server.py` serves `index.html`, it injects `<meta name="holotopo-runtime" content="live" />`.
 - `frontend/src/api.ts` resolves `'live' | 'static-demo'` deterministically without probing `/api/*` on static hosts (guaranteeing zero `404` console noise on GitHub Pages and `vite preview`).
-- `frontend/src/App.tsx` sets `<html data-surface="cockpit">` when rendering `CockpitView` and `<html data-surface="site">` on public editorial pages (`Landing`, `Builder`, `Guide`), preventing any CSS collision between `site.css` and `cockpit.css`.
+- `frontend/src/App.tsx` sets `<html data-surface="cockpit">` when rendering `CockpitView` and `<html data-surface="site">` on public editorial and monochrome textbook pages (`Landing`, `Field Guide`, `Handbook`, `OTel`, `Ontology`, `Builder`, `Guide`), preventing any CSS collision between `site.css` / `textbook.css` and `cockpit.css`.
 
 ---
 
@@ -67,7 +67,7 @@ All modules use Python 3.10+ standard library only:
 | File | Responsibility |
 |---|---|
 | `manifest.py` | Loads tracked `holotopo.manifest.json` or git-ignored `holotopo.local.json`, normalizes `modules` flags, env overrides (`HOLOTOPO_API_PORT`, `HOLOTOPO_WORKSPACE_ROOT`, `HOLOTOPO_MANIFEST`, `HOLOTOPO_PROGRESS_URL`). |
-| `collector.py` | Scans workspace repositories using `GIT_OPTIONAL_LOCKS=0`, computes branches, dirty/untracked counts, worktrees, commit timelines, West/East coordinates, and guardrail statuses. |
+| `collector.py` | Scans workspace repositories using `GIT_OPTIONAL_LOCKS=0`, computes branches, dirty/untracked counts, worktrees, commit timelines, 4-zone West/East coordinates (`product_offering`, `production_line`, `rnd_lab`, `creative_space`), and guardrail statuses. |
 | `similarity.py` | Pure-Python TF-IDF cosine + Jaccard structural similarity across file trees and manifests; flags copy-forks above `copyForkThreshold` (default `0.72`). |
 | `assessment.py` | Evaluates `practiceOntologyRules`, computes repo weariness/build-up/ontology scores, and checks Lap criteria. |
 | `otel.py` | Native OTLP/HTTP JSON decoder (`resourceSpans[].scopeSpans[].spans[]`), repo attribution (`repo.id`, `resource_key`, `service.name`), and bounded SQLite WAL persistence. |
@@ -76,7 +76,7 @@ All modules use Python 3.10+ standard library only:
 | `quarantine.py` & `actions.py` | Enforces Tier-A read-only (`HTTP 403` on external workspaces), `3 AM` mutation lock (`HTTP 423`), Tier-B isolated quarantine clones (`sandbox/quarantine/<repo>`), and Tier-C `git diff` export. |
 | `server.py` | Threaded `http.server` serving API routes, `/v1/traces`, `frontend/dist/` SPA routes with live `<meta>` injection, and `/guide-offline`. |
 | `setup.py` & `launch.py` | Interactive / `--yes` setup wizard writing `holotopo.local.json` and single-command launcher. |
-| `seed_sandbox.py` | Deterministically seeds the fictional 16-repo **Northwind Mesh** sandbox (`./sandbox/repos/`). |
+| `seed_sandbox.py` | Deterministically seeds the fictional 16-repo **Acme Software Factory** sandbox (`./sandbox/repos/`) across 4 spatial zones (`Product Offering`, `Production Line`, `R&D Lab`, `Creative Space`). |
 
 ---
 
@@ -105,6 +105,8 @@ All modules use Python 3.10+ standard library only:
 
 ## 5. Frontend Architecture (`frontend/src/`)
 
-- **3D Engine (`engine/`):** Vanilla WebGL2 (`#version 300 es`) elevation grid, smooth per-day height interpolation, 3D artifact stacks, curved similarity/lineage arcs, Crew Pawns, Trace Theatre comet arcs, damped orbit/focus camera, and automatic 2.5D Canvas fallback.
-- **Cockpit Workbench (`components/cockpit/`):** Fixed `100vh` operator layout (`TopBar`, `HoloStage`, `MicroscopeRail`, `ActivityRiver`, `TraceDeck`, `TracePlaylistRail`, `TripartiteFlow`, `TimelineScrubber`). Supports `?obs=1` chrome-stripped 16:9 broadcast overlay and `?simulateOffline=1` honest degraded UI testing.
-- **Public Hub & Builder (`pages/`, `components/site/`):** Light-first editorial surface with dark-mode toggle, show-before-copy blocks, real micro-video feature previews, and `promptGenerator.ts` consuming `shared/modules_catalog.json` in exact parity with `cli/holotopo_builder.py`.
+Full v2.0 UI affordance and choreography specifications are locked in [`docs/UI-DISSECTION-V2.md`](UI-DISSECTION-V2.md):
+
+- **3D Engine (`engine/`):** Vanilla WebGL2 (`#version 300 es`) elevation grid with 4-zone sea-floor horizon markers (`PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE`) and subtle `X = ±3.0` zone sub-dividers, smooth per-day height interpolation, 3D artifact stacks, curved similarity/lineage arcs, Crew Pawns, multi-hop ambient fading ghost filaments, live hover-to-peak 3D cyan beacon (`setHoverBeaconRepoId`), damped orbit/focus camera, and automatic 2.5D Canvas fallback.
+- **Cockpit Workbench (`components/cockpit/`):** Fixed `100vh` operator layout governed by the **3-Family Zero-Word Visual Affordance Grammar** (Family A bordered actions/lenses, Family B flat borderless telemetry with hover tooltips, Family C uniform top-right `↗`/`↙`/`×`/`S·M·L`/`(i)` controls) and **3-Tier Soft Unfold** (`TopBar`, `HoloStage`, Tier 1 `TraceRibbon` & `PeakGlanceCard`, Tier 2 `MicroscopeRail`, `TracePlaylistRail`, `TraceDeck`, Physical Time-Machine `ActivityRiver`/`PulseWaveform`/`TimelineScrubber`, `TripartiteFlow`, and Glance-First `InfoPopover`). Supports `?obs=1` chrome-stripped 16:9 broadcast overlay and `?simulateOffline=1` honest degraded UI testing.
+- **Public Hub, B&W Textbook & Builder (`pages/`, `components/site/`):** Light-first editorial surface + zero-chroma print-grade monochrome specs (`Landing`, `Field Guide`, `Handbook`, `OTel`, `Ontology`, `Builder`, `Guide`) with dark-mode toggle, show-before-copy blocks, real micro-video feature previews, and `promptGenerator.ts` consuming `shared/modules_catalog.json` in exact parity with `cli/holotopo_builder.py`.

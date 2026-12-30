@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { getFactoryZone } from '../../engine/terrainMath';
 import type { PileKind } from '../../engine/terrainMath';
 import { getClusterPalette } from '../../engine/terrainShaders';
 import type {
@@ -32,6 +33,7 @@ interface MicroscopeRailProps {
   quarantineDiff: QuarantineDiffExport | null;
   onSelectRepo: (repoId: string) => void;
   onShowRadar: () => void;
+  onCollapseToGlance?: () => void;
   onCloseRail?: () => void;
   onNavigate?: (view: AppView, query?: string) => void;
   onApplyFix: (repoId: string, action: string) => void;
@@ -83,6 +85,7 @@ export function MicroscopeRail({
   quarantineDiff,
   onSelectRepo,
   onShowRadar,
+  onCollapseToGlance,
   onCloseRail,
   onNavigate,
   onApplyFix,
@@ -698,7 +701,7 @@ export function MicroscopeRail({
           </p>
         </div>
 
-        <div className="rail-header-actions">
+        <div className="ui-fam-c-group">
           <InfoPopover
             topicId={railMode === 'microscope' ? 'plinths' : 'elevation'}
             align="right"
@@ -707,7 +710,7 @@ export function MicroscopeRail({
           {online && railMode === 'microscope' && selectedRepo && (
             <button
               type="button"
-              className="ctrl-btn"
+              className="ui-fam-c"
               data-testid="back-to-radar-btn"
               onClick={onShowRadar}
               title="Return to Flow & Anomaly Radar"
@@ -715,14 +718,26 @@ export function MicroscopeRail({
               ← Radar
             </button>
           )}
+          {online && railMode === 'microscope' && selectedRepo && onCollapseToGlance && (
+            <button
+              type="button"
+              className="ui-fam-c ui-fam-c-collapse"
+              data-testid="rail-collapse-btn"
+              onClick={onCollapseToGlance}
+              title="Collapse back to Tier 1 Floating Peak Glance Card"
+              aria-label="Collapse to Peak Glance Card"
+            >
+              ↙
+            </button>
+          )}
           {onCloseRail && (
             <button
               type="button"
-              className="ctrl-btn"
+              className="ui-fam-c ui-fam-c-close"
               data-testid="close-rail-btn"
               onClick={onCloseRail}
-              title="Hide right rail to maximize 3D map"
-              aria-label="Hide right rail"
+              title="Close right rail to maximize 3D map"
+              aria-label="Close right rail"
             >
               ×
             </button>
@@ -875,6 +890,7 @@ export function MicroscopeRail({
                       repo.activeFaults.length > 0 ||
                       repo.otel.errorCount > 0;
                     const isOnto = repo.governanceSide === 'ontology';
+                    const zone = getFactoryZone(repo);
                     const wearPct = Math.max(0, Math.min(100, Math.round(repo.driftScore)));
                     const isBuildup = !isCritical && (wearPct >= 40 || repo.dirtyFiles >= 5);
                     const wearTone = isCritical
@@ -895,7 +911,7 @@ export function MicroscopeRail({
                         <div className="row-between">
                           <div className="repo-card-name-group">
                             <span className={`pill ${isOnto ? 'pill-cyan' : 'pill-violet'}`}>
-                              {isOnto ? 'CORE' : 'R&D'}
+                              {zone.shortLabel}
                             </span>
                             <span className="mono repo-card-title">{repo.name}</span>
                           </div>
@@ -944,7 +960,7 @@ export function MicroscopeRail({
           </>
         ) : (
           <>
-            {/* Governance, Cluster & 4 Physical Pile Summary */}
+            {/* Governance Zone, Cluster & 4 Physical Pile Summary */}
             <section className="rail-card">
               <div className="row-between">
                 <div className="chip-row">
@@ -953,7 +969,7 @@ export function MicroscopeRail({
                       selectedRepo.governanceSide === 'ontology' ? 'pill-cyan' : 'pill-violet'
                     }`}
                   >
-                    {selectedRepo.governanceSide === 'ontology' ? 'WEST CORE' : 'EAST R&D'}
+                    {getFactoryZone(selectedRepo).label}
                   </span>
                   <span className="pill">
                     {getClusterPalette(

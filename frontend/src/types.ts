@@ -18,6 +18,13 @@ export type AppMode = 'observe' | '3am';
 export type ThemeMode = 'graphite' | 'light';
 export type DrapeMode = 'drift' | 'entropy' | 'ontology' | 'similarity';
 export type TopographyFilter = 'all' | 'breached' | 'ontology' | 'rnd';
+export type FactoryZoneId =
+  | 'product_offering'
+  | 'production_line'
+  | 'rnd_lab'
+  | 'creative_space';
+export type TraceTier = 'ambient' | 'ribbon' | 'theatre';
+export type InspectTier = 'none' | 'glance' | 'microscope';
 export type RiverTab =
   | 'river'
   | 'flow'
@@ -460,6 +467,8 @@ export interface RepoTelemetry {
   activeFaults: FaultRecord[];
   // Spatial Topography & Similarity fields
   governanceSide: 'ontology' | 'rnd';
+  factoryZone?: FactoryZoneId;
+  factoryZoneLabel?: string;
   governanceMarkers: string[];
   x: number;
   z: number;
@@ -532,6 +541,7 @@ export interface TopographySummary {
   eastCount: number;
   westLabel: string;
   eastLabel: string;
+  zoneCounts?: Partial<Record<FactoryZoneId, number>>;
   totalDirtyFiles: number;
   totalWorktrees: number;
   totalUnpushed: number;
@@ -661,6 +671,7 @@ export interface DemoTimelineDay {
   isoDate: string;
   headline: string;
   eventNote: string;
+  focusRepoId?: string;
   stateFile: string;
   healthPct: number;
   dirtyFiles: number;

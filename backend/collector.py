@@ -17,7 +17,12 @@ from typing import Any
 from .assessment import assess_repository, build_assessment_summary
 from .manifest import ManifestConfig
 from .progress_feed import empty_repo_crew
-from .similarity import SKIP_SCAN_DIR_PARTS, enrich_with_similarity_and_layout
+from .similarity import (
+    FACTORY_ZONE_LABELS,
+    SKIP_SCAN_DIR_PARTS,
+    classify_factory_zone,
+    enrich_with_similarity_and_layout,
+)
 
 DOC_EXTENSIONS = frozenset({".md", ".rst", ".adoc"})
 CODE_EXTENSIONS = frozenset(
@@ -673,6 +678,10 @@ def _collect_single_repo(
 
     quarantine_status = inspect_quarantine_status(config, repo_id)
 
+    default_zone, default_zone_label = classify_factory_zone(
+        {"id": repo_id, "governanceSide": governance_side, "resourceCluster": "rnd_frontier"}
+    )
+
     repo_record = {
         "id": repo_id,
         "name": repo_id,
@@ -719,6 +728,8 @@ def _collect_single_repo(
         "practiceEvidence": practice_evidence,
         "governanceSide": governance_side,
         "governanceMarkers": governance_markers,
+        "factoryZone": default_zone,
+        "factoryZoneLabel": default_zone_label,
         "x": 0.0,
         "z": 0.0,
         "elevation": elevation,
@@ -971,11 +982,16 @@ def collect_portfolio(
 
     west_count = sum(1 for r in repos if r["governanceSide"] == "ontology")
     east_count = sum(1 for r in repos if r["governanceSide"] != "ontology")
+    zone_counts = {
+        zone_id: sum(1 for r in repos if r.get("factoryZone") == zone_id)
+        for zone_id in ("product_offering", "production_line", "rnd_lab", "creative_space")
+    }
     topography = {
         "westCount": west_count,
         "eastCount": east_count,
         "westLabel": str(config.topography["westTerritoryLabel"]),
         "eastLabel": str(config.topography["eastTerritoryLabel"]),
+        "zoneCounts": zone_counts,
         "totalDirtyFiles": sum(int(r["dirtyFiles"]) for r in repos),
         "totalWorktrees": sum(int(r["worktreeCount"]) for r in repos),
         "totalUnpushed": sum(int(r["unpushedCommits"]) for r in repos),

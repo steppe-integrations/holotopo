@@ -41,6 +41,42 @@ html[data-surface='cockpit'] #root {
   --sacred-red-soft: rgba(229, 72, 77, 0.16);
   --font-sans: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* =========================================================================
+     v2.0 THREE-FAMILY ZERO-WORD VISUAL AFFORDANCE TOKENS (Graphite Dark)
+     ========================================================================= */
+  /* Family A: Clickable Actions, Lenses & Menus (bordered, elevated, pointer) */
+  --fam-a-bg: #111b2b;
+  --fam-a-bg-hover: #18273e;
+  --fam-a-bg-active: rgba(56, 163, 199, 0.20);
+  --fam-a-border: #2a3e5c;
+  --fam-a-border-hover: #4bb8dc;
+  --fam-a-border-active: #38a3c7;
+  --fam-a-ink: #c6d7ec;
+  --fam-a-ink-hover: #f2f7ff;
+  --fam-a-ink-active: #f2f7ff;
+  --fam-a-shadow: 0 1px 2px rgba(0, 0, 0, 0.36), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+  --fam-a-shadow-hover: 0 3px 10px rgba(0, 0, 0, 0.44), 0 0 0 1px rgba(56, 163, 199, 0.22);
+  --fam-a-radius: 5px;
+
+  /* Family B: Read-Only Telemetry Readouts (flat, borderless, cursor: default + tooltip) */
+  --fam-b-ink-label: #6d83a1;
+  --fam-b-ink-val: #dbe8f8;
+  --fam-b-tip-bg: rgba(7, 13, 24, 0.97);
+  --fam-b-tip-border: rgba(56, 163, 199, 0.54);
+  --fam-b-tip-ink: #e7effa;
+  --fam-b-tip-shadow: 0 10px 26px rgba(0, 0, 0, 0.62);
+
+  /* Family C: Uniform Spatial / Window Controls (top-right anchored: ↗ ↙ × S M L i) */
+  --fam-c-bg: rgba(15, 24, 38, 0.78);
+  --fam-c-bg-hover: rgba(28, 44, 68, 0.96);
+  --fam-c-bg-active: rgba(56, 163, 199, 0.22);
+  --fam-c-border: rgba(58, 82, 114, 0.68);
+  --fam-c-border-hover: #38a3c7;
+  --fam-c-ink: #9cb1cc;
+  --fam-c-ink-hover: #f2f7ff;
+  --fam-c-radius: 4px;
+  --fam-c-size: 22px;
 }
 
 .cockpit-shell[data-theme='light'] {
@@ -66,6 +102,33 @@ html[data-surface='cockpit'] #root {
   --sapphire: #3662ab;
   --sacred-red: #e5484d;
   --sacred-red-soft: rgba(229, 72, 77, 0.12);
+
+  --fam-a-bg: #ffffff;
+  --fam-a-bg-hover: #edf3fa;
+  --fam-a-bg-active: rgba(30, 126, 163, 0.14);
+  --fam-a-border: #b8c7dc;
+  --fam-a-border-hover: #1e7ea3;
+  --fam-a-border-active: #1e7ea3;
+  --fam-a-ink: #27374d;
+  --fam-a-ink-hover: #0e1724;
+  --fam-a-ink-active: #0e1724;
+  --fam-a-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+  --fam-a-shadow-hover: 0 3px 8px rgba(15, 23, 42, 0.12);
+
+  --fam-b-ink-label: #647791;
+  --fam-b-ink-val: #131c28;
+  --fam-b-tip-bg: #0f172a;
+  --fam-b-tip-border: #334155;
+  --fam-b-tip-ink: #f8fafc;
+  --fam-b-tip-shadow: 0 10px 24px rgba(15, 23, 42, 0.24);
+
+  --fam-c-bg: rgba(241, 245, 250, 0.92);
+  --fam-c-bg-hover: #e2ebf5;
+  --fam-c-bg-active: rgba(30, 126, 163, 0.16);
+  --fam-c-border: #c2d0e2;
+  --fam-c-border-hover: #1e7ea3;
+  --fam-c-ink: #475a73;
+  --fam-c-ink-hover: #0e1724;
 }
 
 /* 3 AM low-glare posture: calm warm-dimmed chrome */
@@ -88,6 +151,30 @@ html[data-surface='cockpit'] #root {
   --amber-soft: rgba(199, 143, 66, 0.17);
   --violet: #8c7b96;
   --violet-soft: rgba(140, 123, 150, 0.15);
+
+  --fam-a-bg: #17130f;
+  --fam-a-bg-hover: #241e17;
+  --fam-a-bg-active: rgba(181, 141, 82, 0.20);
+  --fam-a-border: #3c3226;
+  --fam-a-border-hover: #b58d52;
+  --fam-a-border-active: #c78f42;
+  --fam-a-ink: #b9aa92;
+  --fam-a-ink-hover: #efe3cf;
+  --fam-a-ink-active: #efe3cf;
+
+  --fam-b-ink-label: #7a6d59;
+  --fam-b-ink-val: #d6c9b4;
+  --fam-b-tip-bg: rgba(14, 12, 9, 0.97);
+  --fam-b-tip-border: rgba(199, 143, 66, 0.50);
+  --fam-b-tip-ink: #e5d8c3;
+
+  --fam-c-bg: rgba(26, 22, 17, 0.86);
+  --fam-c-bg-hover: rgba(42, 35, 26, 0.96);
+  --fam-c-bg-active: rgba(181, 141, 82, 0.22);
+  --fam-c-border: rgba(74, 62, 47, 0.78);
+  --fam-c-border-hover: #c78f42;
+  --fam-c-ink: #9e907a;
+  --fam-c-ink-hover: #efe3cf;
 }
 
 .cockpit-shell,
@@ -989,11 +1076,13 @@ html[data-surface='cockpit'] #root {
   flex-direction: column;
   background: var(--bg-1);
   min-height: 0;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 15;
 }
 
 .cockpit-shell .river-header {
-  height: 28px;
+  height: 30px;
   padding: 0 10px;
   border-bottom: 1px solid var(--line-0);
   display: flex;
@@ -1001,7 +1090,9 @@ html[data-surface='cockpit'] #root {
   justify-content: space-between;
   gap: 8px;
   flex-shrink: 0;
-  overflow: hidden;
+  overflow: visible;
+  position: relative;
+  z-index: 16;
 }
 
 .cockpit-shell .river-header-left {
@@ -1010,7 +1101,7 @@ html[data-surface='cockpit'] #root {
   gap: 8px;
   min-width: 0;
   flex: 1 1 auto;
-  overflow: hidden;
+  overflow: visible;
 }
 
 .cockpit-shell .river-tabs {
@@ -1116,10 +1207,7 @@ html[data-surface='cockpit'] #root {
   background: var(--sacred-red);
 }
 .cockpit-shell .pulse-scrub-hint {
-  padding: 0 5px;
-  border-radius: 3px;
-  border: 1px solid var(--line-1);
-  color: var(--ink-2);
+  color: var(--fam-b-ink-label);
   font-size: 9px;
 }
 .cockpit-shell .pulse-legend-scrub {
@@ -1148,8 +1236,13 @@ html[data-surface='cockpit'] #root {
   flex: 1;
   min-height: 36px;
   width: 100%;
-  cursor: crosshair;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
   overflow: hidden;
+}
+.cockpit-shell .pulse-plot-area.is-dragging {
+  cursor: grabbing;
 }
 
 .cockpit-shell .pulse-svg {
@@ -2505,66 +2598,19 @@ html[data-surface='cockpit'] #root {
    TRIPARTITE FLOW, WORKSTREAMS, CREW WATCHLIST & RESPONSIVE FIT
    ========================================================================= */
 
-@media (max-width: 1500px) {
+/* Responsive TopBar fit ONLY for compact viewports (<1220px); 1440x900 stays crisp 11px */
+@media (max-width: 1220px) {
   .cockpit-shell .topbar {
-    gap: 4px;
-    padding: 0 6px;
-  }
-  .cockpit-shell .brand-block {
-    gap: 4px;
-  }
-  .cockpit-shell .posture-pill {
-    padding: 1.5px 4.5px;
-    font-size: 9px;
-  }
-  .cockpit-shell .site-nav-group {
-    padding-left: 4px;
-  }
-  .cockpit-shell .site-nav-btn {
-    padding: 2px 4.5px;
-    font-size: 9px;
+    gap: 5px;
+    padding: 0 8px;
   }
   .cockpit-shell .acetate-bar {
-    gap: 2px;
-  }
-  .cockpit-shell .bar-divider {
-    margin: 0 2px;
+    gap: 3px;
   }
   .cockpit-shell .drape-btn,
   .cockpit-shell .overlay-btn {
-    gap: 3px;
-    padding: 2px 4.5px;
-    font-size: 9.5px;
-  }
-  .cockpit-shell .drape-btn kbd,
-  .cockpit-shell .overlay-btn kbd {
-    padding: 0 3px;
-    font-size: 9px;
-  }
-  .cockpit-shell .topbar-right {
-    gap: 4px;
-  }
-  .cockpit-shell .telemetry-readout {
-    gap: 4px;
-    font-size: 9px;
-  }
-  .cockpit-shell .t-item {
-    gap: 2px;
-  }
-  .cockpit-shell .t-lbl {
-    font-size: 8.5px;
-    letter-spacing: 0.04em;
-  }
-  .cockpit-shell .instrument-pill {
-    padding: 1.5px 4px;
-    gap: 2px;
-  }
-  .cockpit-shell .ctrl-group {
-    gap: 3px;
-  }
-  .cockpit-shell .ctrl-btn {
-    padding: 2px 5px;
-    font-size: 9.5px;
+    padding: 4px 6px;
+    font-size: 10px;
   }
 }
 
@@ -2880,6 +2926,9 @@ html[data-surface='cockpit'] #root {
 .cockpit-shell[data-obs='true'] .stage-overlay-tr,
 .cockpit-shell[data-obs='true'] .stage-floating-dock,
 .cockpit-shell[data-obs='true'] .stage-timeshift-banner,
+.cockpit-shell[data-obs='true'] .active-filter-chip,
+.cockpit-shell[data-obs='true'] .trace-ribbon,
+.cockpit-shell[data-obs='true'] .peak-glance-card,
 .cockpit-shell[data-obs='true'] .info-pop-wrap,
 .cockpit-shell[data-obs='true'] .filter-group,
 .cockpit-shell[data-obs='true'] .drill-breadcrumb {
@@ -3064,32 +3113,65 @@ html[data-surface='cockpit'] #root {
 
 .cockpit-shell .stage-timeshift-banner {
   position: absolute;
-  top: 40px;
+  top: 6px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 8;
+  z-index: 10;
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  max-width: calc(100% - 360px);
-  padding: 5px 10px;
+  gap: 8px;
+  max-width: calc(100% - 340px);
+  padding: 3px 9px;
   border-radius: 6px;
   background: rgba(7, 15, 28, 0.92);
   border: 1px solid rgba(56, 189, 248, 0.60);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
   backdrop-filter: blur(8px);
-  font-size: 11.5px;
+  font-size: 11px;
+  line-height: 1.25;
   color: #e7effa;
 }
 
+.cockpit-shell .stage-timeshift-banner .ui-fam-a {
+  padding: 2px 8px;
+  font-size: 10px;
+}
+
+.cockpit-shell[data-theme='light'] .stage-timeshift-banner {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(30, 126, 163, 0.55);
+  color: var(--ink-0);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.14);
+}
+
 .cockpit-shell .timeshift-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 9.5px;
   font-weight: 700;
-  padding: 2px 6px;
+  padding: 1.5px 6px;
   border-radius: 3px;
   background: rgba(56, 189, 248, 0.18);
   color: #67d3ea;
   white-space: nowrap;
+}
+
+.cockpit-shell .rewind-icon-svg {
+  width: 11px;
+  height: 11px;
+  flex-shrink: 0;
+  display: inline-block;
+}
+
+.cockpit-shell .float-pill-label-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cockpit-shell[data-theme='light'] .timeshift-tag {
+  color: var(--cyan);
 }
 
 .cockpit-shell .timeshift-text {
@@ -3100,20 +3182,26 @@ html[data-surface='cockpit'] #root {
 
 .cockpit-shell .stage-floating-dock {
   position: absolute;
-  bottom: 42px;
+  bottom: 14px;
   left: 50%;
   transform: translateX(-50%);
-  z-index: 9;
+  z-index: 10;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
+  gap: 7px;
+  padding: 5px 7px;
   border-radius: 10px;
   background: rgba(7, 13, 23, 0.88);
-  border: 1px solid rgba(52, 76, 110, 0.85);
+  border: 1px solid rgba(52, 76, 110, 0.82);
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(10px);
   max-width: calc(100% - 28px);
+}
+
+.cockpit-shell[data-theme='light'] .stage-floating-dock {
+  background: rgba(255, 255, 255, 0.92);
+  border-color: rgba(184, 199, 220, 0.95);
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
 }
 
 .cockpit-shell .float-pill {
@@ -3242,102 +3330,819 @@ html[data-surface='cockpit'] #root {
   color: var(--ink-0);
 }
 
-/* Inline (i) Contextual Visual Decoder Popover */
+/* =========================================================================
+   v2.0 THREE-FAMILY ZERO-WORD VISUAL AFFORDANCE CLASSES
+   ========================================================================= */
+
+/* FAMILY A: Clickable Actions, Lenses & Menus (bordered, elevated, pointer) */
+.cockpit-shell .ui-fam-a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: var(--fam-a-radius);
+  border: 1px solid var(--fam-a-border);
+  background: var(--fam-a-bg);
+  color: var(--fam-a-ink);
+  box-shadow: var(--fam-a-shadow);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 120ms ease,
+    border-color 120ms ease,
+    color 120ms ease,
+    box-shadow 120ms ease,
+    transform 120ms ease;
+}
+.cockpit-shell .ui-fam-a:hover:not(:disabled) {
+  border-color: var(--fam-a-border-hover);
+  background: var(--fam-a-bg-hover);
+  color: var(--fam-a-ink-hover);
+  box-shadow: var(--fam-a-shadow-hover);
+}
+.cockpit-shell .ui-fam-a:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+.cockpit-shell .ui-fam-a.is-active,
+.cockpit-shell .ui-fam-a.is-primary {
+  background: var(--fam-a-bg-active);
+  border-color: var(--fam-a-border-active);
+  color: var(--fam-a-ink-active);
+}
+.cockpit-shell .ui-fam-a.is-warn {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--amber);
+}
+/* Sacred Red strictly for real breaches, active faults, or OTLP errors */
+.cockpit-shell .ui-fam-a.is-sacred {
+  background: var(--sacred-red-soft);
+  border-color: var(--sacred-red);
+  color: #fca5a5;
+  box-shadow: 0 0 12px rgba(229, 72, 77, 0.22);
+}
+.cockpit-shell .ui-fam-a.is-sacred:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.26);
+  border-color: #f87171;
+  color: #ffffff;
+  box-shadow: 0 2px 14px rgba(229, 72, 77, 0.34);
+}
+.cockpit-shell[data-theme='light'] .ui-fam-a.is-sacred {
+  color: #b91c1c;
+  background: rgba(229, 72, 77, 0.12);
+}
+.cockpit-shell[data-theme='light'] .ui-fam-a.is-sacred:hover:not(:disabled) {
+  background: rgba(229, 72, 77, 0.20);
+  color: #991b1b;
+}
+
+.cockpit-shell .ui-fam-a-menu-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.cockpit-shell .ui-fam-a-menu {
+  gap: 5px;
+}
+.cockpit-shell .menu-caret {
+  font-size: 9px;
+  opacity: 0.78;
+}
+.cockpit-shell .more-filter-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 6px var(--cyan);
+}
+
+.cockpit-shell .ui-fam-a-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 115;
+  min-width: 224px;
+  padding: 6px;
+  border-radius: 7px;
+  background: rgba(10, 16, 26, 0.98);
+  border: 1px solid var(--fam-a-border);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cockpit-shell .ui-fam-a-dropdown.is-left {
+  left: 0;
+  right: auto;
+}
+.cockpit-shell .ui-fam-a-dropdown.is-right {
+  right: 0;
+  left: auto;
+}
+.cockpit-shell .ui-fam-a-dropdown.is-up {
+  top: auto;
+  bottom: calc(100% + 6px);
+}
+.cockpit-shell[data-theme='light'] .ui-fam-a-dropdown {
+  background: rgba(255, 255, 255, 0.98);
+  border-color: var(--line-1);
+  box-shadow: 0 14px 36px rgba(15, 23, 42, 0.18);
+}
+.cockpit-shell[data-mode='3am'] .ui-fam-a-dropdown {
+  background: rgba(16, 13, 10, 0.98);
+}
+
+.cockpit-shell .ui-fam-a-drop-section {
+  padding: 3px 7px 2px;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+.cockpit-shell .ui-fam-a-drop-divider {
+  height: 1px;
+  margin: 3px 2px;
+  background: var(--line-0);
+}
+.cockpit-shell .ui-fam-a-menuitem {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-0);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 110ms, border-color 110ms, color 110ms;
+}
+.cockpit-shell .ui-fam-a-menuitem:hover:not(:disabled) {
+  background: var(--fam-a-bg-hover);
+  border-color: var(--fam-a-border-hover);
+  color: var(--fam-a-ink-hover);
+}
+.cockpit-shell .ui-fam-a-menuitem.is-active {
+  background: var(--fam-a-bg-active);
+  border-color: var(--fam-a-border-active);
+  color: var(--fam-a-ink-active);
+}
+.cockpit-shell .ui-fam-a-menuitem.is-accent {
+  color: var(--cyan);
+}
+.cockpit-shell .ui-fam-a-menuitem.is-warn-item {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+  color: var(--amber);
+}
+.cockpit-shell .ui-fam-a-menuitem:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+.cockpit-shell .drop-meta {
+  font-size: 9.5px;
+  color: var(--ink-2);
+}
+
+.cockpit-shell .topbar-more-dropdown {
+  min-width: 248px;
+}
+.cockpit-shell .more-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px 4px 4px;
+}
+.cockpit-shell .more-filter-btn {
+  padding: 4px 6px;
+  font-size: 10.5px;
+}
+.cockpit-shell .more-reset-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* FAMILY B: Read-Only Telemetry Readouts (strictly borderless, flat, cursor: default + tooltip) */
+.cockpit-shell .ui-fam-b {
+  position: relative;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 4px;
+  border: none !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  cursor: default;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.cockpit-shell .ui-fam-b:hover {
+  transform: none !important;
+}
+.cockpit-shell .ui-fam-b-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--fam-b-ink-label);
+}
+.cockpit-shell .ui-fam-b-val {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--fam-b-ink-val);
+}
+.cockpit-shell .ui-fam-b-val.is-ok {
+  color: var(--emerald);
+}
+.cockpit-shell .ui-fam-b-val.is-amber {
+  color: var(--amber);
+}
+.cockpit-shell .ui-fam-b-val.is-cyan {
+  color: var(--cyan);
+}
+.cockpit-shell .ui-fam-b-led {
+  align-self: center;
+}
+
+/* Immediate Family-B hover tooltip (z-index: 120, never clipped by TopBar) */
+.cockpit-shell .ui-fam-b[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 0;
+  z-index: 120;
+  width: max-content;
+  max-width: 280px;
+  padding: 6px 9px;
+  border-radius: 5px;
+  background: var(--fam-b-tip-bg);
+  border: 1px solid var(--fam-b-tip-border);
+  color: var(--fam-b-tip-ink);
+  box-shadow: var(--fam-b-tip-shadow);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1.42;
+  white-space: normal;
+  text-align: left;
+  letter-spacing: 0;
+  text-transform: none;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 70ms ease, visibility 70ms ease;
+}
+.cockpit-shell .ui-fam-b.tip-right[data-tooltip]::after {
+  left: auto;
+  right: 0;
+}
+.cockpit-shell .ui-fam-b.tip-up[data-tooltip]::after {
+  top: auto;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+}
+.cockpit-shell .ui-fam-b[data-tooltip]:hover::after,
+.cockpit-shell .ui-fam-b[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* FAMILY C: Uniform Spatial, Sizing & Expand/Collapse Controls (22px top-right anchored) */
+.cockpit-shell .ui-fam-c-group {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.cockpit-shell .ui-fam-c {
+  min-width: var(--fam-c-size);
+  height: var(--fam-c-size);
+  padding: 0 6px;
+  border-radius: var(--fam-c-radius);
+  border: 1px solid var(--fam-c-border);
+  background: var(--fam-c-bg);
+  color: var(--fam-c-ink);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+.cockpit-shell .ui-fam-c:hover:not(:disabled) {
+  border-color: var(--fam-c-border-hover);
+  background: var(--fam-c-bg-hover);
+  color: var(--fam-c-ink-hover);
+}
+.cockpit-shell .ui-fam-c.is-active,
+.cockpit-shell .ui-fam-c.active {
+  background: var(--fam-c-bg-active);
+  border-color: var(--fam-c-border-hover);
+  color: var(--fam-c-ink-hover);
+}
+.cockpit-shell .ui-fam-c-close {
+  font-size: 13px;
+}
+.cockpit-shell .ui-fam-c-detent {
+  padding: 0 6px;
+}
+.cockpit-shell .ui-fam-c-info.is-dock-info {
+  height: 30px;
+  min-width: 30px;
+  border-radius: 7px;
+  padding: 0 8px;
+}
+
+/* =========================================================================
+   v2.0 SINGLE-HORIZON 48px TOPBAR REFINEMENTS (0px OVERFLOW AT 1440x900)
+   ========================================================================= */
+.cockpit-shell .topbar-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+.cockpit-shell .topbar .brand-block {
+  align-items: center;
+  gap: 7px;
+}
+.cockpit-shell .topbar .drape-btn,
+.cockpit-shell .topbar .overlay-btn {
+  padding: 5px 9px;
+  font-size: 11px;
+}
+.cockpit-shell .topbar .telemetry-readout {
+  gap: 10px;
+  margin-right: 4px;
+}
+.cockpit-shell .topbar-alerts-btn {
+  padding: 4px 9px;
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+}
+.cockpit-shell .river-tabs .river-tab-btn {
+  padding: 2.5px 8px;
+  font-size: 10px;
+  height: 22px;
+}
+.cockpit-shell .river-more-dropdown {
+  min-width: 170px;
+}
+
+/* =========================================================================
+   v2.0 ACTIVE FILTER CHIP, TIER 1 TRACE RIBBON & PEAK GLANCE CARD
+   ========================================================================= */
+.cockpit-shell .active-filter-chip {
+  position: absolute;
+  top: 10px;
+  left: 12px;
+  z-index: 10;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 5px 3px 9px;
+  border-radius: 6px;
+  background: rgba(7, 14, 24, 0.90);
+  border: 1px solid rgba(56, 163, 199, 0.55);
+  color: #e7effa;
+  font-size: 10.5px;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+.cockpit-shell[data-theme='light'] .active-filter-chip {
+  background: rgba(255, 255, 255, 0.95);
+  color: var(--ink-0);
+  border-color: var(--cyan);
+}
+
+.cockpit-shell .trace-theatre-meta {
+  font-size: 10px;
+  color: var(--ink-1);
+}
+
+/* Tier 0 Command Dock refinements */
+.cockpit-shell .stage-floating-dock .float-pill {
+  height: 30px;
+  padding: 0 11px;
+  font-size: 11px;
+}
+.cockpit-shell .stage-floating-dock .float-pill:hover {
+  transform: translateY(-1px);
+}
+.cockpit-shell .float-pill-sep {
+  opacity: 0.45;
+}
+.cockpit-shell[data-theme='light'] .float-pill-route {
+  color: var(--ink-0);
+}
+.cockpit-shell[data-theme='light'] .float-pill-kicker {
+  color: var(--emerald);
+}
+.cockpit-shell[data-theme='light'] .float-pill-trace {
+  background: rgba(236, 253, 245, 0.95);
+  border-color: rgba(30, 135, 96, 0.48);
+}
+.cockpit-shell[data-theme='light'] .float-pill-trace.is-error {
+  background: rgba(254, 242, 242, 0.96);
+  border-color: var(--sacred-red);
+}
+.cockpit-shell[data-theme='light'] .float-pill-trace.is-error .float-pill-kicker {
+  color: #b91c1c;
+}
+
+/* TIER 1A: FLOATING TRACE RIBBON (bottom-center, ~85% map open, zero canvas resize) */
+.cockpit-shell .trace-ribbon {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 12;
+  width: min(780px, calc(100% - 28px));
+  padding: 8px 11px 7px;
+  border-radius: 9px;
+  background: rgba(8, 14, 25, 0.93);
+  border: 1px solid rgba(56, 163, 199, 0.54);
+  border-left: 3px solid var(--cyan);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cockpit-shell .trace-ribbon.is-error {
+  border-color: rgba(229, 72, 77, 0.65);
+  border-left-color: var(--sacred-red);
+}
+.cockpit-shell[data-theme='light'] .trace-ribbon {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(30, 126, 163, 0.48);
+  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.16);
+}
+.cockpit-shell[data-mode='3am'] .trace-ribbon {
+  background: rgba(15, 13, 10, 0.95);
+  border-color: rgba(181, 141, 82, 0.52);
+  border-left-color: var(--amber);
+}
+
+.cockpit-shell .trace-ribbon-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.cockpit-shell .trace-ribbon-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.cockpit-shell .trace-ribbon-btn {
+  height: 24px;
+  min-width: 26px;
+  padding: 0 7px;
+  font-size: 10.5px;
+}
+.cockpit-shell .trace-ribbon-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+.cockpit-shell .trace-ribbon-route {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.cockpit-shell .trace-ribbon-origin {
+  color: var(--amber);
+  font-weight: 600;
+}
+.cockpit-shell .trace-ribbon-arrow {
+  color: var(--ink-2);
+}
+.cockpit-shell .trace-ribbon-dest {
+  color: var(--ink-0);
+  font-weight: 700;
+}
+.cockpit-shell .trace-ribbon-dest.is-sacred {
+  color: var(--sacred-red);
+}
+
+.cockpit-shell .trace-ribbon-scrubber {
+  padding: 5px 0;
+  cursor: ew-resize;
+  touch-action: none;
+  user-select: none;
+}
+.cockpit-shell .trace-ribbon-track {
+  position: relative;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--bg-3);
+}
+.cockpit-shell .trace-ribbon-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--amber), var(--cyan));
+}
+.cockpit-shell .trace-ribbon-err-tick {
+  position: absolute;
+  top: -2px;
+  width: 2px;
+  height: 8px;
+  border-radius: 1px;
+  background: var(--sacred-red);
+  transform: translateX(-50%);
+}
+.cockpit-shell .trace-ribbon-thumb {
+  position: absolute;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #67d3ea;
+  border: 2px solid var(--bg-0);
+  box-shadow: 0 0 8px rgba(103, 211, 234, 0.72);
+  transform: translate(-50%, -50%);
+}
+
+.cockpit-shell .trace-ribbon-why {
+  font-size: 11px;
+  color: var(--ink-1);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* TIER 1B: FLOATING PEAK GLANCE CARD (top-right, ~85% map open, zero canvas resize) */
+.cockpit-shell .peak-glance-card {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 12;
+  width: 328px;
+  max-width: calc(100% - 28px);
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(8, 14, 25, 0.93);
+  border: 1px solid rgba(56, 163, 199, 0.50);
+  border-top: 2.5px solid var(--cyan);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.58);
+  backdrop-filter: blur(12px);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cockpit-shell .peak-glance-card.is-critical {
+  border-color: rgba(229, 72, 77, 0.62);
+  border-top-color: var(--sacred-red);
+}
+.cockpit-shell[data-theme='light'] .peak-glance-card {
+  background: rgba(255, 255, 255, 0.96);
+  border-color: rgba(184, 199, 220, 0.95);
+  border-top-color: var(--cyan);
+  box-shadow: 0 14px 34px rgba(15, 23, 42, 0.16);
+}
+.cockpit-shell[data-theme='light'] .peak-glance-card.is-critical {
+  border-top-color: var(--sacred-red);
+}
+.cockpit-shell[data-mode='3am'] .peak-glance-card {
+  background: rgba(15, 13, 10, 0.95);
+}
+
+.cockpit-shell .peak-glance-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cockpit-shell .peak-glance-identity {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.cockpit-shell .peak-glance-name {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--ink-0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cockpit-shell .peak-glance-subrow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.cockpit-shell .peak-glance-slug {
+  font-size: 10px;
+  color: var(--ink-2);
+}
+.cockpit-shell .peak-glance-zone {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 1px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--line-1);
+}
+.cockpit-shell .peak-glance-health {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.cockpit-shell .peak-glance-summary {
+  font-size: 11px;
+  color: var(--ink-1);
+  line-height: 1.38;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding-top: 2px;
+}
+.cockpit-shell .peak-glance-summary.is-sacred {
+  color: #fca5a5;
+  font-weight: 600;
+}
+.cockpit-shell[data-theme='light'] .peak-glance-summary.is-sacred {
+  color: #b91c1c;
+}
+.cockpit-shell .peak-glance-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 5px;
+  border-top: 1px solid var(--line-0);
+}
+.cockpit-shell .peak-glance-action-btn {
+  padding: 2px 7px;
+  font-size: 10px;
+}
+
+/* Flat non-interactive static stat honesty (no fake-button hover) */
+.cockpit-shell .pile-stat,
+.cockpit-shell .pile-stat.is-flat-metric,
+.cockpit-shell .pilot-row.is-static {
+  cursor: default;
+  box-shadow: none;
+}
+.cockpit-shell .pile-stat.is-flat-metric {
+  background: transparent;
+  border-color: transparent;
+  border-top: 1px solid var(--line-0);
+  border-radius: 0;
+  padding: 5px 2px 2px;
+}
+.cockpit-shell .pile-stat.is-flat-metric.is-focused {
+  border-top-color: var(--cyan);
+  background: var(--cyan-soft);
+  border-radius: 4px;
+}
+.cockpit-shell .pile-stat.is-flat-metric.is-breach {
+  border-top-color: var(--sacred-red);
+}
+.cockpit-shell .pilot-row.is-static:hover {
+  border-color: var(--line-0);
+  background: var(--bg-0);
+}
+
+/* =========================================================================
+   v2.0 PHYSICAL TIME-MACHINE PULSE FADER HANDLE
+   ========================================================================= */
+.cockpit-shell .pulse-fader-handle {
+  position: absolute;
+  top: 2px;
+  bottom: 4px;
+  width: 14px;
+  transform: translateX(-50%);
+  z-index: 4;
+  cursor: ew-resize;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.cockpit-shell .pulse-fader-grip {
+  width: 12px;
+  height: 16px;
+  border-radius: 3px;
+  background: rgba(12, 27, 42, 0.96);
+  border: 1.5px solid #67d3ea;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  position: relative;
+  transition: transform 100ms ease, box-shadow 100ms ease;
+}
+.cockpit-shell .pulse-fader-grip::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 50%;
+  width: 2px;
+  transform: translateX(-50%);
+  background: #67d3ea;
+  border-radius: 1px;
+}
+.cockpit-shell .pulse-fader-handle.is-dragging .pulse-fader-grip {
+  transform: scale(1.16);
+  box-shadow: 0 0 16px rgba(103, 211, 234, 0.85);
+}
+.cockpit-shell[data-theme='light'] .pulse-fader-grip {
+  background: #ffffff;
+  border-color: var(--cyan);
+}
+.cockpit-shell[data-theme='light'] .pulse-fader-grip::before {
+  background: var(--cyan);
+}
+
+/* =========================================================================
+   v2.0 GLANCE-FIRST (i) VISUAL DECODER POPOVER (max 340px, 0 scrollbars default)
+   ========================================================================= */
 .cockpit-shell .info-pop-wrap {
   position: relative;
   display: inline-flex;
   align-items: center;
-  z-index: 20;
-}
-
-.cockpit-shell .info-trigger-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(56, 189, 248, 0.42);
-  background: rgba(12, 26, 42, 0.92);
-  color: #b7ddf5;
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 120ms, border-color 120ms, color 120ms;
-}
-
-.cockpit-shell .info-trigger-btn.is-compact {
-  padding: 2px 6px;
-  font-size: 10px;
-  border-radius: 999px;
-}
-
-.cockpit-shell .info-trigger-btn:hover,
-.cockpit-shell .info-trigger-btn.is-open {
-  background: var(--cyan-soft);
-  border-color: var(--cyan);
-  color: var(--ink-0);
 }
 
 .cockpit-shell .info-glyph {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 14px;
-  height: 14px;
+  width: 13px;
+  height: 13px;
   border-radius: 50%;
   border: 1px solid currentColor;
   font-style: italic;
   font-weight: 700;
-  font-size: 9.5px;
+  font-size: 9px;
   line-height: 1;
 }
 
 .cockpit-shell .info-pop-panel {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  width: min(410px, calc(100vw - 32px));
-  max-height: min(680px, calc(100vh - 82px));
-  overflow-y: auto;
-  z-index: 80;
-  background: rgba(9, 15, 25, 0.97);
-  border: 1px solid rgba(56, 189, 248, 0.62);
+  width: min(340px, calc(100vw - 24px));
+  overflow: visible;
+  z-index: 130;
+  background: rgba(9, 15, 25, 0.98);
+  border: 1px solid rgba(56, 189, 248, 0.58);
   border-left: 3px solid var(--cyan);
   border-radius: 8px;
-  padding: 10px 13px;
+  padding: 10px 12px;
   box-shadow: 0 18px 46px rgba(0, 0, 0, 0.68);
   backdrop-filter: blur(12px);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 7px;
   text-align: left;
   white-space: normal;
   font-family: var(--font-sans);
   color: var(--ink-0);
 }
-
-.cockpit-shell .info-pop-panel.align-left {
-  left: 0;
-  right: auto;
+.cockpit-shell .info-pop-panel.is-expanded {
+  overflow-y: auto;
 }
-.cockpit-shell .info-pop-panel.align-up-left {
-  top: auto;
-  bottom: calc(100% + 8px);
-  left: 0;
-  right: auto;
-}
-.cockpit-shell .info-pop-panel.align-up-right {
-  top: auto;
-  bottom: calc(100% + 8px);
-  right: 0;
-  left: auto;
-}
-
 .cockpit-shell[data-theme='light'] .info-pop-panel {
   background: rgba(255, 255, 255, 0.98);
+  border-color: rgba(30, 126, 163, 0.52);
   box-shadow: 0 16px 40px rgba(15, 23, 42, 0.18);
+}
+.cockpit-shell[data-mode='3am'] .info-pop-panel {
+  background: rgba(15, 13, 10, 0.98);
+  border-color: rgba(199, 143, 66, 0.55);
+  border-left-color: var(--amber);
 }
 
 .cockpit-shell .info-pop-head {
@@ -3346,77 +4151,95 @@ html[data-surface='cockpit'] #root {
   justify-content: space-between;
   gap: 8px;
 }
-
 .cockpit-shell .info-pop-eyebrow {
   font-size: 9.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--cyan);
 }
-
-.cockpit-shell .info-pop-close {
-  border: 1px solid var(--line-1);
-  background: transparent;
-  color: var(--ink-1);
-  border-radius: 4px;
-  width: 22px;
-  height: 22px;
-  cursor: pointer;
-}
-
 .cockpit-shell .info-pop-title {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
+  line-height: 1.28;
   color: var(--ink-0);
 }
 
-.cockpit-shell .info-pop-lead {
+.cockpit-shell .info-pop-glance-list {
   margin: 0;
-  font-size: 11.5px;
-  color: var(--ink-0);
-  line-height: 1.48;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-
-.cockpit-shell .info-pop-why {
+.cockpit-shell .info-pop-glance-row {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5px;
+}
+.cockpit-shell .info-pop-glance-row dt {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+.cockpit-shell .info-pop-glance-row dd {
   margin: 0;
   font-size: 11px;
-  color: var(--ink-1);
-  line-height: 1.46;
+  line-height: 1.38;
+  color: var(--ink-0);
+}
+
+.cockpit-shell .info-pop-foldout {
+  border-top: 1px solid var(--line-0);
+  padding-top: 6px;
+}
+.cockpit-shell .info-pop-foldout-summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--cyan);
+  cursor: pointer;
+  user-select: none;
+}
+.cockpit-shell .info-pop-foldout-summary::-webkit-details-marker {
+  display: none;
+}
+.cockpit-shell .info-pop-foldout-summary:hover {
+  color: var(--ink-0);
+}
+.cockpit-shell .info-foldout-caret {
+  font-size: 10px;
+  width: 10px;
+  display: inline-block;
+}
+.cockpit-shell .info-pop-foldout-body {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 7px;
 }
 
 .cockpit-shell .info-pop-section {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  padding-top: 4px;
-  border-top: 1px solid var(--line-0);
 }
-
 .cockpit-shell .info-pop-subhead {
   font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--ink-2);
 }
-
-.cockpit-shell .info-pop-list {
-  margin: 0;
-  padding-left: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-  font-size: 11px;
-  color: var(--ink-1);
-  line-height: 1.42;
-}
-
 .cockpit-shell .info-pop-config-grid {
   display: flex;
   flex-direction: column;
   gap: 3px;
 }
-
 .cockpit-shell .info-pop-cfg-row {
   display: flex;
   align-items: center;
@@ -3427,12 +4250,10 @@ html[data-surface='cockpit'] #root {
   border-radius: 4px;
   background: var(--bg-2);
 }
-
 .cockpit-shell .info-pop-cfg-val {
   color: var(--cyan);
   font-weight: 700;
 }
-
 .cockpit-shell .info-pop-prompt-box {
   display: flex;
   flex-direction: column;
@@ -3442,15 +4263,17 @@ html[data-surface='cockpit'] #root {
   background: var(--bg-0);
   border: 1px solid var(--line-1);
 }
-
 .cockpit-shell .info-pop-prompt-text {
   margin: 0;
   font-family: var(--font-mono);
   font-size: 10px;
-  line-height: 1.42;
+  line-height: 1.4;
   color: var(--ink-1);
 }
-
+.cockpit-shell .info-pop-copy-btn {
+  width: 100%;
+  font-size: 10px;
+}
 .cockpit-shell .info-pop-footer {
   display: flex;
   flex-wrap: wrap;
@@ -3460,27 +4283,18 @@ html[data-surface='cockpit'] #root {
   padding-top: 6px;
   border-top: 1px solid var(--line-0);
 }
-
 .cockpit-shell .info-pop-repo-links {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
-
 .cockpit-shell .info-pop-link {
   font-size: 10px;
   color: var(--cyan);
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-
 .cockpit-shell .info-pop-guide-btn {
-  border: 1px solid var(--cyan);
-  background: var(--cyan-soft);
-  color: var(--ink-0);
-  border-radius: 4px;
-  padding: 3px 8px;
   font-size: 10px;
-  font-weight: 600;
-  cursor: pointer;
+  padding: 3px 8px;
 }

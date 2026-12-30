@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { DemoTimelineManifest, HudState, RiverDetent } from '../../types';
 
 export interface PulseScrubReadout {
@@ -16,6 +16,7 @@ interface PulseWaveformProps {
   selectedRepoId: string | null;
   onSelectDay?: (dayIndex: number) => void;
   onHoverDay?: (dayIndex: number | null) => void;
+  onHoverRepo?: (repoId: string | null) => void;
   onFocusRepo: (repoId: string) => void;
   onScrubChange?: (readout: PulseScrubReadout | null) => void;
 }
@@ -135,24 +136,25 @@ export function PulseWaveform({
   selectedRepoId,
   onSelectDay,
   onHoverDay,
+  onHoverRepo,
   onFocusRepo,
   onScrubChange,
 }: PulseWaveformProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null);
+  const [isDragging, setIsDragging] = useState<boolean>(false);
+  const draggingRef = useRef<boolean>(false);
+  const lastDraggedDayRef = useRef<number | null>(null);
 
   const model = useMemo(() => {
     const points: PulsePoint[] = [];
     const isDemoTimeline = Boolean(demoManifest && demoManifest.days.length > 0);
 
     if (isDemoTimeline && demoManifest) {
-      // 14-day anonymized dataset -> 56 smooth sub-bins (4 per day: shoulder, peak, settle, valley)
-      // strictly anchored to each day's real dirtyFiles, otelSpans, traceHopCount & breach/fault counts.
       const days = demoManifest.days;
       const totalDays = days.length;
       const subPerDay = 4;
       const totalBins = totalDays * subPerDay;
 
-      // Per-day burst envelope weights that preserve true relative day magnitudes while breathing organically
       const envelopes = [0.22, 1.0, 0.52, 0.14];
       const otelEnv = [0.68, 0.96, 0.82, 0.62];
 
@@ -164,20 +166,26 @@ export function PulseWaveform({
         const secondaryMag = day.otelSpans + hopDelta * 0.6;
         const totalFaults = day.breachCount + day.activeFaultCount;
         const milestone = isMilestoneDay(day.headline);
+        const dayFocalRepo =
+          day.focusRepoId ?? state.portfolio.highestRiskRepoId ?? state.repos[0]?.id ?? null;
 
         for (let s = 0; s < subPerDay; s++) {
           const binIdx = dIdx * subPerDay + s;
           const x = ((binIdx + 0.5) / totalBins) * PAST_X;
           const isPeakSlot = s === 1;
           const isSecondSpike = s === 2 && totalFaults >= 3;
-          const faultVal = isPeakSlot ? totalFaults : isSecondSpike ? Math.max(1, day.activeFaultCount) : 0;
+          const faultVal = isPeakSlot
+            ? totalFaults
+            : isSecondSpike
+            ? Math.max(1, day.activeFaultCount)
+            : 0;
 
           const currentDirty = state.topography.totalDirtyFiles;
           const dirtyDiff = day.dirtyFiles - currentDirty;
           const deltaText =
             day.dayIndex === demoDayIndex
-              ? 'current 3D terrain'
-              : `${dirtyDiff > 0 ? `+${dirtyDiff}` : dirtyDiff} dirty vs now · click to morph 3D map ↗`;
+              ? 'live 3D frame'
+              : `${dirtyDiff > 0 ? `+${dirtyDiff}` : dirtyDiff}D vs active · drag to morph`;
 
           points.push({
             idx: binIdx,
@@ -188,11 +196,13 @@ export function PulseWaveform({
             milestone: isPeakSlot && milestone,
             milestoneTitle: `${day.dateLabel} · ${day.headline}`,
             dayIndex: day.dayIndex,
-            topRepoId: state.portfolio.highestRiskRepoId ?? state.repos[0]?.id ?? null,
-            label: `${day.dateLabel} · ${day.isoDate}`,
+            topRepoId: dayFocalRepo,
+            label: `${day.dateLabel}${dayFocalRepo ? ` · ${dayFocalRepo}` : ''}`,
             detail: `${day.headline} · ${day.dirtyFiles}D${
               totalFaults > 0
-                ? ` · ${day.breachCount} br${day.activeFaultCount > 0 ? `/${day.activeFaultCount} flt` : ''}`
+                ? ` · ${day.breachCount} br${
+                    day.activeFaultCount > 0 ? `/${day.activeFaultCount} flt` : ''
+                  }`
                 : ` · ${day.healthPct}%`
             } (${deltaText})`,
           });
@@ -295,7 +305,6 @@ export function PulseWaveform({
       if (!b.sampleLabel) b.sampleLabel = `${rid} · ${s.operation}`;
     }
 
-    // Active live faults always surface at NOW
     const liveFaultRepos = state.repos.filter(
       (r) => r.activeFaults.length > 0 || r.hasCriticalBreach || r.otel.errorCount > 0
     );
@@ -327,6 +336,13 @@ export function PulseWaveform({
           ? `-${Math.round(hoursAgo * 60)}m`
           : `-${hoursAgo.toFixed(1)}h`;
 
+      const resolvedRepo =
+        topRepo ??
+        liveFaultRepos[0]?.id ??
+        selectedRepoId ??
+        state.repos[0]?.id ??
+        null;
+
       points.push({
         idx: i,
         x: ((i + 0.5) / BINS) * PAST_X,
@@ -336,7 +352,7 @@ export function PulseWaveform({
         milestone: b.milestone,
         milestoneTitle: b.milestoneTitle,
         dayIndex: null,
-        topRepoId: topRepo ?? selectedRepoId ?? state.repos[0]?.id ?? null,
+        topRepoId: resolvedRepo,
         label: agoLabel,
         detail:
           b.commits + b.otel + b.faults > 0
@@ -412,40 +428,83 @@ export function PulseWaveform({
     return { x: targetDay * w, width: w };
   }, [model.mode, demoManifest, hoveredPoint, hoveredDayIndex]);
 
-  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    if (rect.width <= 0) return;
-    const fracX = clamp((e.clientX - rect.left) / rect.width, 0, 0.86);
+  const resolvePointAtClientX = (clientX: number, rect: DOMRect): PulsePoint | null => {
+    if (rect.width <= 0 || model.points.length === 0) return null;
+    const fracX = clamp((clientX - rect.left) / rect.width, 0, 0.86);
     const ratio = fracX / 0.86;
     const idx = clamp(Math.floor(ratio * model.points.length), 0, model.points.length - 1);
-    setHoverIdx(idx);
-    const pt = model.points[idx];
-    if (pt) {
-      if (model.mode === 'demo' && pt.dayIndex !== null) {
-        onHoverDay?.(pt.dayIndex);
+    return model.points[idx] ?? null;
+  };
+
+  const applyHoverPoint = (pt: PulsePoint | null) => {
+    if (!pt) return;
+    setHoverIdx(pt.idx);
+    if (model.mode === 'demo' && pt.dayIndex !== null) {
+      onHoverDay?.(pt.dayIndex);
+    }
+    onHoverRepo?.(pt.topRepoId ?? null);
+    onScrubChange?.({
+      label: pt.label,
+      detail: pt.detail,
+      isFault: pt.faults > 0,
+    });
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0) return;
+    if ((e.target as HTMLElement | null)?.closest('.pulse-diamond')) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pt = resolvePointAtClientX(e.clientX, rect);
+    if (!pt) return;
+
+    e.currentTarget.setPointerCapture(e.pointerId);
+    draggingRef.current = true;
+    setIsDragging(true);
+    applyHoverPoint(pt);
+
+    if (model.mode === 'demo' && pt.dayIndex !== null && onSelectDay) {
+      lastDraggedDayRef.current = pt.dayIndex;
+      onSelectDay(pt.dayIndex);
+    } else if (pt.topRepoId) {
+      onFocusRepo(pt.topRepoId);
+    }
+  };
+
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    const pt = resolvePointAtClientX(e.clientX, rect);
+    if (!pt) return;
+    applyHoverPoint(pt);
+
+    if (draggingRef.current && model.mode === 'demo' && pt.dayIndex !== null && onSelectDay) {
+      if (lastDraggedDayRef.current !== pt.dayIndex) {
+        lastDraggedDayRef.current = pt.dayIndex;
+        onSelectDay(pt.dayIndex);
       }
-      onScrubChange?.({
-        label: pt.label,
-        detail: pt.detail,
-        isFault: pt.faults > 0,
-      });
+    }
+  };
+
+  const finishDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    lastDraggedDayRef.current = null;
+    setIsDragging(false);
+    if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+      e.currentTarget.releasePointerCapture(e.pointerId);
     }
   };
 
   const handlePointerLeave = () => {
+    if (draggingRef.current) return;
     setHoverIdx(null);
     onHoverDay?.(null);
+    onHoverRepo?.(null);
     onScrubChange?.(null);
   };
 
-  const handleClick = () => {
-    if (!hoveredPoint) return;
-    if (model.mode === 'demo' && hoveredPoint.dayIndex !== null && onSelectDay) {
-      onSelectDay(hoveredPoint.dayIndex);
-    } else if (hoveredPoint.topRepoId) {
-      onFocusRepo(hoveredPoint.topRepoId);
-    }
-  };
+  const faderLeftPct =
+    model.activeDayX !== null ? (model.activeDayX / SVG_W) * 100 : (PAST_X / SVG_W) * 100;
 
   return (
     <div
@@ -453,12 +512,18 @@ export function PulseWaveform({
       data-testid="pulse-waveform"
     >
       <div
-        className="pulse-plot-area"
+        className={`pulse-plot-area ${isDragging ? 'is-dragging' : ''}`}
+        onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onPointerUp={finishDrag}
+        onPointerCancel={finishDrag}
         onPointerLeave={handlePointerLeave}
-        onClick={handleClick}
-        role="img"
-        aria-label="Activity River Pulse waveform line graph — hover to scrub, click to jump"
+        role="slider"
+        aria-label="Physical Time-Machine Pulse waveform — hover to light 3D peak beacon, click and drag to time-travel"
+        aria-valuemin={1}
+        aria-valuemax={demoManifest?.days.length ?? 14}
+        aria-valuenow={demoDayIndex + 1}
+        tabIndex={0}
       >
         <svg
           data-testid="river-timeline-svg"
@@ -617,7 +682,7 @@ export function PulseWaveform({
             />
           )}
 
-          {/* Active Day Playhead hairline (static 14-day mode) */}
+          {/* Active Day Playhead hairline */}
           {model.activeDayX !== null && (
             <line
               x1={model.activeDayX}
@@ -625,8 +690,8 @@ export function PulseWaveform({
               x2={model.activeDayX}
               y2={PLOT_BOTTOM}
               stroke="#67d3ea"
-              strokeOpacity="0.88"
-              strokeWidth="1.5"
+              strokeOpacity="0.92"
+              strokeWidth="1.6"
               vectorEffect="non-scaling-stroke"
             />
           )}
@@ -657,7 +722,18 @@ export function PulseWaveform({
           )}
         </svg>
 
-        {/* Emerald Milestone Diamonds positioned cleanly in percentage coordinates (no SVG aspect distortion) */}
+        {/* Tactile draggable cyan Time Fader Handle perched on the active day hairline */}
+        <div
+          className={`pulse-fader-handle ${isDragging ? 'is-dragging' : ''}`}
+          data-testid="pulse-fader-handle"
+          style={{ left: `${faderLeftPct.toFixed(2)}%` }}
+          title="Drag left or right to scrub 3D terrain across Days 01–14"
+          aria-hidden="true"
+        >
+          <span className="pulse-fader-grip" />
+        </div>
+
+        {/* Emerald Milestone Diamonds positioned cleanly in percentage coordinates */}
         {detent !== 'compact' &&
           primarySpline &&
           model.points.map((pt, i) => {
@@ -672,6 +748,7 @@ export function PulseWaveform({
                 style={{ left: `${leftPct.toFixed(2)}%`, top: `${topPct.toFixed(1)}%` }}
                 title={`[MILESTONE] ${pt.milestoneTitle}`}
                 aria-label={`Milestone: ${pt.milestoneTitle}`}
+                onMouseEnter={() => onHoverRepo?.(pt.topRepoId ?? null)}
                 onClick={(e) => {
                   e.stopPropagation();
                   if (model.mode === 'demo' && pt.dayIndex !== null && onSelectDay) {
@@ -687,12 +764,12 @@ export function PulseWaveform({
         {/* Top-left scale micro-badge */}
         <span className="pulse-scale-badge mono">{model.scaleCaption}</span>
 
-        {/* Live hover scrub floating tooltip */}
-        {hoveredPoint && (
+        {/* Live hover scrub floating tooltip (only when parent header does not already render onScrubChange) */}
+        {hoveredPoint && !onScrubChange && (
           <div
             className={`pulse-scrub-tip mono ${hoveredPoint.faults > 0 ? 'is-fault' : ''}`}
             style={{
-              left: `${clamp((hoveredPoint.x / SVG_W) * 100, 12, 74).toFixed(1)}%`,
+              left: `${clamp((hoveredPoint.x / SVG_W) * 100, 14, 74).toFixed(1)}%`,
             }}
           >
             <strong>{hoveredPoint.label}</strong>
@@ -701,7 +778,7 @@ export function PulseWaveform({
         )}
       </div>
 
-      {/* Live mode compact X-axis time ticks (in Demo mode, TimelineScrubber serves as the interactive 14-day axis) */}
+      {/* Live mode compact X-axis time ticks */}
       {model.mode === 'live' && detent !== 'compact' && (
         <div className="pulse-axis-row mono" aria-hidden="true">
           {model.axisTicks.map((tick) => (

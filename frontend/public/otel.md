@@ -1,6 +1,6 @@
 # HoloTopo · OpenTelemetry Standard Extension (`/otel`)
 
-> **Why OTel?** Zero proprietary agents, zero vendor SDK lock-in, zero explanation tax. HoloTopo embeds a native **OTLP/HTTP JSON** receiver (`POST /v1/traces`) in Python 3 stdlib backed by SQLite WAL so any existing OpenTelemetry SDK or `curl` smoke test immediately lights up 3D peaks and Key `6` Trace Theatre comet arcs.
+> **Why OTel?** Zero proprietary agents, zero vendor SDK lock-in, zero explanation tax. HoloTopo embeds a native **OTLP/HTTP JSON** receiver (`POST /v1/traces`) in Python 3 stdlib backed by SQLite WAL so any existing OpenTelemetry SDK or `curl` smoke test immediately lights up 3D peaks, Tier 0 multi-hop ambient ghost filaments, the Tier 1 Floating Trace Ribbon, and Key `6` Trace Theatre comet arcs.
 
 - Live 3D Trace Theatre Demo: https://steppe-integrations.github.io/holotopo/#/demo?trace=1&speed=2
 - Human B&W Spec Page: https://steppe-integrations.github.io/holotopo/#/otel
@@ -15,7 +15,7 @@ Point any OpenTelemetry SDK (Python, Node.js, Go, .NET, Rust) directly at HoloTo
 ```bash
 export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:8896
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
-export OTEL_SERVICE_NAME=trace-ingest
+export OTEL_SERVICE_NAME=acme-telemetry-bus
 ```
 
 ---
@@ -40,12 +40,12 @@ HoloTopo pins every incoming span to a 3D repository peak using the first matchi
 
 | Priority | OTLP Field / Attribute | Example Value | Mapped Repo Peak |
 | :--- | :--- | :--- | :--- |
-| **1** | Span or resource attribute `repo.id` | `"atlas-kernel"` | `atlas-kernel` |
-| **2** | Span or resource attribute `resource_key` | `"repo:org/trace-ingest/main"` | `trace-ingest` |
-| **3** | Resource attribute `service.name` | `"edge-gateway"` | `edge-gateway` |
+| **1** | Span or resource attribute `repo.id` | `"acme-orchestrator"` | `acme-orchestrator` |
+| **2** | Span or resource attribute `resource_key` | `"repo:acme/acme-telemetry-bus/main"` | `acme-telemetry-bus` |
+| **3** | Resource attribute `service.name` | `"acme-storefront"` | `acme-storefront` |
 | **4** | Unmatched service | `"external-worker"` | Stored & visible in OTel tab (`repoId: null`, zero guessed peak) |
 
-Parent/child spans sharing a `traceId` (`parentSpanId` -> `spanId`) across two repos render as glowing ballistic **Origin -> Destination** comet arcs in Key `6` **Trace Theatre**.
+Parent/child spans sharing a `traceId` (`parentSpanId` -> `spanId`) across two repos render as glowing ballistic **Origin -> Destination** comet arcs across Tier 0 ambient ghost filaments, the Tier 1 Floating Trace Ribbon, and Key `6` **Trace Theatre**.
 
 ---
 
@@ -59,8 +59,8 @@ curl -sS -X POST http://127.0.0.1:8896/v1/traces \
       {
         "resource": {
           "attributes": [
-            { "key": "service.name", "value": { "stringValue": "edge-gateway" } },
-            { "key": "repo.id", "value": { "stringValue": "edge-gateway" } }
+            { "key": "service.name", "value": { "stringValue": "acme-storefront" } },
+            { "key": "repo.id", "value": { "stringValue": "acme-storefront" } }
           ]
         },
         "scopeSpans": [{
@@ -77,8 +77,8 @@ curl -sS -X POST http://127.0.0.1:8896/v1/traces \
       {
         "resource": {
           "attributes": [
-            { "key": "service.name", "value": { "stringValue": "trace-ingest" } },
-            { "key": "repo.id", "value": { "stringValue": "trace-ingest" } }
+            { "key": "service.name", "value": { "stringValue": "acme-telemetry-bus" } },
+            { "key": "repo.id", "value": { "stringValue": "acme-telemetry-bus" } }
           ]
         },
         "scopeSpans": [{
@@ -103,7 +103,7 @@ Verify immediately:
 curl -s "http://127.0.0.1:8896/api/otel/traces?limit=10"
 ```
 
-Then press **`6`** in the cockpit (`http://127.0.0.1:8896/`) to watch the `edge-gateway -> trace-ingest` comet hop replay.
+Then click the glowing arc in the cockpit (`http://127.0.0.1:8896/`) for the Tier 1 Floating Trace Ribbon, or press **`6`** to watch the `acme-storefront -> acme-telemetry-bus` comet hop replay in full Trace Theatre.
 
 ---
 

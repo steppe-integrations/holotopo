@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import os
-import shutil
 import sqlite3
 import subprocess
 import sys
@@ -39,26 +38,32 @@ from backend.seed_sandbox import AUTHOR_EMAIL, AUTHOR_NAME, seed_sandbox
 from backend.server import create_server, inject_live_runtime_meta
 from backend.setup import run_setup
 
-EXPECTED_WEST_REPOS = {
-    "atlas-kernel",
-    "ledger-api",
-    "mesh-router",
-    "schema-guard",
-    "trace-ingest",
-    "policy-engine",
-    "edge-gateway",
+EXPECTED_PRODUCT_OFFERING = {
+    "acme-storefront",
+    "acme-billing-api",
+    "acme-public-sdk",
 }
-EXPECTED_EAST_REPOS = {
-    "shader-bench",
-    "synth-planner",
-    "drift-probe",
-    "vector-lab",
-    "pulse-sim",
-    "terrain-exp",
-    "graph-sketch",
-    "replay-forge",
-    "signal-weave",
+EXPECTED_PRODUCTION_LINE = {
+    "acme-orchestrator",
+    "acme-build-line",
+    "acme-qa-gate",
+    "acme-telemetry-bus",
 }
+EXPECTED_RND_LAB = {
+    "rnd-drift-probe",
+    "rnd-telemetry-v2",
+    "rnd-prompt-forge",
+    "rnd-model-bench",
+    "rnd-chaos-sim",
+}
+EXPECTED_CREATIVE_SPACE = {
+    "studio-shader-toy",
+    "studio-ui-sketch",
+    "studio-story-decks",
+    "studio-audio-synth",
+}
+EXPECTED_WEST_REPOS = EXPECTED_PRODUCT_OFFERING | EXPECTED_PRODUCTION_LINE
+EXPECTED_EAST_REPOS = EXPECTED_RND_LAB | EXPECTED_CREATIVE_SPACE
 EXPECTED_ALL_REPOS = EXPECTED_WEST_REPOS | EXPECTED_EAST_REPOS
 
 
@@ -149,9 +154,9 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
         self.assertEqual(code, HTTPStatus.OK, resp)
         return resp["state"]
 
-    def test_01_deterministic_16_repo_northwind_mesh_seeding_and_trace_ingest_unittest(self) -> None:
+    def test_01_deterministic_16_repo_acme_factory_seeding_and_telemetry_bus_unittest(self) -> None:
         summary = seed_sandbox(reset=True)
-        self.assertEqual(summary["estateName"], "Northwind Mesh")
+        self.assertEqual(summary["estateName"], "Acme Software Factory")
         self.assertEqual(summary["repoCount"], 16)
         self.assertEqual(set(summary["seededRepos"]), EXPECTED_ALL_REPOS)
         self.assertIsNotNone(summary["baselineSnapshot"])
@@ -159,26 +164,27 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
 
         # Verify synthetic author identity on seeded commits (no personal email).
         log_proc = _git_cmd(
-            SANDBOX_REPOS_ROOT / "trace-ingest", ["log", "-n", "1", "--format=%an <%ae>"]
+            SANDBOX_REPOS_ROOT / "acme-telemetry-bus",
+            ["log", "-n", "1", "--format=%an <%ae>"],
         )
         self.assertEqual(log_proc.stdout.strip(), f"{AUTHOR_NAME} <{AUTHOR_EMAIL}>")
 
         # Verify worktrees under sandbox/worktrees/
-        self.assertTrue((SANDBOX_WORKTREES_ROOT / "mesh-router-wt1").is_dir())
-        self.assertTrue((SANDBOX_WORKTREES_ROOT / "mesh-router-wt2").is_dir())
-        self.assertTrue((SANDBOX_WORKTREES_ROOT / "edge-gateway-wt1").is_dir())
+        self.assertTrue((SANDBOX_WORKTREES_ROOT / "acme-orchestrator-wt1").is_dir())
+        self.assertTrue((SANDBOX_WORKTREES_ROOT / "acme-orchestrator-wt2").is_dir())
+        self.assertTrue((SANDBOX_WORKTREES_ROOT / "acme-storefront-wt1").is_dir())
 
-        # Run trace-ingest's own real unittest suite.
+        # Run acme-telemetry-bus's own real unittest suite.
         test_proc = subprocess.run(
             [sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
-            cwd=str(SANDBOX_REPOS_ROOT / "trace-ingest"),
+            cwd=str(SANDBOX_REPOS_ROOT / "acme-telemetry-bus"),
             capture_output=True,
             text=True,
             check=False,
         )
         self.assertEqual(test_proc.returncode, 0, test_proc.stderr + test_proc.stdout)
 
-    def test_02_collector_spatial_topography_guardrails_ontology_and_modules(self) -> None:
+    def test_02_collector_4zone_topography_guardrails_ontology_and_modules(self) -> None:
         state = self._reset_sandbox()
 
         # Check /api/health exposes modules & version cleanly
@@ -220,14 +226,43 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
         self.assertEqual(state["portfolio"]["repoCount"], 16)
         self.assertEqual(state["topography"]["westCount"], 7)
         self.assertEqual(state["topography"]["eastCount"], 9)
-        self.assertEqual(state["topography"]["westLabel"], "GOVERNED CORE")
-        self.assertEqual(state["topography"]["eastLabel"], "EXPLORATORY R&D")
+        self.assertEqual(state["topography"]["westLabel"], "PRODUCTION & PRODUCT")
+        self.assertEqual(state["topography"]["eastLabel"], "R&D LAB & CREATIVE")
+        self.assertEqual(
+            state["topography"]["zoneCounts"],
+            {
+                "product_offering": 3,
+                "production_line": 4,
+                "rnd_lab": 5,
+                "creative_space": 4,
+            },
+        )
 
         repos_by_id = {r["id"]: r for r in state["repos"]}
         west_ids = {r["id"] for r in state["repos"] if r["governanceSide"] == "ontology"}
         east_ids = {r["id"] for r in state["repos"] if r["governanceSide"] != "ontology"}
         self.assertEqual(west_ids, EXPECTED_WEST_REPOS)
         self.assertEqual(east_ids, EXPECTED_EAST_REPOS)
+
+        # Verify exact 4-zone assignments & monotonic West->East X ordering
+        by_zone: dict[str, set[str]] = {}
+        for r in state["repos"]:
+            by_zone.setdefault(r["factoryZone"], set()).add(r["id"])
+        self.assertEqual(by_zone["product_offering"], EXPECTED_PRODUCT_OFFERING)
+        self.assertEqual(by_zone["production_line"], EXPECTED_PRODUCTION_LINE)
+        self.assertEqual(by_zone["rnd_lab"], EXPECTED_RND_LAB)
+        self.assertEqual(by_zone["creative_space"], EXPECTED_CREATIVE_SPACE)
+
+        max_po_x = max(repos_by_id[rid]["x"] for rid in EXPECTED_PRODUCT_OFFERING)
+        min_pl_x = min(repos_by_id[rid]["x"] for rid in EXPECTED_PRODUCTION_LINE)
+        max_pl_x = max(repos_by_id[rid]["x"] for rid in EXPECTED_PRODUCTION_LINE)
+        min_rl_x = min(repos_by_id[rid]["x"] for rid in EXPECTED_RND_LAB)
+        max_rl_x = max(repos_by_id[rid]["x"] for rid in EXPECTED_RND_LAB)
+        min_cs_x = min(repos_by_id[rid]["x"] for rid in EXPECTED_CREATIVE_SPACE)
+        self.assertLess(max_po_x, min_pl_x)
+        self.assertLess(max_pl_x, -1.0)
+        self.assertGreater(min_rl_x, 1.0)
+        self.assertLess(max_rl_x, min_cs_x)
 
         expected_repo_keys = {
             "id",
@@ -275,6 +310,8 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             "practiceEvidence",
             "governanceSide",
             "governanceMarkers",
+            "factoryZone",
+            "factoryZoneLabel",
             "x",
             "z",
             "elevation",
@@ -288,28 +325,35 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             "otel",
             "crew",
         }
+        zone_labels = {
+            "product_offering": "Product Offering",
+            "production_line": "Production Line",
+            "rnd_lab": "R&D Lab",
+            "creative_space": "Creative Space",
+        }
         for r in state["repos"]:
             self.assertEqual(set(r.keys()), expected_repo_keys)
+            self.assertEqual(r["factoryZoneLabel"], zone_labels[r["factoryZone"]])
             if r["governanceSide"] == "ontology":
                 self.assertLess(r["x"], -0.55)
             else:
                 self.assertGreater(r["x"], 0.55)
 
         # Key training repos
-        drift = repos_by_id["drift-probe"]
+        drift = repos_by_id["rnd-drift-probe"]
         self.assertTrue(drift["hasCriticalBreach"])
         self.assertGreaterEqual(drift["driftScore"], 90)
         hygiene = next(g for g in drift["guardrails"] if g["id"] == "hygiene_clean")
         self.assertFalse(hygiene["passed"])
 
-        atlas = repos_by_id["atlas-kernel"]
-        self.assertGreater(atlas["branchCount"], 3)
-        self.assertTrue(atlas["hasCriticalBreach"])
+        build_line = repos_by_id["acme-build-line"]
+        self.assertGreater(build_line["branchCount"], 3)
+        self.assertTrue(build_line["hasCriticalBreach"])
 
-        trace_ingest = repos_by_id["trace-ingest"]
-        self.assertEqual(trace_ingest["healthPct"], 100)
-        self.assertFalse(trace_ingest["hasCriticalBreach"])
-        self.assertLess(trace_ingest["driftScore"], 90)
+        telemetry_bus = repos_by_id["acme-telemetry-bus"]
+        self.assertEqual(telemetry_bus["healthPct"], 100)
+        self.assertFalse(telemetry_bus["hasCriticalBreach"])
+        self.assertLess(telemetry_bus["driftScore"], 90)
 
         # Assessment coverage across contracts, registry.json, app-registry.json
         self.assertGreaterEqual(state["assessmentSummary"]["totalContracts"], 1)
@@ -336,23 +380,25 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             self.assertEqual(len(collected["repos"]), 16)
             self.assertTrue(all(r["x"] != 0.0 for r in collected["repos"]))
 
-    def test_03_tfidf_similarity_and_replay_forge_copy_fork(self) -> None:
+    def test_03_tfidf_similarity_and_rnd_telemetry_v2_copy_fork(self) -> None:
         state = self._reset_sandbox()
         pairs = state["assessmentSummary"]["copyForkPairs"]
         match = next(
             (
                 p
                 for p in pairs
-                if {p["source"], p["target"]} == {"replay-forge", "trace-ingest"}
+                if {p["source"], p["target"]} == {"rnd-telemetry-v2", "acme-telemetry-bus"}
             ),
             None,
         )
-        self.assertIsNotNone(match, f"Expected replay-forge <-> trace-ingest copy-fork; got {pairs}")
+        self.assertIsNotNone(
+            match, f"Expected rnd-telemetry-v2 <-> acme-telemetry-bus copy-fork; got {pairs}"
+        )
         self.assertGreaterEqual(match["score"], 0.72)
 
         repos_by_id = {r["id"]: r for r in state["repos"]}
-        rf_forks = repos_by_id["replay-forge"]["assessment"]["copyForkOf"]
-        self.assertTrue(any(f["repoId"] == "trace-ingest" for f in rf_forks))
+        v2_forks = repos_by_id["rnd-telemetry-v2"]["assessment"]["copyForkOf"]
+        self.assertTrue(any(f["repoId"] == "acme-telemetry-bus" for f in v2_forks))
         self.assertTrue(len(state["similarityLinks"]) >= 1)
 
     def test_04_live_snapshot_and_delta_calculation(self) -> None:
@@ -364,7 +410,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             self.base_url,
             "/api/actions/selfcap-fix",
             method="POST",
-            body={"repoId": "policy-engine", "action": "add_ci_workflow"},
+            body={"repoId": "acme-qa-gate", "action": "add_ci_workflow"},
         )
         self.assertEqual(code, HTTPStatus.OK, fix_resp)
 
@@ -388,7 +434,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             self.base_url,
             "/api/actions/selfcap-fix",
             method="POST",
-            body={"repoId": "drift-probe", "action": "clean_venv_leak"},
+            body={"repoId": "rnd-drift-probe", "action": "clean_venv_leak"},
         )
         self.assertEqual(code, HTTPStatus.OK, r1)
 
@@ -396,14 +442,14 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             self.base_url,
             "/api/actions/selfcap-fix",
             method="POST",
-            body={"repoId": "atlas-kernel", "action": "prune_stale_branches"},
+            body={"repoId": "acme-build-line", "action": "prune_stale_branches"},
         )
         self.assertEqual(code, HTTPStatus.OK, r2)
 
         lap1_after = next(l for l in r2["state"]["laps"] if l["id"] == "lap-1")
         self.assertTrue(lap1_after["passed"], lap1_after)
         repos_by_id = {r["id"]: r for r in r2["state"]["repos"]}
-        self.assertLessEqual(repos_by_id["atlas-kernel"]["branchCount"], 3)
+        self.assertLessEqual(repos_by_id["acme-build-line"]["branchCount"], 3)
 
     def test_06_lap_2_fault_inject_refuse_and_fenced_resolve(self) -> None:
         self._reset_sandbox()
@@ -414,15 +460,15 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             method="POST",
             body={
                 "op": "inject",
-                "repoId": "trace-ingest",
+                "repoId": "acme-telemetry-bus",
                 "faultType": "stale_lease",
-                "rationale": "Simulated crashed ingest worker lease",
+                "rationale": "Simulated crashed telemetry collector worker lease",
             },
         )
         self.assertEqual(code, HTTPStatus.OK, inj)
-        ti = next(r for r in inj["state"]["repos"] if r["id"] == "trace-ingest")
-        self.assertEqual(ti["driftScore"], 98)
-        self.assertTrue(ti["hasCriticalBreach"])
+        tb = next(r for r in inj["state"]["repos"] if r["id"] == "acme-telemetry-bus")
+        self.assertEqual(tb["driftScore"], 98)
+        self.assertTrue(tb["hasCriticalBreach"])
 
         # Refuse resolve without workerStopped=True
         code, bad1 = _http_json(
@@ -431,7 +477,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             method="POST",
             body={
                 "op": "resolve",
-                "repoId": "trace-ingest",
+                "repoId": "acme-telemetry-bus",
                 "faultType": "stale_lease",
                 "workerStopped": False,
                 "rationale": "premature clear",
@@ -446,7 +492,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             method="POST",
             body={
                 "op": "resolve",
-                "repoId": "trace-ingest",
+                "repoId": "acme-telemetry-bus",
                 "faultType": "stale_lease",
                 "workerStopped": True,
                 "rationale": "   ",
@@ -461,7 +507,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             method="POST",
             body={
                 "op": "resolve",
-                "repoId": "trace-ingest",
+                "repoId": "acme-telemetry-bus",
                 "faultType": "stale_lease",
                 "workerStopped": True,
                 "rationale": "2026-12-30: confirmed worker process exited cleanly",
@@ -479,9 +525,9 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             "/api/verdicts",
             method="POST",
             body={
-                "repoId": "replay-forge",
+                "repoId": "rnd-telemetry-v2",
                 "action": "archive",
-                "rationale": "Superseded copy-fork of trace-ingest.",
+                "rationale": "Superseded copy-fork of acme-telemetry-bus.",
             },
         )
         self.assertEqual(code, HTTPStatus.OK, v1_resp)
@@ -502,7 +548,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             "/api/verdicts",
             method="POST",
             body={
-                "repoId": "replay-forge",
+                "repoId": "rnd-telemetry-v2",
                 "action": "consolidate",
                 "rationale": "Supersede with explicit lineage tag before archival.",
                 "supersedesId": v1_id,
@@ -547,23 +593,23 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             ("/api/snapshots", {"label": "blocked"}),
             (
                 "/api/verdicts",
-                {"repoId": "replay-forge", "action": "archive", "rationale": "blocked"},
+                {"repoId": "rnd-telemetry-v2", "action": "archive", "rationale": "blocked"},
             ),
             (
                 "/api/actions/selfcap-fix",
-                {"repoId": "drift-probe", "action": "clean_venv_leak"},
+                {"repoId": "rnd-drift-probe", "action": "clean_venv_leak"},
             ),
             (
                 "/api/actions/fault",
-                {"op": "inject", "repoId": "trace-ingest", "faultType": "stale_lease"},
+                {"op": "inject", "repoId": "acme-telemetry-bus", "faultType": "stale_lease"},
             ),
             ("/api/sandbox/reset", {}),
-            ("/api/quarantine/clone", {"repoId": "drift-probe"}),
+            ("/api/quarantine/clone", {"repoId": "rnd-drift-probe"}),
             (
                 "/api/quarantine/fix",
-                {"repoId": "drift-probe", "action": "clean_venv_leak"},
+                {"repoId": "rnd-drift-probe", "action": "clean_venv_leak"},
             ),
-            ("/api/quarantine/discard", {"repoId": "drift-probe"}),
+            ("/api/quarantine/discard", {"repoId": "rnd-drift-probe"}),
         ]
         for route, payload in mutating_cases:
             st, body = _http_json(self.base_url, route, method="POST", body=payload)
@@ -573,7 +619,7 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
 
         # Passive OTLP ingest remains allowed in 3 AM posture!
         otlp = build_otlp_payload(
-            service_name="trace-ingest",
+            service_name="acme-telemetry-bus",
             spans=[{"name": "passive.heartbeat", "durationMs": 2.5, "statusCode": "OK"}],
         )
         st_otel, body_otel = _http_json(self.base_url, "/v1/traces", method="POST", body=otlp)
@@ -602,7 +648,11 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             self.base_url,
             "/api/actions/selfcap-fix",
             method="POST",
-            body={"repoId": "drift-probe", "action": "clean_venv_leak", "targetPath": "../../outside"},
+            body={
+                "repoId": "rnd-drift-probe",
+                "action": "clean_venv_leak",
+                "targetPath": "../../outside",
+            },
         )
         self.assertEqual(code, HTTPStatus.FORBIDDEN, body)
 
@@ -647,6 +697,9 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
                 self.assertEqual(code, HTTPStatus.OK)
                 self.assertEqual(state["workspace"]["safetyTier"], "tier-a-readonly")
                 self.assertTrue(state["workspace"]["readOnlyExternal"])
+                # Sensible external fallback zone
+                self.assertEqual(state["repos"][0]["factoryZone"], "rnd_lab")
+                self.assertEqual(state["repos"][0]["factoryZoneLabel"], "R&D Lab")
 
                 # All direct mutations must return HTTP 403
                 for route, payload in (
@@ -712,24 +765,24 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
         root_span_id = "aa" * 8
         child_span_id = "bb" * 8
         payload = build_otlp_payload(
-            service_name="atlas-kernel-api",
+            service_name="acme-build-line-api",
             spans=[
                 {
                     "traceId": trace_id,
                     "spanId": root_span_id,
-                    "name": "kernel.dispatch",
+                    "name": "build.dispatch",
                     "durationMs": 14.5,
                     "statusCode": "OK",
-                    "attributes": {"repo.id": "atlas-kernel"},
+                    "attributes": {"repo.id": "acme-build-line"},
                 },
                 {
                     "traceId": trace_id,
                     "spanId": child_span_id,
                     "parentSpanId": root_span_id,
-                    "name": "gateway.forward",
+                    "name": "storefront.publish",
                     "durationMs": 42.0,
                     "statusCode": "ERROR",
-                    "attributes": {"repo.id": "edge-gateway"},
+                    "attributes": {"repo.id": "acme-storefront"},
                 },
             ],
         )
@@ -746,10 +799,10 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
 
         code, state = _http_json(self.base_url, "/api/state")
         self.assertEqual(code, HTTPStatus.OK)
-        eg = next(r for r in state["repos"] if r["id"] == "edge-gateway")
-        self.assertEqual(eg["otel"]["errorCount"], 1)
-        self.assertGreaterEqual(eg["driftScore"], 92)
-        self.assertTrue(eg["hasCriticalBreach"])
+        sf = next(r for r in state["repos"] if r["id"] == "acme-storefront")
+        self.assertEqual(sf["otel"]["errorCount"], 1)
+        self.assertGreaterEqual(sf["driftScore"], 92)
+        self.assertTrue(sf["hasCriticalBreach"])
 
     def test_13_progress_feed_disabled_live_mock_and_honest_offline(self) -> None:
         self._reset_sandbox()
@@ -762,43 +815,43 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
         self.assertEqual(disabled_pf["status"], "disabled")
         self.assertIsNone(disabled_pf["pct"])
 
-        # Spin up mock read-only progress JSON server
+        # Spin up mock read-only progress JSON server using Factory Crew roster
         mock_payload = {
             "generated": 1798620000,
-            "leader": "Astra",
+            "leader": "Forge-Bot",
             "agents": [
                 {
-                    "name": "Astra",
-                    "role": "kernel lead",
+                    "name": "Forge-Bot",
+                    "role": "Line Builder",
                     "status": "active",
-                    "thread": "#atlas-kernel",
+                    "thread": "#acme-build-line",
                     "last_seen": 1798619900,
                 },
                 {
-                    "name": "astra",
-                    "role": "kernel helper",
+                    "name": "forge-bot",
+                    "role": "Line Builder helper",
                     "status": "recent",
-                    "thread": "#atlas-kernel",
+                    "thread": "#acme-build-line",
                     "last_seen": 1798619500,
                 },
                 {
-                    "name": "Rowan",
-                    "role": "ingest engineer",
+                    "name": "Sentinel",
+                    "role": "QA Gatekeeper",
                     "status": "idle",
-                    "thread": "#trace-ingest",
+                    "thread": "#acme-telemetry-bus",
                     "last_seen": 1798610000,
                 },
             ],
             "sections": [
                 {
-                    "title": "Atlas Kernel Hardening",
+                    "title": "Acme Build Line Hardening",
                     "items": [
                         {"title": "Path jail audit", "state": "done"},
                         {"title": "Branch cap cleanup", "state": "open"},
                     ],
                 },
                 {
-                    "title": "Trace Ingest Recovery",
+                    "title": "Acme Telemetry Bus Recovery",
                     "items": [
                         {"title": "Clear stale WAL lease", "state": "blocked"},
                     ],
@@ -839,9 +892,9 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
             self.assertTrue(pf["connected"])
             self.assertEqual(pf["status"], "connected")
             self.assertEqual(len(pf["flow"]["identityCollisions"]), 1)
-            self.assertEqual(pf["flow"]["identityCollisions"][0]["canonical"], "astra")
+            self.assertEqual(pf["flow"]["identityCollisions"][0]["canonical"], "forge-bot")
             self.assertEqual(pf["flow"]["orphanBlockerCount"], 1)
-            self.assertIn("atlas-kernel", pf["byRepo"])
+            self.assertIn("acme-build-line", pf["byRepo"])
             self.assertTrue(len(pf["checkinHops"]) >= 3)
 
             # Shut down upstream mock server -> honest offline degradation (pct is None, NOT 0!)

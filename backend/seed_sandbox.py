@@ -1,15 +1,19 @@
-"""Deterministic generator for the 16-repo fictional Northwind Mesh sandbox estate in sandbox/repos/.
+"""Deterministic generator for the 16-repo fictional Acme Software Factory sandbox estate in sandbox/repos/.
 
-7 West (`GOVERNED CORE`) repositories:
-  atlas-kernel, ledger-api, mesh-router, schema-guard, trace-ingest, policy-engine, edge-gateway
-9 East (`EXPLORATORY R&D`) repositories:
-  shader-bench, synth-planner, drift-probe, vector-lab, pulse-sim, terrain-exp,
-  graph-sketch, replay-forge, signal-weave
+4 Spatial Zones (7 West `PRODUCTION & PRODUCT` | 9 East `R&D LAB & CREATIVE`):
+  West — Product Offering (3 repos, `product_offering`):
+    acme-storefront, acme-billing-api, acme-public-sdk
+  West — Main Production Line (4 repos, `production_line`):
+    acme-orchestrator, acme-build-line, acme-qa-gate, acme-telemetry-bus
+  East — R&D Lab (5 repos, `rnd_lab`):
+    rnd-drift-probe, rnd-telemetry-v2, rnd-prompt-forge, rnd-model-bench, rnd-chaos-sim
+  East — Creative Space (4 repos, `creative_space`):
+    studio-shader-toy, studio-ui-sketch, studio-story-decks, studio-audio-synth
 
 Includes Lap 1-3 training hooks:
-  - Lap 1: `.venv/` hygiene breach on `drift-probe` + 6 local branches on `atlas-kernel` (3 stale >14d)
-  - Lap 2: `trace-ingest` exemplar (100% health, WAL lease fencing) ready for stale_lease drill
-  - Lap 3: `replay-forge` as high-similarity Superseded copy-fork of `trace-ingest` (>= 0.72)
+  - Lap 1: `.venv/` hygiene breach on `rnd-drift-probe` + 6 local branches on `acme-build-line` (3 stale >14d)
+  - Lap 2: `acme-telemetry-bus` exemplar (100% health, WAL lease fencing) ready for stale_lease drill
+  - Lap 3: `rnd-telemetry-v2` as high-similarity Superseded copy-fork of `acme-telemetry-bus` (>= 0.72)
 
 All git commands run with GIT_OPTIONAL_LOCKS=0 and synthetic author
 `HoloTopo Sandbox <sandbox@example.invalid>`.
@@ -95,8 +99,8 @@ jobs:
       - run: python3 -m unittest discover -s tests -v
 """
 
-# Shared domain code used by trace-ingest (canonical) and replay-forge (high-similarity copy-fork).
-_TRACE_INGEST_LOCK_STORE = '''"""SQLite WAL lease lock store with explicit worker_stopped fencing."""
+# Shared domain code used by acme-telemetry-bus (canonical) and rnd-telemetry-v2 (high-similarity copy-fork).
+_TELEMETRY_BUS_LOCK_STORE = '''"""SQLite WAL lease lock store with explicit worker_stopped fencing."""
 
 from __future__ import annotations
 
@@ -158,7 +162,7 @@ class LeaseLockStore:
         self.conn.close()
 '''
 
-_TRACE_INGEST_PIPELINE = '''"""OTLP span batch normalizer, ring buffer, and trace-ingest hop router."""
+_TELEMETRY_BUS_PIPELINE = '''"""OTLP span batch normalizer, ring buffer, and acme-telemetry-bus hop router."""
 
 from __future__ import annotations
 
@@ -203,7 +207,7 @@ class SpanRingBuffer:
         }
 '''
 
-_TRACE_INGEST_TOKEN_CUSTODY = '''"""Zero-trust 0600 O_EXCL token file creation."""
+_TELEMETRY_BUS_TOKEN_CUSTODY = '''"""Zero-trust 0600 O_EXCL token file creation."""
 
 from __future__ import annotations
 
@@ -224,7 +228,7 @@ def write_secret_token(target: Path, token_value: str) -> Path:
     return path
 '''
 
-_TRACE_INGEST_OVERVIEW = '''"""Honest degraded overview reporting (unknown != 0)."""
+_TELEMETRY_BUS_OVERVIEW = '''"""Honest degraded overview reporting (unknown != 0)."""
 
 from __future__ import annotations
 
@@ -314,13 +318,462 @@ def _commit_all(
 
 
 # ---------------------------------------------------------------------------
-# 7 West (`GOVERNED CORE`) Repositories
+# West — Product Offering (3 repos, outer west ridge, `product_offering`)
 # ---------------------------------------------------------------------------
 
 
-def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
-    """West (T1 -> T3): Lap 1 branch-cap target (6 branches, main ~24d dormant, 3 stale >14d)."""
-    repo_dir = repos_root / "atlas-kernel"
+def _seed_acme_storefront(
+    repos_root: Path, worktrees_root: Path, anchor_utc: datetime
+) -> None:
+    """West Product Offering (T2): customer web portal, 1 extra worktree, 2 dirty files."""
+    repo_dir = repos_root / "acme-storefront"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            ".github/workflows/ci.yml": STANDARD_CI_YML,
+            "DECISIONS.md": (
+                "# Acme Storefront Decisions\n\n"
+                "## ADR-001 — Customer Portal Boundary & Degraded Checkout\n"
+                "- Decision: Render honest offline posture on upstream API outages and enforce capability allow-lists.\n"
+            ),
+            "CONTRACT.md": (
+                "# Acme Storefront Delivery Contract\n\n"
+                "Consumes `acme-public-sdk` schemas and `acme-billing-api` metering endpoints.\n"
+            ),
+            "app-registry.json": json.dumps(
+                {
+                    "version": "1.0",
+                    "apps": [
+                        {
+                            "id": "acme-customer-portal",
+                            "name": "Acme Customer Storefront",
+                            "status": "active",
+                            "capabilities": ["catalog.view", "checkout.submit", "health.check"],
+                            "state_events": ["session.started", "checkout.completed"],
+                            "routes": ["/", "/catalog", "/checkout", "/account", "/status"],
+                        }
+                    ],
+                },
+                indent=2,
+            )
+            + "\n",
+            "README.md": (
+                "# Acme Storefront\n\n"
+                "- Tier: T2\n"
+                "- `lineage_parent: acme-public-sdk`\n"
+                "- `canonical_slug: acme-storefront`\n"
+                "- `display_name: Acme Storefront`\n\n"
+                "Customer web portal consuming `acme-public-sdk` contracts and `acme-billing-api`.\n"
+            ),
+            "src/__init__.py": "",
+            "src/portal.py": (
+                '"""Customer web portal ingress with degraded offline fallback and capability guards."""\n\n'
+                "from __future__ import annotations\n\n"
+                'CAPABILITY_BOUNDARY = "storefront-portal"\n'
+                'ALLOWED_CAPABILITIES = frozenset({"read_state", "write_audit"})\n'
+                'DEGRADED_OFFLINE = "DEGRADED_OFFLINE"\n'
+                'PRE_WRITE_INTENT = "PRE_WRITE_INTENT"\n\n\n'
+                "def route_health(payload: dict | None) -> tuple[dict | None, str]:\n"
+                "    if payload is None:\n"
+                "        overview = None\n"
+                "        return overview, DEGRADED_OFFLINE\n"
+                '    return payload, "OK"\n'
+            ),
+            "tests/__init__.py": "",
+            "tests/test_portal.py": (
+                "import unittest\n"
+                "from src.portal import DEGRADED_OFFLINE, route_health\n\n"
+                "class StorefrontTests(unittest.TestCase):\n"
+                "    def test_degraded(self) -> None:\n"
+                "        ov, st = route_health(None)\n"
+                "        self.assertIsNone(ov)\n"
+                "        self.assertEqual(st, DEGRADED_OFFLINE)\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "init: acme-storefront with CONTRACT.md, app-registry, and CI",
+        _git_date(anchor_utc, days_ago=8),
+    )
+
+    _write_files(
+        repo_dir,
+        {
+            "src/rate_limit.py": (
+                '"""Deterministic storefront token-bucket rate limiter."""\n\n'
+                "def allow_request(remaining: int) -> bool:\n"
+                "    return remaining > 0\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "M1: feat: add storefront rate-limit guard",
+        _git_date(anchor_utc, hours_ago=10),
+    )
+
+    wt_path = worktrees_root / "acme-storefront-wt1"
+    _run_git(repo_dir, ["worktree", "add", "-b", "wt/rate-limit", str(wt_path), "HEAD"])
+
+    (repo_dir / "CONTRACT.md").write_text(
+        "# Acme Storefront Delivery Contract\n\n"
+        "Consumes `acme-public-sdk` schemas and `acme-billing-api` metering endpoints.\n"
+        "- WIP: evaluating burst limit headers for storefront clients.\n",
+        encoding="utf-8",
+    )
+    (repo_dir / "src/rate_limit.py").write_text(
+        '"""Deterministic storefront token-bucket rate limiter."""\n\n'
+        "DEFAULT_BURST = 30\n\n"
+        "def allow_request(remaining: int) -> bool:\n"
+        "    return remaining > 0\n",
+        encoding="utf-8",
+    )
+
+
+def _seed_acme_billing_api(repos_root: Path, anchor_utc: datetime) -> None:
+    """West Product Offering (T2): metering & payments API, append-only WAL ledger, 6/6 guardrails PASS."""
+    repo_dir = repos_root / "acme-billing-api"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            ".github/workflows/ci.yml": STANDARD_CI_YML,
+            "DECISIONS.md": (
+                "# Acme Billing API Decisions\n\n"
+                "## ADR-001 — Append-Only Metering & Payment Ledger\n"
+                "- Status: Accepted\n"
+                "- Decision: Persist PRE_WRITE_INTENT before charging and supersede adjustments strictly via `supersedes_id`.\n"
+                "- SUPERSEDES: none\n"
+            ),
+            "registry.json": json.dumps(
+                {
+                    "schema_version": "1.0",
+                    "scope": "acme-billing",
+                    "secret_policy": "zero-tracked-secrets",
+                    "dependencies": {"sqlite3": "stdlib"},
+                    "tools": [
+                        {
+                            "id": "billing-meter-append",
+                            "type": "service",
+                            "runtime": "python3",
+                            "endpoint": "http://127.0.0.1:9101/meter",
+                            "status": "verified",
+                        }
+                    ],
+                },
+                indent=2,
+            )
+            + "\n",
+            "README.md": (
+                "# Acme Billing API\n\n"
+                "- Tier: T2\n"
+                "- `lineage_parent: acme-public-sdk`\n"
+                "- `canonical_slug: acme-billing-api`\n"
+                "- `display_name: Acme Billing API`\n\n"
+                "Metering and payments API backed by SQLite WAL write-ahead intents and immutable supersession.\n"
+            ),
+            "src/__init__.py": "",
+            "src/ledger.py": (
+                '"""Write-ahead JSONL + SQLite WAL immutable metering ledger."""\n\n'
+                "from __future__ import annotations\n\n"
+                "import sqlite3\n"
+                "from pathlib import Path\n\n"
+                'PRE_WRITE_INTENT = "PRE_WRITE_INTENT"\n'
+                "APPEND_ONLY = True\n"
+                'AUDIT_LOG = "audit.jsonl"\n\n\n'
+                "class BillingLedger:\n"
+                "    def __init__(self, db_path: Path) -> None:\n"
+                "        self.conn = sqlite3.connect(str(db_path), isolation_level=None)\n"
+                '        self.conn.execute("PRAGMA journal_mode=WAL;")\n'
+                "        self.conn.execute(\n"
+                '            "CREATE TABLE IF NOT EXISTS entries ("\n'
+                '            "  id INTEGER PRIMARY KEY AUTOINCREMENT,"\n'
+                '            "  intent_id TEXT NOT NULL,"\n'
+                '            "  supersedes_id INTEGER"\n'
+                '            ");"\n'
+                "        )\n\n"
+                "    def write_ahead(self, intent_id: str, supersedes_id: int | None = None) -> int:\n"
+                '        self.conn.execute("BEGIN IMMEDIATE;")\n'
+                "        cur = self.conn.execute(\n"
+                '            "INSERT INTO entries (intent_id, supersedes_id) VALUES (?, ?)",\n'
+                "            (intent_id, supersedes_id),\n"
+                "        )\n"
+                '        self.conn.execute("COMMIT;")\n'
+                "        return int(cur.lastrowid)\n\n"
+                "    def close(self) -> None:\n"
+                "        self.conn.close()\n"
+            ),
+            "tests/__init__.py": "",
+            "tests/test_ledger.py": (
+                "import tempfile\n"
+                "import unittest\n"
+                "from pathlib import Path\n"
+                "from src.ledger import BillingLedger\n\n"
+                "class BillingLedgerTests(unittest.TestCase):\n"
+                "    def test_append_and_supersede(self) -> None:\n"
+                "        with tempfile.TemporaryDirectory() as tmp:\n"
+                '            ledger = BillingLedger(Path(tmp) / "billing.sqlite3")\n'
+                "            try:\n"
+                '                first = ledger.write_ahead("charge-1")\n'
+                '                second = ledger.write_ahead("adjust-2", supersedes_id=first)\n'
+                "                self.assertGreater(second, first)\n"
+                "            finally:\n"
+                "                ledger.close()\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "init: acme-billing-api with WAL and immutable supersession",
+        _git_date(anchor_utc, days_ago=7),
+    )
+
+    _write_files(
+        repo_dir,
+        {
+            "docs/billing-invariants.md": (
+                "# Billing Invariants\n\n"
+                "- Write `PRE_WRITE_INTENT` before recording a metered charge.\n"
+                "- Never mutate prior invoices; cite `supersedes_id` instead.\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "ADR-001: M1: document append-only billing invariants",
+        _git_date(anchor_utc, hours_ago=16),
+    )
+
+
+def _seed_acme_public_sdk(repos_root: Path, anchor_utc: datetime) -> None:
+    """West Product Offering (T3): client SDK & public contracts, certified, 6/6 guardrails PASS."""
+    repo_dir = repos_root / "acme-public-sdk"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            ".github/workflows/ci.yml": STANDARD_CI_YML,
+            ".holotopo/certified.json": json.dumps(
+                {"tier": "T3", "certified": True, "estate": "Acme Software Factory"}, indent=2
+            )
+            + "\n",
+            "DECISIONS.md": (
+                "# Acme Public SDK Decisions\n\n"
+                "## ADR-001 — Canonical Public Contracts & Envelope Schemas\n"
+                "- Status: Accepted\n"
+                "- Decision: All customer SDKs and production services share immutable EnvelopeSchema, TelemetryRecord, and AuditEvent contracts.\n"
+                "- SUPERSEDES: none\n"
+            ),
+            "SPEC.md": (
+                "# Public SDK Contract Specification\n\n"
+                "Defines versioned schema boundaries for `acme-storefront`, `acme-billing-api`, `acme-build-line`, and `acme-qa-gate`.\n"
+            ),
+            "README.md": (
+                "# Acme Public SDK\n\n"
+                "- Tier: T3\n"
+                "- `canonical_slug: acme-public-sdk`\n"
+                "- `display_name: Acme Public SDK`\n\n"
+                "Client SDK and canonical public contracts shared across Acme Software Factory.\n"
+            ),
+            "src/__init__.py": '"""Shared public SDK contracts."""\n',
+            "src/contracts.py": (
+                '"""Shared SDK envelopes and capability boundary contracts."""\n\n'
+                "from __future__ import annotations\n\n"
+                "from dataclasses import dataclass\n"
+                "from pathlib import Path\n\n"
+                'SCHEMA_CONTRACT_VERSION = "3.0.0"\n'
+                'CAPABILITY_BOUNDARY = "sdk-envelope-v3"\n'
+                'ALLOWED_CAPABILITIES = frozenset({"read_state", "write_audit", "emit_telemetry"})\n\n\n'
+                "@dataclass(frozen=True)\n"
+                "class EnvelopeSchema:\n"
+                "    schema_version: str\n"
+                "    canonical_slug: str\n\n\n"
+                "@dataclass(frozen=True)\n"
+                "class TelemetryRecord:\n"
+                "    repo_id: str\n"
+                "    health_pct: int\n\n\n"
+                "@dataclass(frozen=True)\n"
+                "class AuditEvent:\n"
+                "    intent_id: str\n"
+                "    action: str\n"
+                "    supersedes_id: int | None = None\n\n\n"
+                "def validate_contract_path(root: Path, candidate: Path) -> bool:\n"
+                "    return candidate.resolve().is_relative_to(root.resolve())\n"
+            ),
+            "tests/__init__.py": "",
+            "tests/test_contracts.py": (
+                '"""Public SDK contract validation tests."""\n\n'
+                "import unittest\n"
+                "from src.contracts import AuditEvent, EnvelopeSchema, SCHEMA_CONTRACT_VERSION\n\n\n"
+                "class PublicSdkContractTests(unittest.TestCase):\n"
+                "    def test_envelope(self) -> None:\n"
+                '        env = EnvelopeSchema(SCHEMA_CONTRACT_VERSION, "acme-public-sdk")\n'
+                '        self.assertEqual(env.canonical_slug, "acme-public-sdk")\n'
+                '        ev = AuditEvent("intent-1", "read_state")\n'
+                "        self.assertIsNone(ev.supersedes_id)\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "init: acme-public-sdk T3 repository and SPEC.md",
+        _git_date(anchor_utc, days_ago=10),
+    )
+
+    _write_files(
+        repo_dir,
+        {"docs/compatibility.md": "# Compatibility Matrix\n\nPublic SDK v3.0.0 backward checks.\n"},
+    )
+    _commit_all(
+        repo_dir,
+        "ADR-001: M1: ratify v3.0 SDK compatibility matrix",
+        _git_date(anchor_utc, hours_ago=8),
+    )
+
+
+# ---------------------------------------------------------------------------
+# West — Main Production Line (4 repos, inner west spine, `production_line`)
+# ---------------------------------------------------------------------------
+
+
+def _seed_acme_orchestrator(
+    repos_root: Path, worktrees_root: Path, anchor_utc: datetime
+) -> None:
+    """West Production Line (T2): swarm dispatch & lease fencing, 2 extra worktrees + 4 dirty files."""
+    repo_dir = repos_root / "acme-orchestrator"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            ".github/workflows/ci.yml": STANDARD_CI_YML,
+            "CHARTER.md": (
+                "# Acme Orchestrator Charter\n\n"
+                "Dispatches factory build and QA jobs with 0600 O_EXCL token custody and explicit worker_stopped fencing.\n"
+            ),
+            "app-registry.json": json.dumps(
+                {
+                    "version": "1.0",
+                    "apps": [
+                        {
+                            "id": "acme-line-orchestrator",
+                            "name": "Acme Swarm Orchestrator",
+                            "status": "active",
+                            "capabilities": ["dispatch_job", "drain_worker"],
+                            "state_events": ["lease.fenced", "worker.drained"],
+                            "routes": ["/health", "/dispatch", "/drain"],
+                        }
+                    ],
+                },
+                indent=2,
+            )
+            + "\n",
+            "README.md": (
+                "# Acme Orchestrator\n\n"
+                "- Tier: T2\n"
+                "- `lineage_parent: acme-build-line`\n"
+                "- `canonical_slug: acme-orchestrator`\n"
+                "- `display_name: Acme Orchestrator`\n\n"
+                "Swarm dispatch and lease fencing controller coordinating the Acme production line.\n"
+            ),
+            "scripts/custody.sh": (
+                "#!/usr/bin/env bash\n"
+                "set -euo pipefail\n"
+                'SECRET_EXCLUDE="(\\.env|\\.key)$"\n'
+                'if [ -f ".dispatch-token" ]; then chmod 600 .dispatch-token; fi\n'
+            ),
+            "src/__init__.py": "",
+            "src/dispatcher.py": (
+                '"""Bounded swarm dispatcher using 0600 O_EXCL token custody and WAL fencing."""\n\n'
+                "from __future__ import annotations\n\n"
+                "import os\n"
+                "from pathlib import Path\n\n"
+                'LOCK_MODE = "BEGIN IMMEDIATE"\n\n\n'
+                "def stage_dispatch_token(path: Path, secret: str) -> Path:\n"
+                "    fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)\n"
+                "    try:\n"
+                '        os.write(fd, secret.encode("utf-8"))\n'
+                "    finally:\n"
+                "        os.close(fd)\n"
+                "    return path\n\n\n"
+                "def can_reclaim_worker(worker_stopped: bool) -> bool:\n"
+                "    return bool(worker_stopped)\n"
+            ),
+            "tests/__init__.py": "",
+            "tests/test_dispatcher.py": (
+                "import unittest\n"
+                "from src.dispatcher import can_reclaim_worker\n\n"
+                "class OrchestratorTests(unittest.TestCase):\n"
+                "    def test_fencing(self) -> None:\n"
+                "        self.assertFalse(can_reclaim_worker(False))\n"
+                "        self.assertTrue(can_reclaim_worker(True))\n"
+            ),
+        },
+        executable={"scripts/custody.sh"},
+    )
+    _commit_all(
+        repo_dir,
+        "init: acme-orchestrator charter, custody script, and fenced dispatcher",
+        _git_date(anchor_utc, days_ago=6),
+    )
+
+    _write_files(
+        repo_dir,
+        {
+            "src/drain.py": (
+                '"""Graceful worker drain helper."""\n\n'
+                "def drain_timeout_seconds(active_jobs: int) -> int:\n"
+                "    return max(15, active_jobs * 10)\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "M1: feat: add graceful worker drain helper",
+        _git_date(anchor_utc, hours_ago=6),
+    )
+
+    wt1 = worktrees_root / "acme-orchestrator-wt1"
+    wt2 = worktrees_root / "acme-orchestrator-wt2"
+    _run_git(repo_dir, ["worktree", "add", "-b", "wt/canary", str(wt1), "HEAD"])
+    _run_git(repo_dir, ["worktree", "add", "--detach", str(wt2), "HEAD"])
+
+    (repo_dir / "CHARTER.md").write_text(
+        "# Acme Orchestrator Charter\n\n"
+        "Dispatches factory build and QA jobs with 0600 O_EXCL token custody and explicit worker_stopped fencing.\n"
+        "- Draft: add canary drain window.\n",
+        encoding="utf-8",
+    )
+    (repo_dir / "src/drain.py").write_text(
+        '"""Graceful worker drain helper."""\n\n'
+        "def drain_timeout_seconds(active_jobs: int) -> int:\n"
+        "    return max(30, active_jobs * 15)\n",
+        encoding="utf-8",
+    )
+    (repo_dir / "canary_checklist.md").write_text(
+        "# Canary Checklist\n\nPending review.\n", encoding="utf-8"
+    )
+    (repo_dir / "drain_notes.md").write_text(
+        "# Drain Notes\n\nLocal working scratch.\n", encoding="utf-8"
+    )
+
+
+def _seed_acme_build_line(repos_root: Path, anchor_utc: datetime) -> None:
+    """West Production Line (T1 -> T3): Lap 1 branch-cap target (6 branches, main ~24d dormant, 3 stale >14d)."""
+    repo_dir = repos_root / "acme-build-line"
     _init_repo(repo_dir)
 
     _write_files(
@@ -329,14 +782,14 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
             "DECISIONS.md": (
-                "# Atlas Kernel Decisions\n\n"
-                "## ADR-001 — Capability Boundary & Write-Ahead Audit\n"
+                "# Acme Build Line Decisions\n\n"
+                "## ADR-001 — Deterministic Builds & Write-Ahead Signing Audit\n"
                 "- Status: Accepted\n"
-                "- Decision: All capability checks conform to `schema-guard` envelopes and write PRE_WRITE_INTENT before mutation.\n"
-                "- SUPERSEDES: ad-hoc inline filesystem guards\n"
+                "- Decision: All release signing checks conform to `acme-public-sdk` envelopes and write PRE_WRITE_INTENT before mutation.\n"
+                "- SUPERSEDES: ad-hoc inline release scripts\n"
             ),
             "AGENTS.md": (
-                "# Atlas Kernel Agent Contract\n\n"
+                "# Acme Build Line Agent Contract\n\n"
                 "- Default posture is Observe; keep local branches at or below 3.\n"
             ),
             "contracts/TEMPLATE.contract.json": json.dumps(
@@ -348,12 +801,12 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
                 indent=2,
             )
             + "\n",
-            "contracts/active/kernel-boundary.contract.json": json.dumps(
+            "contracts/active/build-line-boundary.contract.json": json.dumps(
                 {
-                    "task_id": "AK-101",
-                    "task_name": "Harden path-jail capability checks",
+                    "task_id": "ACME-101",
+                    "task_name": "Harden deterministic release signing jail",
                     "priority": "high",
-                    "owner": "Astra",
+                    "owner": "Forge-Bot",
                     "allowed_files": ["src/capabilities.py", "src/audit.py"],
                     "forbidden_actions": ["bypass_jail"],
                     "acceptance_criteria": ["All path escapes raise PermissionError"],
@@ -363,33 +816,43 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
             )
             + "\n",
             "README.md": (
-                "# Atlas Kernel\n\n"
+                "# Acme Build Line\n\n"
                 "- Tier: T1 (target: T3)\n"
-                "- `lineage_parent: schema-guard`\n"
-                "- `canonical_slug: atlas-kernel`\n"
-                "- `display_name: Atlas Kernel`\n\n"
-                "Core capability enforcement, path-jail boundary checks, and write-ahead intent capture.\n"
+                "- `lineage_parent: acme-public-sdk`\n"
+                "- `canonical_slug: acme-build-line`\n"
+                "- `display_name: Acme Build Line`\n\n"
+                "Deterministic builds, release signing, path-jail boundary checks, and write-ahead intent capture.\n"
             ),
             "docs/architecture.md": (
                 "# Architecture Overview\n\n"
-                "Defines bounded execution surfaces, write-ahead intent capture, and tier graduation criteria.\n"
+                "Defines deterministic build surfaces, release signing intents, and tier graduation criteria.\n"
             ),
             "docs/operations.md": (
                 "# Operations Runbook\n\n"
                 "Trunk `main` must remain releasable; keep active branches at or below 3.\n"
             ),
-            "src/__init__.py": '"""Atlas kernel package."""\n',
+            "src/__init__.py": '"""Acme build line package."""\n',
         },
     )
-    _commit_all(repo_dir, "init: atlas-kernel skeleton and docs", _git_date(anchor_utc, days_ago=45))
+    _commit_all(
+        repo_dir,
+        "init: acme-build-line skeleton and docs",
+        _git_date(anchor_utc, days_ago=45),
+    )
 
     # Stale branch 1 (~45d ago)
-    _run_git(repo_dir, ["checkout", "-b", "hotfix/stale-timeout"])
+    _run_git(repo_dir, ["checkout", "-b", "hotfix/stale-signer"])
     _write_files(
         repo_dir,
-        {"docs/hotfix-stale-note.md": "# Legacy Hotfix Note\n\nSuperseded patch draft from prior cycle.\n"},
+        {
+            "docs/hotfix-stale-note.md": "# Legacy Signer Note\n\nSuperseded patch draft from prior cycle.\n"
+        },
     )
-    _commit_all(repo_dir, "hotfix: draft legacy timeout adjustment", _git_date(anchor_utc, days_ago=45, hours_ago=2))
+    _commit_all(
+        repo_dir,
+        "hotfix: draft legacy signer timeout adjustment",
+        _git_date(anchor_utc, days_ago=45, hours_ago=2),
+    )
 
     # Back to main (~35d ago)
     _run_git(repo_dir, ["checkout", "main"])
@@ -398,16 +861,27 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
         {
             "docs/capability-model.md": (
                 "# Capability Model\n\n"
-                "Actors, permitted capabilities, and filesystem jails stay strictly orthogonal.\n"
+                "Builders, permitted signing capabilities, and filesystem jails stay strictly orthogonal.\n"
             ),
         },
     )
-    _commit_all(repo_dir, "ADR-001: document capability model and tier checklist", _git_date(anchor_utc, days_ago=35))
+    _commit_all(
+        repo_dir,
+        "ADR-001: document signing capability model and tier checklist",
+        _git_date(anchor_utc, days_ago=35),
+    )
 
     # Stale branch 2 (~31d ago)
-    _run_git(repo_dir, ["checkout", "-b", "spike/proto-router"])
-    _write_files(repo_dir, {"docs/proto-router.md": "# Proto Router Sketch\n\nAbandoned prototype note.\n"})
-    _commit_all(repo_dir, "spike: sketch router capability handshake", _git_date(anchor_utc, days_ago=31))
+    _run_git(repo_dir, ["checkout", "-b", "spike/proto-sbom"])
+    _write_files(
+        repo_dir,
+        {"docs/proto-sbom.md": "# Proto SBOM Sketch\n\nAbandoned prototype note.\n"},
+    )
+    _commit_all(
+        repo_dir,
+        "spike: sketch deterministic SBOM handshake",
+        _git_date(anchor_utc, days_ago=31),
+    )
 
     # Back to main (~24d ago -> main dormant >14d)
     _run_git(repo_dir, ["checkout", "main"])
@@ -416,20 +890,31 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
         {
             "docs/audit-protocol.md": (
                 "# Write-Ahead Audit Protocol\n\n"
-                "Every mutating operation records a `PRE_WRITE_INTENT` entry before touching state.\n"
+                "Every mutating build step records a `PRE_WRITE_INTENT` entry before touching artifacts.\n"
             ),
         },
     )
-    _commit_all(repo_dir, "docs: document write-ahead audit protocol", _git_date(anchor_utc, days_ago=24))
+    _commit_all(
+        repo_dir,
+        "docs: document write-ahead signing audit protocol",
+        _git_date(anchor_utc, days_ago=24),
+    )
 
     # Stale branch 3 (~22d ago)
     _run_git(repo_dir, ["checkout", "-b", "chore/old-cache"])
-    _write_files(repo_dir, {"docs/cache-cleanup.md": "# Cache Cleanup\n\nOld cleanup experiment.\n"})
-    _commit_all(repo_dir, "chore: experiment with cache eviction", _git_date(anchor_utc, days_ago=22))
+    _write_files(
+        repo_dir,
+        {"docs/cache-cleanup.md": "# Cache Cleanup\n\nOld build cache experiment.\n"},
+    )
+    _commit_all(
+        repo_dir,
+        "chore: experiment with artifact cache eviction",
+        _git_date(anchor_utc, days_ago=22),
+    )
 
-    # Active branch: feature/cap-boundary (~6d, ~4d ago)
+    # Active branch: feature/signing-jail (~5d ago)
     _run_git(repo_dir, ["checkout", "main"])
-    _run_git(repo_dir, ["checkout", "-b", "feature/cap-boundary"])
+    _run_git(repo_dir, ["checkout", "-b", "feature/signing-jail"])
     _write_files(
         repo_dir,
         {
@@ -437,9 +922,9 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
                 '"""Capability allow-list and strict path-jail boundary checks."""\n\n'
                 "from __future__ import annotations\n\n"
                 "from pathlib import Path\n\n"
-                'SCHEMA_CONTRACT_REF = "schema-guard:v1"\n'
-                'CAPABILITY_BOUNDARY = "sandbox-jail-v1"\n'
-                'ALLOWED_CAPABILITIES = frozenset({"read_state", "write_audit", "prune_branch"})\n\n\n'
+                'SCHEMA_CONTRACT_REF = "acme-public-sdk:v1"\n'
+                'CAPABILITY_BOUNDARY = "build-jail-v1"\n'
+                'ALLOWED_CAPABILITIES = frozenset({"read_state", "write_audit", "sign_release"})\n\n\n'
                 "def check_capability(action: str) -> bool:\n"
                 "    return action in ALLOWED_CAPABILITIES\n\n\n"
                 "def enforce_path_boundary(root: Path, candidate: Path) -> Path:\n"
@@ -450,27 +935,31 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
                 "    return resolved_target\n"
             ),
             "tests/__init__.py": "",
-            "tests/test_kernel.py": (
-                '"""Unit tests for atlas-kernel capability boundary."""\n\n'
+            "tests/test_build_line.py": (
+                '"""Unit tests for acme-build-line capability boundary."""\n\n'
                 "import tempfile\n"
                 "import unittest\n"
                 "from pathlib import Path\n\n"
                 "from src.capabilities import check_capability, enforce_path_boundary\n\n\n"
-                "class AtlasKernelTests(unittest.TestCase):\n"
+                "class BuildLineTests(unittest.TestCase):\n"
                 "    def test_allowed_capability(self) -> None:\n"
                 '        self.assertTrue(check_capability("read_state"))\n'
                 '        self.assertFalse(check_capability("arbitrary_exec"))\n\n'
                 "    def test_path_boundary_blocks_escape(self) -> None:\n"
                 "        with tempfile.TemporaryDirectory() as tmp:\n"
                 "            root = Path(tmp)\n"
-                '            inside = enforce_path_boundary(root, root / "child.txt")\n'
+                '            inside = enforce_path_boundary(root, root / "artifact.tar")\n'
                 "            self.assertTrue(inside.is_relative_to(root.resolve()))\n"
                 "            with self.assertRaises(PermissionError):\n"
                 '                enforce_path_boundary(root, root / ".." / "escape.txt")\n'
             ),
         },
     )
-    _commit_all(repo_dir, "feat: add capability allow-list and path boundary tests", _git_date(anchor_utc, days_ago=5))
+    _commit_all(
+        repo_dir,
+        "feat: add signing capability allow-list and path boundary tests",
+        _git_date(anchor_utc, days_ago=5),
+    )
 
     # Active HEAD branch: feature/audit-v2 (~18h ago -> 6 local branches total!)
     _run_git(repo_dir, ["checkout", "-b", "feature/audit-v2"])
@@ -478,7 +967,7 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
         repo_dir,
         {
             "src/audit.py": (
-                '"""Durable write-ahead JSONL audit stub."""\n\n'
+                '"""Durable write-ahead JSONL build audit stub."""\n\n'
                 "from __future__ import annotations\n\n"
                 "import json\n"
                 "from pathlib import Path\n"
@@ -506,420 +995,16 @@ def _seed_atlas_kernel(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "M1: feat: add write-ahead JSONL audit intent logger", _git_date(anchor_utc, hours_ago=18))
-
-
-def _seed_ledger_api(repos_root: Path, anchor_utc: datetime) -> None:
-    """West (T2): DECISIONS.md, registry.json, append-only SQLite WAL ledger, 6/6 guardrails PASS."""
-    repo_dir = repos_root / "ledger-api"
-    _init_repo(repo_dir)
-
-    _write_files(
+    _commit_all(
         repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            ".github/workflows/ci.yml": STANDARD_CI_YML,
-            "DECISIONS.md": (
-                "# Ledger API Decisions\n\n"
-                "## ADR-001 — Append-Only Verdict & Intent Ledger\n"
-                "- Status: Accepted\n"
-                "- Decision: Persist PRE_WRITE_INTENT before side effects and supersede verdicts strictly via `supersedes_id`.\n"
-                "- SUPERSEDES: none\n"
-            ),
-            "registry.json": json.dumps(
-                {
-                    "schema_version": "1.0",
-                    "scope": "northwind-ledger",
-                    "secret_policy": "zero-tracked-secrets",
-                    "dependencies": {"sqlite3": "stdlib"},
-                    "tools": [
-                        {
-                            "id": "ledger-append",
-                            "type": "service",
-                            "runtime": "python3",
-                            "endpoint": "http://127.0.0.1:9101/append",
-                            "status": "verified",
-                        }
-                    ],
-                },
-                indent=2,
-            )
-            + "\n",
-            "README.md": (
-                "# Ledger API\n\n"
-                "- Tier: T2\n"
-                "- `lineage_parent: schema-guard`\n"
-                "- `canonical_slug: ledger-api`\n"
-                "- `display_name: Ledger API`\n\n"
-                "Durable SQLite WAL + JSONL write-ahead intent and immutable supersession ledger.\n"
-            ),
-            "src/__init__.py": "",
-            "src/ledger.py": (
-                '"""Write-ahead JSONL + SQLite WAL immutable supersession ledger."""\n\n'
-                "from __future__ import annotations\n\n"
-                "import sqlite3\n"
-                "from pathlib import Path\n\n"
-                'PRE_WRITE_INTENT = "PRE_WRITE_INTENT"\n'
-                "APPEND_ONLY = True\n"
-                'AUDIT_LOG = "audit.jsonl"\n\n\n'
-                "class ImmutableLedger:\n"
-                "    def __init__(self, db_path: Path) -> None:\n"
-                "        self.conn = sqlite3.connect(str(db_path), isolation_level=None)\n"
-                '        self.conn.execute("PRAGMA journal_mode=WAL;")\n'
-                "        self.conn.execute(\n"
-                '            "CREATE TABLE IF NOT EXISTS entries ("\n'
-                '            "  id INTEGER PRIMARY KEY AUTOINCREMENT,"\n'
-                '            "  intent_id TEXT NOT NULL,"\n'
-                '            "  supersedes_id INTEGER"\n'
-                '            ");"\n'
-                "        )\n\n"
-                "    def write_ahead(self, intent_id: str, supersedes_id: int | None = None) -> int:\n"
-                '        self.conn.execute("BEGIN IMMEDIATE;")\n'
-                "        cur = self.conn.execute(\n"
-                '            "INSERT INTO entries (intent_id, supersedes_id) VALUES (?, ?)",\n'
-                "            (intent_id, supersedes_id),\n"
-                "        )\n"
-                '        self.conn.execute("COMMIT;")\n'
-                "        return int(cur.lastrowid)\n\n"
-                "    def close(self) -> None:\n"
-                "        self.conn.close()\n"
-            ),
-            "tests/__init__.py": "",
-            "tests/test_ledger.py": (
-                "import tempfile\n"
-                "import unittest\n"
-                "from pathlib import Path\n"
-                "from src.ledger import ImmutableLedger\n\n"
-                "class LedgerTests(unittest.TestCase):\n"
-                "    def test_append_and_supersede(self) -> None:\n"
-                "        with tempfile.TemporaryDirectory() as tmp:\n"
-                '            ledger = ImmutableLedger(Path(tmp) / "ledger.sqlite3")\n'
-                "            try:\n"
-                '                first = ledger.write_ahead("intent-1")\n'
-                '                second = ledger.write_ahead("intent-2", supersedes_id=first)\n'
-                "                self.assertGreater(second, first)\n"
-                "            finally:\n"
-                "                ledger.close()\n"
-            ),
-        },
+        "M1: feat: add write-ahead JSONL build audit intent logger",
+        _git_date(anchor_utc, hours_ago=18),
     )
-    _commit_all(repo_dir, "init: ledger-api with WAL and immutable supersession", _git_date(anchor_utc, days_ago=7))
-
-    _write_files(
-        repo_dir,
-        {
-            "docs/ledger-invariants.md": (
-                "# Ledger Invariants\n\n"
-                "- Write `PRE_WRITE_INTENT` before any mutation.\n"
-                "- Never mutate prior entries; cite `supersedes_id` instead.\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "ADR-001: M1: document append-only ledger invariants", _git_date(anchor_utc, hours_ago=16))
 
 
-def _seed_mesh_router(repos_root: Path, worktrees_root: Path, anchor_utc: datetime) -> None:
-    """West (T2): CHARTER.md, app-registry.json, 2 extra worktrees + 4 dirty/untracked files."""
-    repo_dir = repos_root / "mesh-router"
-    _init_repo(repo_dir)
-
-    _write_files(
-        repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            ".github/workflows/ci.yml": STANDARD_CI_YML,
-            "CHARTER.md": (
-                "# Mesh Router Charter\n\n"
-                "Routes inter-service jobs with 0600 O_EXCL token custody and explicit worker_stopped fencing.\n"
-            ),
-            "app-registry.json": json.dumps(
-                {
-                    "version": "1.0",
-                    "apps": [
-                        {
-                            "id": "northwind-mesh-router",
-                            "name": "Northwind Mesh Router",
-                            "status": "active",
-                            "capabilities": ["route_span", "drain_worker"],
-                            "state_events": ["route.updated", "worker.drained"],
-                            "routes": ["/health", "/route", "/drain"],
-                        }
-                    ],
-                },
-                indent=2,
-            )
-            + "\n",
-            "README.md": (
-                "# Mesh Router\n\n"
-                "- Tier: T2\n"
-                "- `lineage_parent: atlas-kernel`\n"
-                "- `canonical_slug: mesh-router`\n"
-                "- `display_name: Mesh Router`\n\n"
-                "Bounded mesh routing daemon built over `atlas-kernel` guards and zero-trust token custody.\n"
-            ),
-            "scripts/custody.sh": (
-                "#!/usr/bin/env bash\n"
-                "set -euo pipefail\n"
-                'SECRET_EXCLUDE="(\\.env|\\.key)$"\n'
-                'if [ -f ".router-token" ]; then chmod 600 .router-token; fi\n'
-            ),
-            "src/__init__.py": "",
-            "src/router.py": (
-                '"""Bounded mesh router using 0600 O_EXCL token custody and WAL fencing."""\n\n'
-                "from __future__ import annotations\n\n"
-                "import os\n"
-                "from pathlib import Path\n\n"
-                'LOCK_MODE = "BEGIN IMMEDIATE"\n\n\n'
-                "def stage_router_token(path: Path, secret: str) -> Path:\n"
-                "    fd = os.open(str(path), os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)\n"
-                "    try:\n"
-                '        os.write(fd, secret.encode("utf-8"))\n'
-                "    finally:\n"
-                "        os.close(fd)\n"
-                "    return path\n\n\n"
-                "def can_reclaim_worker(worker_stopped: bool) -> bool:\n"
-                "    return bool(worker_stopped)\n"
-            ),
-            "tests/__init__.py": "",
-            "tests/test_router.py": (
-                "import unittest\n"
-                "from src.router import can_reclaim_worker\n\n"
-                "class MeshRouterTests(unittest.TestCase):\n"
-                "    def test_fencing(self) -> None:\n"
-                "        self.assertFalse(can_reclaim_worker(False))\n"
-                "        self.assertTrue(can_reclaim_worker(True))\n"
-            ),
-        },
-        executable={"scripts/custody.sh"},
-    )
-    _commit_all(repo_dir, "init: mesh-router charter, custody script, and fenced router", _git_date(anchor_utc, days_ago=6))
-
-    _write_files(
-        repo_dir,
-        {
-            "src/drain.py": (
-                '"""Graceful worker drain helper."""\n\n'
-                "def drain_timeout_seconds(active_jobs: int) -> int:\n"
-                "    return max(15, active_jobs * 10)\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "M1: feat: add graceful worker drain helper", _git_date(anchor_utc, hours_ago=6))
-
-    wt1 = worktrees_root / "mesh-router-wt1"
-    wt2 = worktrees_root / "mesh-router-wt2"
-    _run_git(repo_dir, ["worktree", "add", "-b", "wt/canary", str(wt1), "HEAD"])
-    _run_git(repo_dir, ["worktree", "add", "--detach", str(wt2), "HEAD"])
-
-    (repo_dir / "CHARTER.md").write_text(
-        "# Mesh Router Charter\n\n"
-        "Routes inter-service jobs with 0600 O_EXCL token custody and explicit worker_stopped fencing.\n"
-        "- Draft: add canary drain window.\n",
-        encoding="utf-8",
-    )
-    (repo_dir / "src/drain.py").write_text(
-        '"""Graceful worker drain helper."""\n\n'
-        "def drain_timeout_seconds(active_jobs: int) -> int:\n"
-        "    return max(30, active_jobs * 15)\n",
-        encoding="utf-8",
-    )
-    (repo_dir / "canary_checklist.md").write_text("# Canary Checklist\n\nPending review.\n", encoding="utf-8")
-    (repo_dir / "drain_notes.md").write_text("# Drain Notes\n\nLocal working scratch.\n", encoding="utf-8")
-
-
-def _seed_schema_guard(repos_root: Path, anchor_utc: datetime) -> None:
-    """West (T3): DECISIONS.md, SPEC.md, .holotopo/certified.json, clean main, 6/6 guardrails PASS."""
-    repo_dir = repos_root / "schema-guard"
-    _init_repo(repo_dir)
-
-    _write_files(
-        repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            ".github/workflows/ci.yml": STANDARD_CI_YML,
-            ".holotopo/certified.json": json.dumps(
-                {"tier": "T3", "certified": True, "estate": "Northwind Mesh"}, indent=2
-            )
-            + "\n",
-            "DECISIONS.md": (
-                "# Schema Guard Decisions\n\n"
-                "## ADR-001 — Canonical Telemetry & Audit Envelopes\n"
-                "- Status: Accepted\n"
-                "- Decision: All downstream services share immutable EnvelopeSchema, TelemetryRecord, and AuditEvent contracts.\n"
-                "- SUPERSEDES: none\n"
-            ),
-            "SPEC.md": (
-                "# Contract Specification\n\n"
-                "Defines versioned schema boundaries for `atlas-kernel`, `ledger-api`, `edge-gateway`, and `policy-engine`.\n"
-            ),
-            "README.md": (
-                "# Schema Guard\n\n"
-                "- Tier: T3\n"
-                "- `canonical_slug: schema-guard`\n"
-                "- `display_name: Schema Guard`\n\n"
-                "Canonical data contracts and path-boundary primitives shared across Northwind Mesh.\n"
-            ),
-            "src/__init__.py": '"""Shared schema contracts."""\n',
-            "src/contracts.py": (
-                '"""Shared schema envelopes and capability boundary contracts."""\n\n'
-                "from __future__ import annotations\n\n"
-                "from dataclasses import dataclass\n"
-                "from pathlib import Path\n\n"
-                'SCHEMA_CONTRACT_VERSION = "3.0.0"\n'
-                'CAPABILITY_BOUNDARY = "contract-envelope-v3"\n'
-                'ALLOWED_CAPABILITIES = frozenset({"read_state", "write_audit", "emit_telemetry"})\n\n\n'
-                "@dataclass(frozen=True)\n"
-                "class EnvelopeSchema:\n"
-                "    schema_version: str\n"
-                "    canonical_slug: str\n\n\n"
-                "@dataclass(frozen=True)\n"
-                "class TelemetryRecord:\n"
-                "    repo_id: str\n"
-                "    health_pct: int\n\n\n"
-                "@dataclass(frozen=True)\n"
-                "class AuditEvent:\n"
-                "    intent_id: str\n"
-                "    action: str\n"
-                "    supersedes_id: int | None = None\n\n\n"
-                "def validate_contract_path(root: Path, candidate: Path) -> bool:\n"
-                "    return candidate.resolve().is_relative_to(root.resolve())\n"
-            ),
-            "tests/__init__.py": "",
-            "tests/test_contracts.py": (
-                '"""Contract validation tests."""\n\n'
-                "import unittest\n"
-                "from src.contracts import AuditEvent, EnvelopeSchema, SCHEMA_CONTRACT_VERSION\n\n\n"
-                "class ContractTests(unittest.TestCase):\n"
-                "    def test_envelope(self) -> None:\n"
-                '        env = EnvelopeSchema(SCHEMA_CONTRACT_VERSION, "schema-guard")\n'
-                '        self.assertEqual(env.canonical_slug, "schema-guard")\n'
-                '        ev = AuditEvent("intent-1", "read_state")\n'
-                "        self.assertIsNone(ev.supersedes_id)\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "init: schema-guard T3 repository and SPEC.md", _git_date(anchor_utc, days_ago=10))
-
-    _write_files(
-        repo_dir,
-        {"docs/compatibility.md": "# Compatibility Matrix\n\nSchema v3.0.0 backward checks.\n"},
-    )
-    _commit_all(repo_dir, "ADR-001: M1: ratify v3.0 schema compatibility matrix", _git_date(anchor_utc, hours_ago=8))
-
-
-def _seed_trace_ingest(repos_root: Path, anchor_utc: datetime) -> None:
-    """West (T2 exemplar): 6/6 guardrails PASS (100% health), Lap 2 stale-lease target, copy-fork parent."""
-    repo_dir = repos_root / "trace-ingest"
-    _init_repo(repo_dir)
-
-    _write_files(
-        repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            "DECISIONS.md": (
-                "# Trace Ingest Decisions\n\n"
-                "## ADR-001 — Lease Fencing Precondition\n"
-                "- Status: Accepted\n"
-                "- Decision: Never clear a stale SQLite WAL lease without explicit `worker_stopped=True` and dated rationale.\n"
-                "- SUPERSEDES: replay-forge legacy batch ingest\n"
-            ),
-            "CONTRACT.md": (
-                "# Trace Ingest OTLP Contract\n\n"
-                "Accepts OTLP/HTTP JSON span batches, buffers in SQLite WAL with lease fencing, and reports honest degraded status.\n"
-            ),
-            "README.md": (
-                "# Trace Ingest\n\n"
-                "- Tier: T2\n"
-                "- `lineage_parent: atlas-kernel`\n"
-                "- `canonical_slug: trace-ingest`\n"
-                "- `display_name: Trace Ingest`\n\n"
-                "Exemplar OTLP span ingestion worker demonstrating SQLite WAL lease fencing, 0600 O_EXCL token custody,\n"
-                "and honest degraded status reporting.\n"
-            ),
-            ".github/workflows/test.yml": STANDARD_CI_YML,
-            "src/__init__.py": '"""Trace ingest exemplar package."""\n',
-        },
-    )
-    _commit_all(repo_dir, "init: trace-ingest exemplar repo with CI workflow", _git_date(anchor_utc, days_ago=9))
-
-    _write_files(
-        repo_dir,
-        {
-            "src/lock_store.py": _TRACE_INGEST_LOCK_STORE,
-            "src/ingest_pipeline.py": _TRACE_INGEST_PIPELINE,
-        },
-    )
-    _commit_all(repo_dir, "ADR-001: feat: add WAL BEGIN IMMEDIATE lease fencing and OTLP pipeline", _git_date(anchor_utc, days_ago=6))
-
-    _write_files(
-        repo_dir,
-        {
-            "src/token_custody.py": _TRACE_INGEST_TOKEN_CUSTODY,
-            "src/overview.py": _TRACE_INGEST_OVERVIEW,
-        },
-    )
-    _commit_all(repo_dir, "feat: add 0600 O_EXCL token custody and honest degraded overview", _git_date(anchor_utc, days_ago=3))
-
-    _write_files(
-        repo_dir,
-        {
-            "tests/__init__.py": "",
-            "tests/test_ingest.py": (
-                '"""Real stdlib unittest suite for trace-ingest."""\n\n'
-                "import stat\n"
-                "import tempfile\n"
-                "import unittest\n"
-                "from pathlib import Path\n\n"
-                "from src.ingest_pipeline import SpanRingBuffer, TraceSpanRecord\n"
-                "from src.lock_store import LeaseLockStore\n"
-                "from src.overview import DEGRADED_OFFLINE, fetch_overview\n"
-                "from src.token_custody import write_secret_token\n\n\n"
-                "class TraceIngestTests(unittest.TestCase):\n"
-                "    def test_stale_lease_requires_worker_stopped(self) -> None:\n"
-                "        with tempfile.TemporaryDirectory() as tmp:\n"
-                '            store = LeaseLockStore(Path(tmp) / "leases.sqlite3")\n'
-                "            try:\n"
-                '                store.acquire("ingest-job-1", "worker-a")\n'
-                "                with self.assertRaises(ValueError):\n"
-                "                    store.release_stale(\n"
-                '                        "ingest-job-1", worker_stopped=False, rationale="still running"\n'
-                "                    )\n"
-                "                released = store.release_stale(\n"
-                '                    "ingest-job-1", worker_stopped=True, rationale="confirmed worker exited"\n'
-                "                )\n"
-                "                self.assertTrue(released)\n"
-                "            finally:\n"
-                "                store.close()\n\n"
-                "    def test_token_custody_creates_0600_exclusive_file(self) -> None:\n"
-                "        with tempfile.TemporaryDirectory() as tmp:\n"
-                '            token_file = Path(tmp) / "session.tok"\n'
-                '            write_secret_token(token_file, "ephemeral-sandbox-token")\n'
-                "            mode = stat.S_IMODE(token_file.stat().st_mode)\n"
-                "            self.assertEqual(mode, 0o600)\n"
-                "            with self.assertRaises(FileExistsError):\n"
-                '                write_secret_token(token_file, "overwrite-attempt")\n\n'
-                "    def test_ring_buffer_and_honest_degraded_overview(self) -> None:\n"
-                "        buf = SpanRingBuffer(capacity=4)\n"
-                '        buf.append_batch([TraceSpanRecord("a" * 32, "b" * 16, "", "trace-ingest", "ingest", 4.2, "OK")])\n'
-                '        self.assertEqual(buf.summarize()["count"], 1)\n'
-                "        overview, status = fetch_overview(None)\n"
-                "        self.assertIsNone(overview)\n"
-                "        self.assertEqual(status, DEGRADED_OFFLINE)\n\n"
-                'if __name__ == "__main__":\n'
-                "    unittest.main()\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "M1: test: add passing unittest suite for lock, token custody, and pipeline", _git_date(anchor_utc, hours_ago=14))
-
-
-def _seed_policy_engine(repos_root: Path, anchor_utc: datetime) -> None:
-    """West (T2): CONTRACT.md, 3 branches (staging +2 vs prod), NO CI/tests initially."""
-    repo_dir = repos_root / "policy-engine"
+def _seed_acme_qa_gate(repos_root: Path, anchor_utc: datetime) -> None:
+    """West Production Line (T2): automated policy & contract gate, 3 branches (staging +2 vs prod), NO CI initially."""
+    repo_dir = repos_root / "acme-qa-gate"
     _init_repo(repo_dir)
 
     _write_files(
@@ -928,16 +1013,16 @@ def _seed_policy_engine(repos_root: Path, anchor_utc: datetime) -> None:
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
             "CONTRACT.md": (
-                "# Policy Engine Posture Contract\n\n"
-                "Evaluates `schema-guard` telemetry envelopes and enforces Observe / 3 AM policy gates.\n"
+                "# Acme QA Gate Posture Contract\n\n"
+                "Evaluates `acme-public-sdk` telemetry envelopes and enforces Observe / 3 AM release policy gates.\n"
             ),
             "README.md": (
-                "# Policy Engine\n\n"
+                "# Acme QA Gate\n\n"
                 "- Tier: T2\n"
-                "- `lineage_parent: atlas-kernel`\n"
-                "- `canonical_slug: policy-engine`\n"
-                "- `display_name: Policy Engine`\n\n"
-                "Read-first policy posture evaluator consuming `atlas-kernel` and `schema-guard`.\n"
+                "- `lineage_parent: acme-build-line`\n"
+                "- `canonical_slug: acme-qa-gate`\n"
+                "- `display_name: Acme QA Gate`\n\n"
+                "Automated policy and contract gate validating releases from `acme-build-line`.\n"
             ),
             "scripts/check_secrets.sh": (
                 "#!/usr/bin/env bash\n"
@@ -966,21 +1051,29 @@ def _seed_policy_engine(repos_root: Path, anchor_utc: datetime) -> None:
         },
         executable={"scripts/check_secrets.sh"},
     )
-    _commit_all(repo_dir, "init: policy-engine shell and secret check script", _git_date(anchor_utc, days_ago=12))
+    _commit_all(
+        repo_dir,
+        "init: acme-qa-gate shell and secret check script",
+        _git_date(anchor_utc, days_ago=12),
+    )
 
     _run_git(repo_dir, ["checkout", "-b", "prod"])
     _write_files(
         repo_dir,
         {
             "src/config.ts": (
-                "export const POLICY_CONFIG = {\n"
+                "export const GATE_CONFIG = {\n"
                 "  defaultPosture: 'observe',\n"
                 "  retryOnOffline: false,\n"
                 "} as const;\n"
             ),
         },
     )
-    _commit_all(repo_dir, "release: pin prod policy configuration", _git_date(anchor_utc, days_ago=10))
+    _commit_all(
+        repo_dir,
+        "release: pin prod QA gate configuration",
+        _git_date(anchor_utc, days_ago=10),
+    )
 
     _run_git(repo_dir, ["checkout", "-b", "staging"])
     _write_files(
@@ -994,7 +1087,11 @@ def _seed_policy_engine(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "feat: add 3am lock and tier-a policy constants", _git_date(anchor_utc, days_ago=5))
+    _commit_all(
+        repo_dir,
+        "feat: add 3am lock and tier-a policy constants",
+        _git_date(anchor_utc, days_ago=5),
+    )
 
     _write_files(
         repo_dir,
@@ -1016,10 +1113,18 @@ def _seed_policy_engine(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "feat: guard read-only posture helper", _git_date(anchor_utc, days_ago=3))
+    _commit_all(
+        repo_dir,
+        "feat: guard read-only posture helper",
+        _git_date(anchor_utc, days_ago=3),
+    )
 
     _run_git(repo_dir, ["checkout", "main"])
-    _run_git(repo_dir, ["merge", "--ff-only", "staging"], date_iso=_git_date(anchor_utc, days_ago=3))
+    _run_git(
+        repo_dir,
+        ["merge", "--ff-only", "staging"],
+        date_iso=_git_date(anchor_utc, days_ago=3),
+    )
     _write_files(
         repo_dir,
         {
@@ -1031,12 +1136,16 @@ def _seed_policy_engine(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "M1: feat: add snapshot delta formatter on main", _git_date(anchor_utc, hours_ago=22))
+    _commit_all(
+        repo_dir,
+        "M1: feat: add snapshot delta formatter on main",
+        _git_date(anchor_utc, hours_ago=22),
+    )
 
 
-def _seed_edge_gateway(repos_root: Path, worktrees_root: Path, anchor_utc: datetime) -> None:
-    """West (T2): CONTRACT.md, DECISIONS.md, CI/tests, 1 extra git worktree, 2 dirty modified files."""
-    repo_dir = repos_root / "edge-gateway"
+def _seed_acme_telemetry_bus(repos_root: Path, anchor_utc: datetime) -> None:
+    """West Production Line (T2 exemplar): 6/6 guardrails PASS (100% health), Lap 2 target, copy-fork parent."""
+    repo_dir = repos_root / "acme-telemetry-bus"
     _init_repo(repo_dir)
 
     _write_files(
@@ -1044,102 +1153,139 @@ def _seed_edge_gateway(repos_root: Path, worktrees_root: Path, anchor_utc: datet
         {
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
-            ".github/workflows/ci.yml": STANDARD_CI_YML,
             "DECISIONS.md": (
-                "# Edge Gateway Decisions\n\n"
-                "## ADR-001 — Loopback Ingress Boundary\n"
-                "- Decision: Bind strictly to 127.0.0.1 by default and enforce capability allow-lists.\n"
+                "# Acme Telemetry Bus Decisions\n\n"
+                "## ADR-001 — Lease Fencing Precondition\n"
+                "- Status: Accepted\n"
+                "- Decision: Never clear a stale SQLite WAL lease without explicit `worker_stopped=True` and dated rationale.\n"
+                "- SUPERSEDES: rnd-telemetry-v2 experimental streaming replay\n"
             ),
             "CONTRACT.md": (
-                "# Edge Gateway Routing Contract\n\n"
-                "Bridges `schema-guard` envelopes and `atlas-kernel` capability guards onto loopback endpoints.\n"
+                "# Acme Telemetry Bus OTLP Contract\n\n"
+                "Accepts OTLP/HTTP JSON span batches, buffers in SQLite WAL with lease fencing, and reports honest degraded status.\n"
             ),
             "README.md": (
-                "# Edge Gateway\n\n"
+                "# Acme Telemetry Bus\n\n"
                 "- Tier: T2\n"
-                "- `lineage_parent: atlas-kernel`\n"
-                "- `canonical_slug: edge-gateway`\n"
-                "- `display_name: Edge Gateway`\n\n"
-                "Loopback routing gateway consuming `schema-guard` and `atlas-kernel`.\n"
+                "- `lineage_parent: acme-build-line`\n"
+                "- `canonical_slug: acme-telemetry-bus`\n"
+                "- `display_name: Acme Telemetry Bus`\n\n"
+                "Exemplar OTLP ingest and audit collector demonstrating SQLite WAL lease fencing, 0600 O_EXCL token custody,\n"
+                "and honest degraded status reporting.\n"
             ),
-            "src/__init__.py": "",
-            "src/gateway.py": (
-                '"""Loopback edge gateway with degraded offline fallback and capability guards."""\n\n'
-                "from __future__ import annotations\n\n"
-                'CAPABILITY_BOUNDARY = "gateway-loopback"\n'
-                'ALLOWED_CAPABILITIES = frozenset({"read_state", "write_audit"})\n'
-                'DEGRADED_OFFLINE = "DEGRADED_OFFLINE"\n'
-                'PRE_WRITE_INTENT = "PRE_WRITE_INTENT"\n\n\n'
-                "def route_health(payload: dict | None) -> tuple[dict | None, str]:\n"
-                "    if payload is None:\n"
-                "        overview = None\n"
-                "        return overview, DEGRADED_OFFLINE\n"
-                '    return payload, "OK"\n'
-            ),
-            "tests/__init__.py": "",
-            "tests/test_gateway.py": (
-                "import unittest\n"
-                "from src.gateway import DEGRADED_OFFLINE, route_health\n\n"
-                "class GatewayTests(unittest.TestCase):\n"
-                "    def test_degraded(self) -> None:\n"
-                "        ov, st = route_health(None)\n"
-                "        self.assertIsNone(ov)\n"
-                "        self.assertEqual(st, DEGRADED_OFFLINE)\n"
-            ),
+            ".github/workflows/test.yml": STANDARD_CI_YML,
+            "src/__init__.py": '"""Acme telemetry bus exemplar package."""\n',
         },
     )
-    _commit_all(repo_dir, "init: edge-gateway with CONTRACT.md and CI", _git_date(anchor_utc, days_ago=8))
+    _commit_all(
+        repo_dir,
+        "init: acme-telemetry-bus exemplar repo with CI workflow",
+        _git_date(anchor_utc, days_ago=9),
+    )
 
     _write_files(
         repo_dir,
         {
-            "src/rate_limit.py": (
-                '"""Deterministic token-bucket rate limiter stub."""\n\n'
-                "def allow_request(remaining: int) -> bool:\n"
-                "    return remaining > 0\n"
+            "src/lock_store.py": _TELEMETRY_BUS_LOCK_STORE,
+            "src/ingest_pipeline.py": _TELEMETRY_BUS_PIPELINE,
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "ADR-001: feat: add WAL BEGIN IMMEDIATE lease fencing and OTLP pipeline",
+        _git_date(anchor_utc, days_ago=6),
+    )
+
+    _write_files(
+        repo_dir,
+        {
+            "src/token_custody.py": _TELEMETRY_BUS_TOKEN_CUSTODY,
+            "src/overview.py": _TELEMETRY_BUS_OVERVIEW,
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "feat: add 0600 O_EXCL token custody and honest degraded overview",
+        _git_date(anchor_utc, days_ago=3),
+    )
+
+    _write_files(
+        repo_dir,
+        {
+            "tests/__init__.py": "",
+            "tests/test_telemetry.py": (
+                '"""Real stdlib unittest suite for acme-telemetry-bus."""\n\n'
+                "import stat\n"
+                "import tempfile\n"
+                "import unittest\n"
+                "from pathlib import Path\n\n"
+                "from src.ingest_pipeline import SpanRingBuffer, TraceSpanRecord\n"
+                "from src.lock_store import LeaseLockStore\n"
+                "from src.overview import DEGRADED_OFFLINE, fetch_overview\n"
+                "from src.token_custody import write_secret_token\n\n\n"
+                "class TelemetryBusTests(unittest.TestCase):\n"
+                "    def test_stale_lease_requires_worker_stopped(self) -> None:\n"
+                "        with tempfile.TemporaryDirectory() as tmp:\n"
+                '            store = LeaseLockStore(Path(tmp) / "leases.sqlite3")\n'
+                "            try:\n"
+                '                store.acquire("ingest-job-1", "worker-a")\n'
+                "                with self.assertRaises(ValueError):\n"
+                "                    store.release_stale(\n"
+                '                        "ingest-job-1", worker_stopped=False, rationale="still running"\n'
+                "                    )\n"
+                "                released = store.release_stale(\n"
+                '                    "ingest-job-1", worker_stopped=True, rationale="confirmed worker exited"\n'
+                "                )\n"
+                "                self.assertTrue(released)\n"
+                "            finally:\n"
+                "                store.close()\n\n"
+                "    def test_token_custody_creates_0600_exclusive_file(self) -> None:\n"
+                "        with tempfile.TemporaryDirectory() as tmp:\n"
+                '            token_file = Path(tmp) / "session.tok"\n'
+                '            write_secret_token(token_file, "ephemeral-sandbox-token")\n'
+                "            mode = stat.S_IMODE(token_file.stat().st_mode)\n"
+                "            self.assertEqual(mode, 0o600)\n"
+                "            with self.assertRaises(FileExistsError):\n"
+                '                write_secret_token(token_file, "overwrite-attempt")\n\n'
+                "    def test_ring_buffer_and_honest_degraded_overview(self) -> None:\n"
+                "        buf = SpanRingBuffer(capacity=4)\n"
+                '        buf.append_batch([TraceSpanRecord("a" * 32, "b" * 16, "", "acme-telemetry-bus", "ingest", 4.2, "OK")])\n'
+                '        self.assertEqual(buf.summarize()["count"], 1)\n'
+                "        overview, status = fetch_overview(None)\n"
+                "        self.assertIsNone(overview)\n"
+                "        self.assertEqual(status, DEGRADED_OFFLINE)\n\n"
+                'if __name__ == "__main__":\n'
+                "    unittest.main()\n"
             ),
         },
     )
-    _commit_all(repo_dir, "M1: feat: add gateway rate-limit guard", _git_date(anchor_utc, hours_ago=10))
-
-    wt_path = worktrees_root / "edge-gateway-wt1"
-    _run_git(repo_dir, ["worktree", "add", "-b", "wt/rate-limit", str(wt_path), "HEAD"])
-
-    (repo_dir / "CONTRACT.md").write_text(
-        "# Edge Gateway Routing Contract\n\n"
-        "Bridges `schema-guard` envelopes and `atlas-kernel` capability guards onto loopback endpoints.\n"
-        "- WIP: evaluating burst limit headers for loopback clients.\n",
-        encoding="utf-8",
-    )
-    (repo_dir / "src/rate_limit.py").write_text(
-        '"""Deterministic token-bucket rate limiter stub."""\n\n'
-        "DEFAULT_BURST = 30\n\n"
-        "def allow_request(remaining: int) -> bool:\n"
-        "    return remaining > 0\n",
-        encoding="utf-8",
+    _commit_all(
+        repo_dir,
+        "M1: test: add passing unittest suite for lock, token custody, and telemetry pipeline",
+        _git_date(anchor_utc, hours_ago=14),
     )
 
 
 # ---------------------------------------------------------------------------
-# 9 East (`EXPLORATORY R&D`) Repositories
+# East — R&D Lab (5 repos, inner east frontier, `rnd_lab`)
 # ---------------------------------------------------------------------------
 
 
-def _seed_drift_probe(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (Undeclared): Lap 1 hygiene breach (tracked .venv/), NO .gitignore/LICENSE/CI."""
-    repo_dir = repos_root / "drift-probe"
+def _seed_rnd_drift_probe(repos_root: Path, anchor_utc: datetime) -> None:
+    """East R&D Lab (Undeclared): Lap 1 hygiene breach (tracked .venv/), NO .gitignore/LICENSE/CI."""
+    repo_dir = repos_root / "rnd-drift-probe"
     _init_repo(repo_dir)
 
     _write_files(
         repo_dir,
         {
             "README.md": (
-                "# Drift Probe\n\n"
-                "Exploratory drift sampler with accidental tracked virtualenv artifacts and undeclared lifecycle tier.\n"
+                "# R&D Drift Probe\n\n"
+                "Agent benchmark and drift harness with accidental tracked virtualenv artifacts and undeclared lifecycle tier.\n"
             ),
             "probe.py": (
-                '"""Quick drift measurement probe.\n\n'
-                "lineage_parent: trace-ingest\n"
+                '"""Agent drift measurement harness.\n\n'
+                "lineage_parent: acme-telemetry-bus\n"
                 '"""\n\n'
                 "def parse_lines(raw: str) -> list[str]:\n"
                 "    return [line.strip() for line in raw.splitlines() if line.strip()]\n"
@@ -1154,7 +1300,7 @@ def _seed_drift_probe(repos_root: Path, anchor_utc: datetime) -> None:
     )
     _commit_all(
         repo_dir,
-        "spike: commit drift probe experiment and accidental venv",
+        "spike: commit rnd-drift-probe experiment and accidental venv",
         _git_date(anchor_utc, days_ago=4),
         force_paths=[".venv/pyvenv.cfg", ".venv/lib/site-packages/probe_stub.py"],
     )
@@ -1162,17 +1308,21 @@ def _seed_drift_probe(repos_root: Path, anchor_utc: datetime) -> None:
     _run_git(repo_dir, ["checkout", "-b", "spike/parser"])
     _write_files(
         repo_dir,
-        {"probe_notes.md": "# Probe Notes\n\nComparing drift scoring approaches.\n"},
+        {"probe_notes.md": "# Probe Notes\n\nComparing agent drift scoring approaches.\n"},
     )
-    _commit_all(repo_dir, "spike: add drift tokenization notes", _git_date(anchor_utc, days_ago=2))
+    _commit_all(
+        repo_dir,
+        "spike: add agent drift tokenization notes",
+        _git_date(anchor_utc, days_ago=2),
+    )
 
     _run_git(repo_dir, ["checkout", "main"])
     _write_files(
         repo_dir,
         {
             "probe.py": (
-                '"""Quick drift measurement probe.\n\n'
-                "lineage_parent: trace-ingest\n"
+                '"""Agent drift measurement harness.\n\n'
+                "lineage_parent: acme-telemetry-bus\n"
                 '"""\n\n'
                 "def parse_lines(raw: str) -> list[str]:\n"
                 "    return [line.strip() for line in raw.splitlines() if line.strip()]\n\n\n"
@@ -1181,12 +1331,16 @@ def _seed_drift_probe(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "feat: add drift token counter helper", _git_date(anchor_utc, hours_ago=12))
+    _commit_all(
+        repo_dir,
+        "feat: add drift token counter helper",
+        _git_date(anchor_utc, hours_ago=12),
+    )
 
 
-def _seed_replay_forge(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (Superseded): Lap 3 verdict target + high-similarity copy-fork of trace-ingest (>= 0.72)."""
-    repo_dir = repos_root / "replay-forge"
+def _seed_rnd_telemetry_v2(repos_root: Path, anchor_utc: datetime) -> None:
+    """East R&D Lab (Superseded): Lap 3 verdict target + high-similarity copy-fork of acme-telemetry-bus (>= 0.72)."""
+    repo_dir = repos_root / "rnd-telemetry-v2"
     _init_repo(repo_dir)
 
     _write_files(
@@ -1195,64 +1349,81 @@ def _seed_replay_forge(repos_root: Path, anchor_utc: datetime) -> None:
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
             "README.md": (
-                "# Replay Forge\n\n"
+                "# R&D Telemetry v2\n\n"
                 "- Tier: Superseded\n"
-                "- `lineage_parent: trace-ingest`\n"
-                "- `canonical_slug: trace-ingest`\n"
-                "- `SUPERSEDES: none (superseded by trace-ingest; archive via immutable verdict)`\n\n"
+                "- `lineage_parent: acme-telemetry-bus`\n"
+                "- `canonical_slug: acme-telemetry-bus`\n"
+                "- `SUPERSEDES: none (superseded by acme-telemetry-bus; archive via immutable verdict)`\n\n"
                 "## Copy-Fork Cutover Note\n\n"
-                "Originated as a copy-fork of `trace-ingest` sharing its WAL lease lock store, OTLP span\n"
-                "ring buffer, 0600 O_EXCL token custody, and degraded overview logic. Record an append-only\n"
-                "archive verdict and supersede decisions via `supersedes_id` instead of mutating history.\n"
+                "Originated as an experimental streaming replay copy-fork of `acme-telemetry-bus` sharing its WAL lease\n"
+                "lock store, OTLP span ring buffer, 0600 O_EXCL token custody, and degraded overview logic. Record an\n"
+                "append-only archive verdict and supersede decisions via `supersedes_id` instead of mutating history.\n"
             ),
             "config/lineage.json": json.dumps(
                 {
-                    "display_name": "Replay Forge (Legacy Trace Ingest Copy)",
-                    "canonical_slug": "trace-ingest",
-                    "lineage_parent": "trace-ingest",
+                    "display_name": "R&D Telemetry v2 (Streaming Replay Copy-Fork)",
+                    "canonical_slug": "acme-telemetry-bus",
+                    "lineage_parent": "acme-telemetry-bus",
                     "status": "superseded",
                 },
                 indent=2,
             )
             + "\n",
-            "src/__init__.py": '"""Trace ingest copy-fork package."""\n',
-            "src/lock_store.py": _TRACE_INGEST_LOCK_STORE,
-            "src/ingest_pipeline.py": _TRACE_INGEST_PIPELINE,
-            "src/token_custody.py": _TRACE_INGEST_TOKEN_CUSTODY,
-            "src/overview.py": _TRACE_INGEST_OVERVIEW,
+            "src/__init__.py": '"""Experimental telemetry streaming replay copy-fork package."""\n',
+            "src/lock_store.py": _TELEMETRY_BUS_LOCK_STORE,
+            "src/ingest_pipeline.py": _TELEMETRY_BUS_PIPELINE,
+            "src/token_custody.py": _TELEMETRY_BUS_TOKEN_CUSTODY,
+            "src/overview.py": _TELEMETRY_BUS_OVERVIEW,
         },
     )
-    _commit_all(repo_dir, "legacy: initial copy-fork snapshot of trace-ingest", _git_date(anchor_utc, days_ago=44))
+    _commit_all(
+        repo_dir,
+        "legacy: initial copy-fork snapshot of acme-telemetry-bus",
+        _git_date(anchor_utc, days_ago=44),
+    )
 
-    _run_git(repo_dir, ["checkout", "-b", "archive/v1-freeze"])
-    _write_files(repo_dir, {"FREEZE.md": "# Replay Forge Freeze\n\nFrozen ahead of trace-ingest consolidation.\n"})
-    _commit_all(repo_dir, "chore: tag replay-forge freeze notes", _git_date(anchor_utc, days_ago=42))
+    _run_git(repo_dir, ["checkout", "-b", "archive/v2-freeze"])
+    _write_files(
+        repo_dir,
+        {
+            "FREEZE.md": "# R&D Telemetry v2 Freeze\n\nFrozen ahead of acme-telemetry-bus consolidation.\n"
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "chore: tag rnd-telemetry-v2 freeze notes",
+        _git_date(anchor_utc, days_ago=42),
+    )
 
     _run_git(repo_dir, ["checkout", "main"])
     _write_files(
         repo_dir,
         {
             "README.md": (
-                "# Replay Forge\n\n"
+                "# R&D Telemetry v2\n\n"
                 "- Tier: Superseded\n"
-                "- `lineage_parent: trace-ingest`\n"
-                "- `canonical_slug: trace-ingest`\n"
-                "- `SUPERSEDES: none (superseded by trace-ingest; archive via immutable verdict)`\n\n"
+                "- `lineage_parent: acme-telemetry-bus`\n"
+                "- `canonical_slug: acme-telemetry-bus`\n"
+                "- `SUPERSEDES: none (superseded by acme-telemetry-bus; archive via immutable verdict)`\n\n"
                 "## Copy-Fork Cutover Note\n\n"
-                "Originated as a copy-fork of `trace-ingest` sharing its WAL lease lock store, OTLP span\n"
-                "ring buffer, 0600 O_EXCL token custody, and degraded overview logic. Record an append-only\n"
-                "archive verdict and supersede decisions via `supersedes_id` instead of mutating history.\n\n"
+                "Originated as an experimental streaming replay copy-fork of `acme-telemetry-bus` sharing its WAL lease\n"
+                "lock store, OTLP span ring buffer, 0600 O_EXCL token custody, and degraded overview logic. Record an\n"
+                "append-only archive verdict and supersede decisions via `supersedes_id` instead of mutating history.\n\n"
                 "## Cutover Status\n\n"
-                "All active work moved to `trace-ingest`. Pending immutable archive verdict.\n"
+                "All active work moved to `acme-telemetry-bus`. Pending immutable archive verdict.\n"
             ),
         },
     )
-    _commit_all(repo_dir, "docs: record cutover notice on superseded replay-forge trunk", _git_date(anchor_utc, days_ago=38))
+    _commit_all(
+        repo_dir,
+        "docs: record cutover notice on superseded rnd-telemetry-v2 trunk",
+        _git_date(anchor_utc, days_ago=38),
+    )
 
 
-def _seed_shader_bench(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (T0): 2 branches, 2 dirty files, WebGL2 contour grid & camera prototype."""
-    repo_dir = repos_root / "shader-bench"
+def _seed_rnd_prompt_forge(repos_root: Path, anchor_utc: datetime) -> None:
+    """East R&D Lab (Undeclared): 2 branches, 3 dirty files, prompt routing & eval experiments."""
+    repo_dir = repos_root / "rnd-prompt-forge"
     _init_repo(repo_dir)
 
     _write_files(
@@ -1261,10 +1432,241 @@ def _seed_shader_bench(repos_root: Path, anchor_utc: datetime) -> None:
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
             "README.md": (
-                "# Shader Bench\n\n"
+                "# R&D Prompt Forge\n\n"
+                "Exploratory prompt routing and evaluation scoring spike.\n"
+            ),
+            "router.py": (
+                '"""Prompt routing eval scorer spike.\n\n'
+                "lineage_parent: rnd-drift-probe\n"
+                '"""\n\n'
+                "def score_batch(passed: int, total: int) -> float:\n"
+                "    return round(passed / total, 3) if total else 0.0\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "spike: initial prompt routing scorer",
+        _git_date(anchor_utc, days_ago=5),
+    )
+
+    _run_git(repo_dir, ["checkout", "-b", "spike/routing-eval"])
+    _write_files(repo_dir, {"evals.md": "# Prompt Variants\n\nRoute A vs Route B.\n"})
+    _commit_all(
+        repo_dir,
+        "spike: record prompt routing variants",
+        _git_date(anchor_utc, days_ago=3),
+    )
+
+    _run_git(repo_dir, ["checkout", "main"])
+    _write_files(
+        repo_dir,
+        {
+            "router.py": (
+                '"""Prompt routing eval scorer spike.\n\n'
+                "lineage_parent: rnd-drift-probe\n"
+                '"""\n\n'
+                "def score_batch(passed: int, total: int) -> float:\n"
+                "    return round(passed / total, 3) if total else 0.0\n\n\n"
+                "def summarize_prompts(prompts: list[str]) -> int:\n"
+                "    return len([s for s in prompts if s.strip()])\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "M1: feat: add prompt batch summary",
+        _git_date(anchor_utc, hours_ago=20),
+    )
+
+    (repo_dir / "router.py").write_text(
+        '"""Prompt routing eval scorer spike."""\n\nDEFAULT_SEED = 42\n',
+        encoding="utf-8",
+    )
+    (repo_dir / "scratch_scores.txt").write_text("trial_1=0.84\n", encoding="utf-8")
+    (repo_dir / "prompt_todo.md").write_text(
+        "# Prompt Forge TODO\n\nAdd baseline fixtures.\n", encoding="utf-8"
+    )
+
+
+def _seed_rnd_model_bench(repos_root: Path, anchor_utc: datetime) -> None:
+    """East R&D Lab (T0): local inference quantization benchmark scratchpad with passing unit test."""
+    repo_dir = repos_root / "rnd-model-bench"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            "README.md": (
+                "# R&D Model Bench\n\n"
                 "- Tier: T0\n"
-                "- `lineage_parent: policy-engine`\n\n"
-                "Experimental WebGL2 contour grid and damped orbit camera bench.\n"
+                "- `lineage_parent: acme-public-sdk`\n\n"
+                "Local inference quantization throughput and token similarity benchmark harness.\n"
+            ),
+            "src/__init__.py": "",
+            "src/quant_bench.py": (
+                '"""Lightweight quantization metric and Jaccard helpers."""\n\n'
+                "def jaccard(a: set[str], b: set[str]) -> float:\n"
+                "    union = a | b\n"
+                "    return round(len(a & b) / len(union), 3) if union else 0.0\n"
+            ),
+            "tests/__init__.py": "",
+            "tests/test_quant_bench.py": (
+                "import unittest\n"
+                "from src.quant_bench import jaccard\n\n"
+                "class ModelBenchTests(unittest.TestCase):\n"
+                "    def test_jaccard(self) -> None:\n"
+                '        self.assertEqual(jaccard({"q4", "q8"}, {"q8", "fp16"}), 0.333)\n'
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "init: rnd-model-bench quantization helper and test",
+        _git_date(anchor_utc, days_ago=4),
+    )
+    (repo_dir / "bench_notes.md").write_text(
+        "# Quantization Bench\n\nComparing 4-bit vs 8-bit latency.\n", encoding="utf-8"
+    )
+
+
+def _seed_rnd_chaos_sim(repos_root: Path, anchor_utc: datetime) -> None:
+    """East R&D Lab (T1, 0 file markers, 0 practice patterns): 4 branches (2 stale >14d -> branch_cap breach), 4 dirty files."""
+    repo_dir = repos_root / "rnd-chaos-sim"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            "README.md": (
+                "# R&D Chaos Sim\n\n"
+                "- Tier: T1\n"
+                "- `lineage_parent: acme-orchestrator`\n\n"
+                "Chaos and failure-mode workload simulator for burst latency and lease drops.\n"
+            ),
+            "src/__init__.py": "",
+            "src/sim.py": (
+                '"""Failure-mode and jitter ring-buffer simulator."""\n\n'
+                "def mean_latency(values: list[float]) -> float:\n"
+                "    return round(sum(values) / len(values), 3) if values else 0.0\n"
+            ),
+            "tests/__init__.py": "",
+            "tests/test_sim.py": (
+                "import unittest\n"
+                "from src.sim import mean_latency\n\n"
+                "class ChaosSimTests(unittest.TestCase):\n"
+                "    def test_mean(self) -> None:\n"
+                "        self.assertEqual(mean_latency([1.0, 3.0]), 2.0)\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "init: rnd-chaos-sim failure-mode simulator",
+        _git_date(anchor_utc, days_ago=26),
+    )
+
+    # Stale branch 1 (~25d ago)
+    _run_git(repo_dir, ["checkout", "-b", "exp/old-burst"])
+    _write_files(repo_dir, {"src/old_burst.py": "BURST_WINDOW = 16\n"})
+    _commit_all(
+        repo_dir,
+        "spike: old chaos burst prototype",
+        _git_date(anchor_utc, days_ago=25),
+    )
+
+    # Stale branch 2 (~18d ago)
+    _run_git(repo_dir, ["checkout", "main"])
+    _run_git(repo_dir, ["checkout", "-b", "exp/packet-drop"])
+    _write_files(repo_dir, {"src/packet_drop.py": "DROP_RATE = 0.05\n"})
+    _commit_all(
+        repo_dir,
+        "spike: packet drop fault draft",
+        _git_date(anchor_utc, days_ago=18),
+    )
+
+    # Fresh main commit (~16h ago)
+    _run_git(repo_dir, ["checkout", "main"])
+    _write_files(
+        repo_dir,
+        {
+            "src/sim.py": (
+                '"""Failure-mode and jitter ring-buffer simulator."""\n\n'
+                "RING_CAPACITY = 256\n\n"
+                "def mean_latency(values: list[float]) -> float:\n"
+                "    return round(sum(values) / len(values), 3) if values else 0.0\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "feat: add ring capacity bound on chaos simulator",
+        _git_date(anchor_utc, hours_ago=16),
+    )
+
+    # 4th branch checked out -> breaches branch_cap (>3) and shows 2 unpushed commits!
+    _run_git(repo_dir, ["checkout", "-b", "exp/ring-buffer"])
+    _write_files(
+        repo_dir,
+        {
+            "src/ring.py": "class ChaosRing:\n    def __init__(self, cap: int = 256) -> None:\n        self.cap = cap\n"
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "feat: prototype chaos ring buffer",
+        _git_date(anchor_utc, hours_ago=9),
+    )
+    _write_files(
+        repo_dir,
+        {
+            "src/ring.py": "class ChaosRing:\n    def __init__(self, cap: int = 512) -> None:\n        self.cap = cap\n"
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "M1: feat: bump chaos ring default to 512",
+        _git_date(anchor_utc, hours_ago=4),
+    )
+
+    (repo_dir / "src/sim.py").write_text(
+        '"""Failure-mode and jitter ring-buffer simulator."""\n\nRING_CAPACITY = 512\n',
+        encoding="utf-8",
+    )
+    (repo_dir / "src/ring.py").write_text(
+        "class ChaosRing:\n    def __init__(self, cap: int = 1024) -> None:\n        self.cap = cap\n",
+        encoding="utf-8",
+    )
+    (repo_dir / "bench_capture.md").write_text(
+        "# Chaos Bench Capture\n\nRaw measurements.\n", encoding="utf-8"
+    )
+    (repo_dir / "jitter_log.txt").write_text("sample_ms=1.4\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------------------
+# East — Creative Space (4 repos, outer east ridge, `creative_space`)
+# ---------------------------------------------------------------------------
+
+
+def _seed_studio_shader_toy(repos_root: Path, anchor_utc: datetime) -> None:
+    """East Creative Space (T0): 2 branches, 2 dirty files, 3D WebGL visual sketches."""
+    repo_dir = repos_root / "studio-shader-toy"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            "README.md": (
+                "# Studio Shader Toy\n\n"
+                "- Tier: T0\n"
+                "- `lineage_parent: acme-qa-gate`\n\n"
+                "3D WebGL visual sketches, contour isoline shaders, and damped orbit camera studies.\n"
             ),
             "src/contour_shader.ts": (
                 "export const CONTOUR_FRAG = `#version 300 es\n"
@@ -1275,11 +1677,19 @@ def _seed_shader_bench(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "init: shader-bench contour prototype", _git_date(anchor_utc, days_ago=6))
+    _commit_all(
+        repo_dir,
+        "init: studio-shader-toy contour prototype",
+        _git_date(anchor_utc, days_ago=6),
+    )
 
     _run_git(repo_dir, ["checkout", "-b", "spike/contour-grid"])
     _write_files(repo_dir, {"src/grid.ts": "export const GRID_STEP = 0.5;\n"})
-    _commit_all(repo_dir, "spike: tune contour grid spacing", _git_date(anchor_utc, days_ago=4))
+    _commit_all(
+        repo_dir,
+        "spike: tune contour grid spacing",
+        _git_date(anchor_utc, days_ago=4),
+    )
 
     _run_git(repo_dir, ["checkout", "main"])
     _write_files(
@@ -1294,7 +1704,11 @@ def _seed_shader_bench(repos_root: Path, anchor_utc: datetime) -> None:
             ),
         },
     )
-    _commit_all(repo_dir, "feat: add damped orbit camera prototype", _git_date(anchor_utc, hours_ago=11))
+    _commit_all(
+        repo_dir,
+        "feat: add damped orbit camera prototype",
+        _git_date(anchor_utc, hours_ago=11),
+    )
 
     (repo_dir / "src/camera.ts").write_text(
         "export interface OrbitCamera {\n"
@@ -1305,12 +1719,14 @@ def _seed_shader_bench(repos_root: Path, anchor_utc: datetime) -> None:
         "}\n",
         encoding="utf-8",
     )
-    (repo_dir / "shader_notes.md").write_text("# Shader Notes\n\nTesting fwidth contour lines.\n", encoding="utf-8")
+    (repo_dir / "shader_notes.md").write_text(
+        "# Shader Notes\n\nTesting fwidth contour lines.\n", encoding="utf-8"
+    )
 
 
-def _seed_synth_planner(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (Undeclared): 2 branches, 3 dirty files, rollout planner spike."""
-    repo_dir = repos_root / "synth-planner"
+def _seed_studio_ui_sketch(repos_root: Path, anchor_utc: datetime) -> None:
+    """East Creative Space (T0): motion & spatial layout prototypes with tests and 2 dirty files."""
+    repo_dir = repos_root / "studio-ui-sketch"
     _init_repo(repo_dir)
 
     _write_files(
@@ -1319,244 +1735,41 @@ def _seed_synth_planner(repos_root: Path, anchor_utc: datetime) -> None:
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
             "README.md": (
-                "# Synth Planner\n\n"
-                "Unstructured rollout sequence and prompt evaluation spike.\n"
-            ),
-            "planner.py": (
-                '"""Rollout plan scorer spike.\n\n'
-                "lineage_parent: drift-probe\n"
-                '"""\n\n'
-                "def score_batch(passed: int, total: int) -> float:\n"
-                "    return round(passed / total, 3) if total else 0.0\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "spike: initial rollout planner scorer", _git_date(anchor_utc, days_ago=5))
-
-    _run_git(repo_dir, ["checkout", "-b", "spike/rollout-graph"])
-    _write_files(repo_dir, {"plans.md": "# Plan Variants\n\nVariant A vs Variant B.\n"})
-    _commit_all(repo_dir, "spike: record rollout variants", _git_date(anchor_utc, days_ago=3))
-
-    _run_git(repo_dir, ["checkout", "main"])
-    _write_files(
-        repo_dir,
-        {
-            "planner.py": (
-                '"""Rollout plan scorer spike.\n\n'
-                "lineage_parent: drift-probe\n"
-                '"""\n\n'
-                "def score_batch(passed: int, total: int) -> float:\n"
-                "    return round(passed / total, 3) if total else 0.0\n\n\n"
-                "def summarize_steps(steps: list[str]) -> int:\n"
-                "    return len([s for s in steps if s.strip()])\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "M1: feat: add rollout step summary", _git_date(anchor_utc, hours_ago=20))
-
-    (repo_dir / "planner.py").write_text(
-        '"""Rollout plan scorer spike."""\n\nDEFAULT_SEED = 42\n',
-        encoding="utf-8",
-    )
-    (repo_dir / "scratch_scores.txt").write_text("trial_1=0.84\n", encoding="utf-8")
-    (repo_dir / "planner_todo.md").write_text("# Planner TODO\n\nAdd baseline fixtures.\n", encoding="utf-8")
-
-
-def _seed_vector_lab(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (T0): pure-stdlib TF-IDF & Jaccard scratchpad with passing unit test."""
-    repo_dir = repos_root / "vector-lab"
-    _init_repo(repo_dir)
-
-    _write_files(
-        repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            "README.md": (
-                "# Vector Lab\n\n"
+                "# Studio UI Sketch\n\n"
                 "- Tier: T0\n"
-                "- `lineage_parent: schema-guard`\n\n"
-                "Pure-stdlib cosine similarity and Jaccard overlap experiment.\n"
+                "- `lineage_parent: studio-shader-toy`\n\n"
+                "Motion curves, Gaussian peak elevation easing, and spatial layout prototypes.\n"
             ),
             "src/__init__.py": "",
-            "src/vectors.py": (
-                '"""Lightweight cosine and Jaccard helpers."""\n\n'
-                "def jaccard(a: set[str], b: set[str]) -> float:\n"
-                "    union = a | b\n"
-                "    return round(len(a & b) / len(union), 3) if union else 0.0\n"
-            ),
-            "tests/__init__.py": "",
-            "tests/test_vectors.py": (
-                "import unittest\n"
-                "from src.vectors import jaccard\n\n"
-                "class VectorTests(unittest.TestCase):\n"
-                "    def test_jaccard(self) -> None:\n"
-                '        self.assertEqual(jaccard({"a", "b"}, {"b", "c"}), 0.333)\n'
-            ),
-        },
-    )
-    _commit_all(repo_dir, "init: vector-lab Jaccard helper and test", _git_date(anchor_utc, days_ago=4))
-    (repo_dir / "bench_notes.md").write_text("# Vector Bench\n\nZero GPU overhead.\n", encoding="utf-8")
-
-
-def _seed_pulse_sim(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (T1, 0 file markers, 0 practice patterns): 4 branches (2 stale >14d -> branch_cap breach), 4 dirty files."""
-    repo_dir = repos_root / "pulse-sim"
-    _init_repo(repo_dir)
-
-    _write_files(
-        repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            "README.md": (
-                "# Pulse Sim\n\n"
-                "- Tier: T1\n"
-                "- `lineage_parent: mesh-router`\n\n"
-                "Experimental telemetry pulse and ring-buffer workload simulator.\n"
-            ),
-            "src/__init__.py": "",
-            "src/sim.py": (
-                '"""Telemetry burst ring-buffer simulator."""\n\n'
-                "def mean_latency(values: list[float]) -> float:\n"
-                "    return round(sum(values) / len(values), 3) if values else 0.0\n"
-            ),
-            "tests/__init__.py": "",
-            "tests/test_sim.py": (
-                "import unittest\n"
-                "from src.sim import mean_latency\n\n"
-                "class SimTests(unittest.TestCase):\n"
-                "    def test_mean(self) -> None:\n"
-                "        self.assertEqual(mean_latency([1.0, 3.0]), 2.0)\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "init: pulse-sim telemetry burst simulator", _git_date(anchor_utc, days_ago=26))
-
-    # Stale branch 1 (~25d ago)
-    _run_git(repo_dir, ["checkout", "-b", "exp/old-burst"])
-    _write_files(repo_dir, {"src/old_burst.py": "BURST_WINDOW = 16\n"})
-    _commit_all(repo_dir, "spike: old burst window prototype", _git_date(anchor_utc, days_ago=25))
-
-    # Stale branch 2 (~18d ago)
-    _run_git(repo_dir, ["checkout", "main"])
-    _run_git(repo_dir, ["checkout", "-b", "exp/udp-batch"])
-    _write_files(repo_dir, {"src/udp_batch.py": "BATCH_SIZE = 64\n"})
-    _commit_all(repo_dir, "spike: udp batch draft", _git_date(anchor_utc, days_ago=18))
-
-    # Fresh main commit (~16h ago)
-    _run_git(repo_dir, ["checkout", "main"])
-    _write_files(
-        repo_dir,
-        {
-            "src/sim.py": (
-                '"""Telemetry burst ring-buffer simulator."""\n\n'
-                "RING_CAPACITY = 256\n\n"
-                "def mean_latency(values: list[float]) -> float:\n"
-                "    return round(sum(values) / len(values), 3) if values else 0.0\n"
-            ),
-        },
-    )
-    _commit_all(repo_dir, "feat: add ring capacity bound on pulse simulator", _git_date(anchor_utc, hours_ago=16))
-
-    # 4th branch checked out -> breaches branch_cap (>3) and shows 2 unpushed commits!
-    _run_git(repo_dir, ["checkout", "-b", "exp/ring-buffer"])
-    _write_files(repo_dir, {"src/ring.py": "class PulseRing:\n    def __init__(self, cap: int = 256) -> None:\n        self.cap = cap\n"})
-    _commit_all(repo_dir, "feat: prototype pulse ring buffer", _git_date(anchor_utc, hours_ago=9))
-    _write_files(repo_dir, {"src/ring.py": "class PulseRing:\n    def __init__(self, cap: int = 512) -> None:\n        self.cap = cap\n"})
-    _commit_all(repo_dir, "M1: feat: bump pulse ring default to 512", _git_date(anchor_utc, hours_ago=4))
-
-    (repo_dir / "src/sim.py").write_text(
-        '"""Telemetry burst ring-buffer simulator."""\n\nRING_CAPACITY = 512\n',
-        encoding="utf-8",
-    )
-    (repo_dir / "src/ring.py").write_text(
-        "class PulseRing:\n    def __init__(self, cap: int = 1024) -> None:\n        self.cap = cap\n",
-        encoding="utf-8",
-    )
-    (repo_dir / "bench_capture.md").write_text("# Pulse Bench Capture\n\nRaw measurements.\n", encoding="utf-8")
-    (repo_dir / "jitter_log.txt").write_text("sample_ms=1.4\n", encoding="utf-8")
-
-
-def _seed_terrain_exp(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (T0): elevation heightfield experiment with tests and 2 dirty files."""
-    repo_dir = repos_root / "terrain-exp"
-    _init_repo(repo_dir)
-
-    _write_files(
-        repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            "README.md": (
-                "# Terrain Exp\n\n"
-                "- Tier: T0\n"
-                "- `lineage_parent: shader-bench`\n\n"
-                "Gaussian peak heightfield and meridian gap spacing experiment.\n"
-            ),
-            "src/__init__.py": "",
-            "src/heightfield.py": (
+            "src/motion_curve.py": (
                 "import math\n\n"
                 "def gaussian_peak(dx: float, dz: float, amp: float = 1.0, sigma: float = 0.6) -> float:\n"
                 "    return amp * math.exp(-(dx * dx + dz * dz) / (2.0 * sigma * sigma))\n"
             ),
             "tests/__init__.py": "",
-            "tests/test_heightfield.py": (
+            "tests/test_motion_curve.py": (
                 "import unittest\n"
-                "from src.heightfield import gaussian_peak\n\n"
-                "class HeightfieldTests(unittest.TestCase):\n"
+                "from src.motion_curve import gaussian_peak\n\n"
+                "class MotionCurveTests(unittest.TestCase):\n"
                 "    def test_peak_center(self) -> None:\n"
                 "        self.assertAlmostEqual(gaussian_peak(0.0, 0.0, 1.5), 1.5)\n"
             ),
         },
     )
-    _commit_all(repo_dir, "init: terrain-exp heightfield formula and test", _git_date(anchor_utc, days_ago=3))
-    (repo_dir / "height_tuning.md").write_text("# Height Tuning\n\nSigma 0.55 vs 0.65.\n", encoding="utf-8")
-    (repo_dir / "grid_samples.txt").write_text("peak=1.25\n", encoding="utf-8")
-
-
-def _seed_graph_sketch(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (T0): tripartite flow SVG sketch, 2 branches, 1 dirty file, no CI."""
-    repo_dir = repos_root / "graph-sketch"
-    _init_repo(repo_dir)
-
-    _write_files(
+    _commit_all(
         repo_dir,
-        {
-            ".gitignore": STANDARD_GITIGNORE,
-            "LICENSE": MIT_LICENSE,
-            "README.md": (
-                "# Graph Sketch\n\n"
-                "- Tier: T0\n"
-                "- `lineage_parent: policy-engine`\n\n"
-                "Tripartite Crew <-> Workstream <-> Repository SVG layout sketch.\n"
-            ),
-            "src/layout.ts": (
-                "export interface FlowColumn {\n"
-                "  label: string;\n"
-                "  x: number;\n"
-                "}\n\n"
-                "export const COLUMNS: FlowColumn[] = [\n"
-                "  { label: 'Crew', x: 80 },\n"
-                "  { label: 'Workstreams', x: 340 },\n"
-                "  { label: 'Repos', x: 600 },\n"
-                "];\n"
-            ),
-        },
+        "init: studio-ui-sketch motion curve formula and test",
+        _git_date(anchor_utc, days_ago=3),
     )
-    _commit_all(repo_dir, "init: graph-sketch tripartite SVG columns", _git_date(anchor_utc, days_ago=5))
-
-    _run_git(repo_dir, ["checkout", "-b", "spike/bezier-curves"])
-    _write_files(repo_dir, {"src/curves.ts": "export const CURVE_TENSION = 0.45;\n"})
-    _commit_all(repo_dir, "spike: test bezier ribbon tension", _git_date(anchor_utc, days_ago=2))
-
-    _run_git(repo_dir, ["checkout", "main"])
-    (repo_dir / "svg_notes.md").write_text("# SVG Notes\n\nHighlight orphan blockers in Sacred Red.\n", encoding="utf-8")
+    (repo_dir / "motion_tuning.md").write_text(
+        "# Motion Tuning\n\nSigma 0.55 vs 0.65.\n", encoding="utf-8"
+    )
+    (repo_dir / "layout_samples.txt").write_text("peak=1.25\n", encoding="utf-8")
 
 
-def _seed_signal_weave(repos_root: Path, anchor_utc: datetime) -> None:
-    """East R&D (T0): cross-repo trace hop correlation prototype with tests and 2 dirty files."""
-    repo_dir = repos_root / "signal-weave"
+def _seed_studio_story_decks(repos_root: Path, anchor_utc: datetime) -> None:
+    """East Creative Space (T0): interactive launch visuals with tests, 2 branches, 2 dirty files."""
+    repo_dir = repos_root / "studio-story-decks"
     _init_repo(repo_dir)
 
     _write_files(
@@ -1565,36 +1778,98 @@ def _seed_signal_weave(repos_root: Path, anchor_utc: datetime) -> None:
             ".gitignore": STANDARD_GITIGNORE,
             "LICENSE": MIT_LICENSE,
             "README.md": (
-                "# Signal Weave\n\n"
+                "# Studio Story Decks\n\n"
                 "- Tier: T0\n"
-                "- `lineage_parent: trace-ingest`\n\n"
-                "Cross-repo OTLP hop stitching and comet arc timing prototype.\n"
+                "- `lineage_parent: acme-telemetry-bus`\n\n"
+                "Interactive launch visuals, trace storyboard stitching, and comet arc easing.\n"
             ),
             "src/__init__.py": "",
-            "src/weave.py": (
-                "def stitch_hops(hops: list[dict]) -> list[tuple[str, str]]:\n"
-                '    return [(hops[i]["repoId"], hops[i + 1]["repoId"]) for i in range(len(hops) - 1)]\n'
+            "src/storyboard.py": (
+                "def stitch_beats(beats: list[dict]) -> list[tuple[str, str]]:\n"
+                '    return [(beats[i]["repoId"], beats[i + 1]["repoId"]) for i in range(len(beats) - 1)]\n'
             ),
             "tests/__init__.py": "",
-            "tests/test_weave.py": (
+            "tests/test_storyboard.py": (
                 "import unittest\n"
-                "from src.weave import stitch_hops\n\n"
-                "class WeaveTests(unittest.TestCase):\n"
+                "from src.storyboard import stitch_beats\n\n"
+                "class StoryDeckTests(unittest.TestCase):\n"
                 "    def test_stitch(self) -> None:\n"
-                '        pairs = stitch_hops([{"repoId": "a"}, {"repoId": "b"}])\n'
+                '        pairs = stitch_beats([{"repoId": "a"}, {"repoId": "b"}])\n'
                 '        self.assertEqual(pairs, [("a", "b")])\n'
             ),
         },
     )
-    _commit_all(repo_dir, "init: signal-weave hop stitcher and test", _git_date(anchor_utc, hours_ago=15))
+    _commit_all(
+        repo_dir,
+        "init: studio-story-decks storyboard stitcher and test",
+        _git_date(anchor_utc, hours_ago=15),
+    )
 
     _run_git(repo_dir, ["checkout", "-b", "spike/comet-easing"])
-    _write_files(repo_dir, {"src/easing.py": "def ease_out_quad(t: float) -> float:\n    return t * (2.0 - t)\n"})
-    _commit_all(repo_dir, "spike: comet arc easing curve", _git_date(anchor_utc, hours_ago=9))
+    _write_files(
+        repo_dir,
+        {"src/easing.py": "def ease_out_quad(t: float) -> float:\n    return t * (2.0 - t)\n"},
+    )
+    _commit_all(
+        repo_dir,
+        "spike: launch deck arc easing curve",
+        _git_date(anchor_utc, hours_ago=9),
+    )
 
     _run_git(repo_dir, ["checkout", "main"])
-    (repo_dir / "arc_notes.md").write_text("# Arc Notes\n\nPulse halo on arrival.\n", encoding="utf-8")
+    (repo_dir / "deck_notes.md").write_text(
+        "# Story Deck Notes\n\nPulse halo on arrival.\n", encoding="utf-8"
+    )
     (repo_dir / "timing.txt").write_text("default_speed=1.0x\n", encoding="utf-8")
+
+
+def _seed_studio_audio_synth(repos_root: Path, anchor_utc: datetime) -> None:
+    """East Creative Space (T0): ambient audio cues & sketches, 2 branches, 1 dirty file, no CI."""
+    repo_dir = repos_root / "studio-audio-synth"
+    _init_repo(repo_dir)
+
+    _write_files(
+        repo_dir,
+        {
+            ".gitignore": STANDARD_GITIGNORE,
+            "LICENSE": MIT_LICENSE,
+            "README.md": (
+                "# Studio Audio Synth\n\n"
+                "- Tier: T0\n"
+                "- `lineage_parent: acme-qa-gate`\n\n"
+                "Ambient audio cues, Web Audio envelope sketches, and status chime layouts.\n"
+            ),
+            "src/cues.ts": (
+                "export interface AudioCue {\n"
+                "  label: string;\n"
+                "  freqHz: number;\n"
+                "}\n\n"
+                "export const CUES: AudioCue[] = [\n"
+                "  { label: 'Arrival', freqHz: 440 },\n"
+                "  { label: 'Snapshot', freqHz: 528 },\n"
+                "  { label: 'Fault', freqHz: 220 },\n"
+                "];\n"
+            ),
+        },
+    )
+    _commit_all(
+        repo_dir,
+        "init: studio-audio-synth ambient audio cues",
+        _git_date(anchor_utc, days_ago=5),
+    )
+
+    _run_git(repo_dir, ["checkout", "-b", "spike/envelope-curves"])
+    _write_files(repo_dir, {"src/envelope.ts": "export const ATTACK_MS = 45;\n"})
+    _commit_all(
+        repo_dir,
+        "spike: test ambient audio envelope attack",
+        _git_date(anchor_utc, days_ago=2),
+    )
+
+    _run_git(repo_dir, ["checkout", "main"])
+    (repo_dir / "synth_notes.md").write_text(
+        "# Synth Notes\n\nKeep cues subtle and muted by default.\n", encoding="utf-8"
+    )
 
 
 def seed_sandbox(
@@ -1603,7 +1878,7 @@ def seed_sandbox(
     reset: bool = True,
     now_utc: datetime | None = None,
 ) -> dict[str, Any]:
-    """Deterministically generate the 16-repo Northwind Mesh estate, worktrees, and clean SQLite baseline."""
+    """Deterministically generate the 16-repo Acme Software Factory estate, worktrees, and clean SQLite baseline."""
     config: ManifestConfig = load_manifest(manifest_path)
     if not config.is_sandbox_workspace:
         raise PermissionError(
@@ -1626,25 +1901,29 @@ def seed_sandbox(
         minute=0, second=0, microsecond=0
     )
 
-    # 7 West (GOVERNED CORE)
-    _seed_atlas_kernel(repos_root, anchor)
-    _seed_ledger_api(repos_root, anchor)
-    _seed_mesh_router(repos_root, SANDBOX_WORKTREES_ROOT, anchor)
-    _seed_schema_guard(repos_root, anchor)
-    _seed_trace_ingest(repos_root, anchor)
-    _seed_policy_engine(repos_root, anchor)
-    _seed_edge_gateway(repos_root, SANDBOX_WORKTREES_ROOT, anchor)
+    # West — Product Offering (3 repos)
+    _seed_acme_storefront(repos_root, SANDBOX_WORKTREES_ROOT, anchor)
+    _seed_acme_billing_api(repos_root, anchor)
+    _seed_acme_public_sdk(repos_root, anchor)
 
-    # 9 East (EXPLORATORY R&D)
-    _seed_drift_probe(repos_root, anchor)
-    _seed_replay_forge(repos_root, anchor)
-    _seed_shader_bench(repos_root, anchor)
-    _seed_synth_planner(repos_root, anchor)
-    _seed_vector_lab(repos_root, anchor)
-    _seed_pulse_sim(repos_root, anchor)
-    _seed_terrain_exp(repos_root, anchor)
-    _seed_graph_sketch(repos_root, anchor)
-    _seed_signal_weave(repos_root, anchor)
+    # West — Main Production Line (4 repos)
+    _seed_acme_orchestrator(repos_root, SANDBOX_WORKTREES_ROOT, anchor)
+    _seed_acme_build_line(repos_root, anchor)
+    _seed_acme_qa_gate(repos_root, anchor)
+    _seed_acme_telemetry_bus(repos_root, anchor)
+
+    # East — R&D Lab (5 repos)
+    _seed_rnd_drift_probe(repos_root, anchor)
+    _seed_rnd_telemetry_v2(repos_root, anchor)
+    _seed_rnd_prompt_forge(repos_root, anchor)
+    _seed_rnd_model_bench(repos_root, anchor)
+    _seed_rnd_chaos_sim(repos_root, anchor)
+
+    # East — Creative Space (4 repos)
+    _seed_studio_shader_toy(repos_root, anchor)
+    _seed_studio_ui_sketch(repos_root, anchor)
+    _seed_studio_story_decks(repos_root, anchor)
+    _seed_studio_audio_synth(repos_root, anchor)
 
     seeded_repos = sorted(
         p.name for p in repos_root.iterdir() if p.is_dir() and (p / ".git").exists()
@@ -1668,7 +1947,7 @@ def seed_sandbox(
         )
 
     return {
-        "estateName": "Northwind Mesh",
+        "estateName": "Acme Software Factory",
         "seededRepos": seeded_repos,
         "repoCount": len(seeded_repos),
         "anchorUtc": anchor.strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -1678,7 +1957,7 @@ def seed_sandbox(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Seed deterministic HoloTopo 16-repo Northwind Mesh sandbox estate."
+        description="Seed deterministic HoloTopo 16-repo Acme Software Factory sandbox estate."
     )
     parser.add_argument(
         "--reset",

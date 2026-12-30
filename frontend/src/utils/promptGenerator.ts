@@ -179,8 +179,8 @@ export function buildManifestObject(
     },
     topography: {
       maxPeaks: 36,
-      westTerritoryLabel: 'GOVERNED CORE',
-      eastTerritoryLabel: 'EXPLORATORY R&D',
+      westTerritoryLabel: 'PRODUCTION & PRODUCT',
+      eastTerritoryLabel: 'R&D LAB & CREATIVE',
       similarityThreshold: 0.14,
       copyForkThreshold: 0.72,
     },

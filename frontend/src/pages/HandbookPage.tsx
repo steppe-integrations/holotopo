@@ -554,8 +554,8 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>3</strong></td>
-                          <td>Ontology / R&amp;D</td>
-                          <td>West `GOVERNED CORE` vs. East `EXPLORATORY R&amp;D` across `X = 0` meridian</td>
+                          <td>Factory Zones</td>
+                          <td>4-zone spectrum across `X = 0` meridian: `PRODUCT OFFERING · PRODUCTION LINE` (West) vs. `R&amp;D LAB · CREATIVE SPACE` (East)</td>
                           <td>
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('ontology')}>
                               /ontology (W3C PROV-O · DDD)
@@ -618,11 +618,13 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         </tr>
                       </thead>
                       <tbody>
-                        <tr><td className="tb-mono"><strong>1 · 2 · 3 · 4</strong></td><td>Switch 3D Drapes: Weariness, Build-Up, Ontology / R&amp;D, Similarity</td></tr>
+                        <tr><td className="tb-mono"><strong>1 · 2 · 3 · 4</strong></td><td>Switch 3D Drapes: Weariness, Build-Up, Factory Zones, Similarity</td></tr>
                         <tr><td className="tb-mono"><strong>5</strong></td><td>Toggle 3D curved Lineage, TF-IDF Similarity &amp; Copy-Fork arcs</td></tr>
-                        <tr><td className="tb-mono"><strong>6</strong></td><td>Enter / exit Trace Theatre (`Space` Play/Pause, `←`/`→` Step, `0.5×–4×` speed)</td></tr>
-                        <tr><td className="tb-mono"><strong>F / Double-click</strong></td><td>Toggle architectural Close-Up framing on selected repository peak</td></tr>
-                        <tr><td className="tb-mono"><strong>0 / Esc</strong></td><td>`0` resets camera vantage · `Esc` returns to Overview &amp; Flow Radar</td></tr>
+                        <tr><td className="tb-mono"><strong>6 / Arc Click</strong></td><td>Click ambient arc or Command Dock `Live Trace [Recap]` for Tier 1 Floating Trace Ribbon; Key `6` or `↗` opens full Tier 2 Trace Theatre (`Space`, `←`/`→`, `0.5×–4×`)</td></tr>
+                        <tr><td className="tb-mono"><strong>Peak Click · ↗ / ↙</strong></td><td>Single-click opens Tier 1 Floating Peak Glance Card (~85% map open); Family-C `↗` promotes to Tier 2 Microscope, `↙` steps back, `×` closes</td></tr>
+                        <tr><td className="tb-mono"><strong>Time Scrub · Pulse</strong></td><td>Hover waveform bins or Days `01..14` for live 3D cyan peak beacon; click-and-drag time fader to morph terrain with top-center Rewind Anchor</td></tr>
+                        <tr><td className="tb-mono"><strong>F / Double-click</strong></td><td>Toggle architectural Close-Up framing on selected repository peak (opens Tier 2 Microscope)</td></tr>
+                        <tr><td className="tb-mono"><strong>0 / Esc · Menu ▾ / More ▾</strong></td><td>`0` resets camera · `Esc` steps back/closes · TopBar `Menu ▾` links all 7 site views; `More ▾` holds filters, theme, Share View &amp; `60s Briefing`</td></tr>
                         <tr><td className="tb-mono"><strong>3 AM Lock</strong></td><td>Low-glare dimming + backend `HTTP 423 Locked` on every mutating endpoint</td></tr>
                         <tr><td className="tb-mono"><strong>?obs=1&amp;trace=1&amp;speed=2</strong></td><td>Chrome-stripped 16:9 broadcast overlay for OBS Browser Sources and release captures</td></tr>
                         <tr><td className="tb-mono"><strong>?simulateOffline=1</strong></td><td>Honest degraded mode verification (`OFFLINE` banner + `ctx ?`, zero fake `0`)</td></tr>

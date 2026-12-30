@@ -58,12 +58,12 @@ This log documents the key engineering decisions behind HoloTopo's runtime, safe
 - **Decision:** Compute file-tree, manifest, and identifier structural fingerprints using pure-Python TF-IDF cosine + Jaccard similarity, surfacing configurable link (`0.14`) and copy-fork (`0.72`) thresholds as 3D arcs (`5 Links`).
 - **Consequences:** Deterministic, inspectable kinship scores with 0 MiB GPU usage.
 
-## ADR-008: Anonymized Statistical 14-Day Replay Dataset
+## ADR-008: Anonymized Statistical 14-Day Replay Dataset (Acme Software Factory)
 
-- **Status:** Accepted
+- **Status:** Accepted (Updated v2.0)
 - **Context:** Visitors need an immediately compelling, realistic 3D demo on GitHub Pages without exposing any private repository names, commit messages, authors, or source files.
-- **Decision:** Project aggregate numeric activity rhythms onto the fictional 16-repository **Northwind Mesh** estate across 14 snapshots (`frontend/public/demo-data/days/day-01.json`..`day-14.json`), gated by `scripts/audit_zero_leak.py`.
-- **Consequences:** Visitors scrub real burst-and-recovery topography over 14 days with zero private data leakage.
+- **Decision:** Project aggregate numeric activity rhythms onto the fictional 16-repository **Acme Software Factory** estate spanning 4 spatial zones (`Product Offering`, `Production Line`, `R&D Lab`, `Creative Space`) and 6 Factory Crew members (`Forge-Bot`, `Sentinel`, `Scout`, `Vesper`, `Kestrel`, `Lyra`) across 14 snapshots (`frontend/public/demo-data/days/day-01.json`..`day-14.json`), gated by `scripts/audit_zero_leak.py`.
+- **Consequences:** Visitors scrub real burst-and-recovery topography across all 4 factory zones over 14 days with zero private data leakage.
 
 ## ADR-009: Single Shared À La Carte Module Catalog (Web + CLI Parity)
 
@@ -71,3 +71,14 @@ This log documents the key engineering decisions behind HoloTopo's runtime, safe
 - **Context:** Maintaining separate feature lists in documentation, a web configurator, and a CLI tool guarantees drift.
 - **Decision:** Define all 7 modules, 4 presets, prerequisites, manifest patches, media paths, and step prompts once in `shared/modules_catalog.json`, consumed directly by both `cli/holotopo_builder.py` and `frontend/src/pages/BuilderPage.tsx`.
 - **Consequences:** Exact parity between browser and headless terminal rollout packs.
+
+## ADR-010: v2.0 3-Family Zero-Word Affordances & 3-Tier Soft Unfold
+
+- **Status:** Accepted
+- **Context:** Dense cockpit toolbars with duplicate triggers (`Pulse`, `Radar`, `Trace`, `(i)`), boxed read-only stat cards, and immediate full-grid side rails force operators to parse chrome before reading the 3D terrain.
+- **Decision:** Lock the v2.0 Cockpit grammar in [`docs/UI-DISSECTION-V2.md`](docs/UI-DISSECTION-V2.md):
+  - **Single-Horizon `48px` TopBar** with consolidated `Menu ▾` and `More ▾` dropdowns (`<= 14` Frame-0 buttons, `0px` horizontal overflow at `1440×900`, `0` duplicate triggers).
+  - **Strict 3-Family Visual Affordances:** Family A bordered interactive actions/lenses (`1 Weariness`, `2 Build-Up`, `3 Factory Zones`, `4 Similarity`, `5 Links`, `6 Trace`, conditional Sacred Red `3 ALERTS`), Family B borderless read-only telemetry readouts (`HLTH`, `OTEL`) with immediate hover tooltips naming metric and source, and Family C uniform top-right `↗`/`↙`/`×`/`S·M·L`/`(i)` controls.
+  - **3-Tier Soft Unfold:** Tier 0 full-bleed 3D war-table (~95% open map) with 3–4 multi-hop ambient ghost filaments -> Tier 1 floating glass (`Floating Trace Ribbon` / `Floating Peak Glance Card`, ~85% open map, zero canvas resize) -> Tier 2 full analytical panes (`Trace Theatre`, `MicroscopeRail`, Physical Time-Machine `Pulse` with hover-to-peak 3D cyan beacon and click-and-drag time fader).
+  - **Glance-First `(i)` Cards:** Compact `340px` zero-scrollbar popover (3 lines + single collapsed `▸ Customize & Source Code` foldout).
+- **Consequences:** First-time visitors and 3 AM operators distinguish clickable controls from read-only telemetry instantaneously and step smoothly between glance, recap, rewind, and deep inspection.

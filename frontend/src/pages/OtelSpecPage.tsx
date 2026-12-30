@@ -15,8 +15,8 @@ const VALIDATOR_CLEAN_SAMPLE = JSON.stringify(
       {
         resource: {
           attributes: [
-            { key: 'service.name', value: { stringValue: 'edge-gateway' } },
-            { key: 'repo.id', value: { stringValue: 'edge-gateway' } },
+            { key: 'service.name', value: { stringValue: 'acme-storefront' } },
+            { key: 'repo.id', value: { stringValue: 'acme-storefront' } },
           ],
         },
         scopeSpans: [
@@ -38,7 +38,7 @@ const VALIDATOR_CLEAN_SAMPLE = JSON.stringify(
         resource: {
           attributes: [
             { key: 'service.name', value: { stringValue: 'worker-svc' } },
-            { key: 'resource_key', value: { stringValue: 'repo:northwind/trace-ingest/main' } },
+            { key: 'resource_key', value: { stringValue: 'repo:acme/acme-telemetry-bus/main' } },
           ],
         },
         scopeSpans: [
@@ -68,7 +68,7 @@ const VALIDATOR_LEAK_SAMPLE = JSON.stringify(
     resourceSpans: [
       {
         resource: {
-          attributes: [{ key: 'service.name', value: { stringValue: 'atlas-kernel' } }],
+          attributes: [{ key: 'service.name', value: { stringValue: 'acme-orchestrator' } }],
         },
         scopeSpans: [
           {
@@ -271,7 +271,7 @@ function validateOtlpPayload(rawText: string): {
 
 const ENV_WIRING = `export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:8896
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
-export OTEL_SERVICE_NAME=trace-ingest`;
+export OTEL_SERVICE_NAME=acme-telemetry-bus`;
 
 const CURL_SMOKE = `curl -sS -X POST http://127.0.0.1:8896/v1/traces \\
   -H 'Content-Type: application/json' \\
@@ -280,8 +280,8 @@ const CURL_SMOKE = `curl -sS -X POST http://127.0.0.1:8896/v1/traces \\
       {
         "resource": {
           "attributes": [
-            { "key": "service.name", "value": { "stringValue": "edge-gateway" } },
-            { "key": "repo.id", "value": { "stringValue": "edge-gateway" } }
+            { "key": "service.name", "value": { "stringValue": "acme-storefront" } },
+            { "key": "repo.id", "value": { "stringValue": "acme-storefront" } }
           ]
         },
         "scopeSpans": [{
@@ -298,8 +298,8 @@ const CURL_SMOKE = `curl -sS -X POST http://127.0.0.1:8896/v1/traces \\
       {
         "resource": {
           "attributes": [
-            { "key": "service.name", "value": { "stringValue": "trace-ingest" } },
-            { "key": "repo.id", "value": { "stringValue": "trace-ingest" } }
+            { "key": "service.name", "value": { "stringValue": "acme-telemetry-bus" } },
+            { "key": "repo.id", "value": { "stringValue": "acme-telemetry-bus" } }
           ]
         },
         "scopeSpans": [{
@@ -324,8 +324,8 @@ now_ns = time.time_ns()
 payload = {
     "resourceSpans": [{
         "resource": {"attributes": [
-            {"key": "service.name", "value": {"stringValue": "atlas-kernel"}},
-            {"key": "repo.id", "value": {"stringValue": "atlas-kernel"}},
+            {"key": "service.name", "value": {"stringValue": "acme-orchestrator"}},
+            {"key": "repo.id", "value": {"stringValue": "acme-orchestrator"}},
         ]},
         "scopeSpans": [{"spans": [{
             "traceId": "10f92f3577b34da6a3ce929d0e0e4736",
@@ -353,13 +353,13 @@ const res = await fetch('http://127.0.0.1:8896/v1/traces', {
   body: JSON.stringify({
     resourceSpans: [{
       resource: { attributes: [
-        { key: 'service.name', value: { stringValue: 'mesh-router' } },
-        { key: 'repo.id', value: { stringValue: 'mesh-router' } },
+        { key: 'service.name', value: { stringValue: 'acme-qa-gate' } },
+        { key: 'repo.id', value: { stringValue: 'acme-qa-gate' } },
       ]},
       scopeSpans: [{ spans: [{
         traceId: '22f92f3577b34da6a3ce929d0e0e4736',
         spanId: 'c3f067aa0ba902b7',
-        name: 'mesh.route.forward',
+        name: 'qa.gate.evaluate',
         startTimeUnixNano: String(nowNs - 35_000_000n),
         endTimeUnixNano: String(nowNs),
         status: { code: 1 },
@@ -656,20 +656,20 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                         <tr>
                           <td className="tb-mono"><strong>1</strong></td>
                           <td className="tb-mono">repo.id</td>
-                          <td className="tb-mono">&quot;atlas-kernel&quot;</td>
-                          <td>Pins directly to <code>atlas-kernel</code> peak</td>
+                          <td className="tb-mono">&quot;acme-orchestrator&quot;</td>
+                          <td>Pins directly to <code>acme-orchestrator</code> peak</td>
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>2</strong></td>
                           <td className="tb-mono">resource_key</td>
-                          <td className="tb-mono">&quot;repo:org/trace-ingest/main&quot;</td>
-                          <td>Extracts <code>trace-ingest</code> peak</td>
+                          <td className="tb-mono">&quot;repo:acme/acme-telemetry-bus/main&quot;</td>
+                          <td>Extracts <code>acme-telemetry-bus</code> peak</td>
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>3</strong></td>
                           <td className="tb-mono">service.name</td>
-                          <td className="tb-mono">&quot;edge-gateway&quot;</td>
-                          <td>Matches workspace repo slug <code>edge-gateway</code></td>
+                          <td className="tb-mono">&quot;acme-storefront&quot;</td>
+                          <td>Matches workspace repo slug <code>acme-storefront</code></td>
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>4</strong></td>
@@ -750,7 +750,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                         <span className="tb-tag tb-tag-solid">PASS</span>
                       </div>
                       <p style={{ margin: 0 }}>
-                        Parent span on <code>edge-gateway</code> (<code>code: 1 OK</code>) links via <code>parentSpanId</code> to child on <code>trace-ingest</code>, animating a directional comet arc in Key 6 Trace Theatre.
+                        Parent span on <code>acme-storefront</code> (<code>code: 1 OK</code>) links via <code>parentSpanId</code> to child on <code>acme-telemetry-bus</code>, animating a directional comet arc across Tier 0 ghost filaments, Tier 1 Trace Ribbon, and Key 6 Trace Theatre.
                       </p>
                     </article>
 

@@ -27,7 +27,7 @@ const UNFOLD_STEPS: UnfoldStep[] = [
     bugEliminated: 'Baseline failure mode: a single green "ok" badge hides stale locks, fork lineage, and unreviewed writes.',
     highlightedKeys: ['name', 'status', 'actor'],
     collapsedJson: {
-      name: 'Replay Forge v2 (Copied)',
+      name: 'Telemetry Stream v2 (Copied)',
       actor: 'Claude-Local-Reviewer',
       status: 'ok',
       errors: 0,
@@ -35,7 +35,7 @@ const UNFOLD_STEPS: UnfoldStep[] = [
     },
     unfoldedJson: {
       warning: 'Click Step 1 → Step 3 to unfold this blob cleanly across orthogonal axes.',
-      targetEstate: 'Northwind Mesh (16-repo public fixture)',
+      targetEstate: 'Acme Software Factory (16-repo public fixture)',
       axes: ['Identity vs. Brand', 'Independent State Machines', 'Disjoint Evidence Lanes'],
     },
   },
@@ -47,14 +47,14 @@ const UNFOLD_STEPS: UnfoldStep[] = [
     bugEliminated: 'Renaming a product or copy-forking a repo no longer shatters tooling links, TF-IDF lineage arcs, or audit lookups.',
     highlightedKeys: ['canonical_slug', 'display_name', 'lineage_parent'],
     collapsedJson: {
-      name: 'Replay Forge v2 (Copied)',
-      repo: 'replay-forge-copy',
+      name: 'Telemetry Stream v2 (Copied)',
+      repo: 'rnd-telemetry-v2-copy',
       status: 'deprecated-ish',
     },
     unfoldedJson: {
-      canonical_slug: 'replay-forge',
-      display_name: 'Replay Forge',
-      lineage_parent: 'trace-ingest',
+      canonical_slug: 'rnd-telemetry-v2',
+      display_name: 'Telemetry Stream v2',
+      lineage_parent: 'acme-telemetry-bus',
       tier: 'Superseded',
     },
   },
@@ -66,12 +66,12 @@ const UNFOLD_STEPS: UnfoldStep[] = [
     bugEliminated: 'A temporary stale lease no longer demotes a T2 repo or lets a stale lock be seized without worker_stopped=true.',
     highlightedKeys: ['tier', 'fault_state', 'worker_stopped', 'operator_posture'],
     collapsedJson: {
-      repo: 'trace-ingest',
+      repo: 'acme-telemetry-bus',
       status: 'red',
       force_unlock: true,
     },
     unfoldedJson: {
-      canonical_slug: 'trace-ingest',
+      canonical_slug: 'acme-telemetry-bus',
       tier: 'T2',
       fault_state: { kind: 'stale_lease', status: 'resolved', worker_stopped: true },
       operator_posture: '3am (HTTP 423 mutation lock)',
@@ -91,7 +91,7 @@ const UNFOLD_STEPS: UnfoldStep[] = [
     },
     unfoldedJson: {
       evidence_lane: 'fail_closed_audit_wal',
-      verdict: { id: 12, action: 'archive', supersedes_id: 7, rationale: 'Merged into trace-ingest' },
+      verdict: { id: 12, action: 'archive', supersedes_id: 7, rationale: 'Merged into acme-telemetry-bus' },
       telemetry_state: { status: 'OFFLINE', otel_errors: null, display: 'ctx ?' },
     },
   },
@@ -108,10 +108,10 @@ const CUSTOM_RULE_SNIPPET = `{
 }`;
 
 const CERTIFIED_MARKER_SNIPPET = `{
-  "canonical_slug": "edge-gateway",
-  "tier": "T2",
+  "canonical_slug": "acme-qa-gate",
+  "tier": "T3",
   "lineage_parent": null,
-  "owners": ["platform-core"]
+  "owners": ["production-line"]
 }`;
 
 function highlightJsonLines(
@@ -194,7 +194,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
               data-testid="ontology-deep-link-demo"
               onClick={() => onNavigate('demo', 'drape=3&tab=ontology')}
             >
-              Open 3D Ontology Drape →
+              Open 3D Factory Zones Drape →
             </button>
             <button type="button" className="tb-btn" onClick={() => window.print()}>
               Print / PDF
@@ -209,7 +209,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
             immutable supersession kills concrete multi-agent failure modes — using open standards
             every engineer and AI model already knows.
           </p>
-          <span className="tb-tag tb-tag-dashed">DRAPE 3 · WEST CORE vs EAST R&amp;D</span>
+          <span className="tb-tag tb-tag-dashed">DRAPE 3 · 4 FACTORY ZONES (WEST vs EAST)</span>
         </div>
 
         <div className="tb-workspace">
@@ -457,7 +457,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">1. Practice → Ontology Lookup Table (Northwind Mesh)</h2>
+                    <h2 className="tb-section-title">1. Practice → Ontology Lookup Table (Acme Software Factory)</h2>
                     <span className="tb-section-sub">
                       Every habit resolves to file:line evidence in the Activity River &amp; Microscope Rail
                     </span>
@@ -469,7 +469,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                           <th>Intuitive Habit</th>
                           <th>Rule ID</th>
                           <th>Ontology Axis</th>
-                          <th>Northwind Mesh</th>
+                          <th>Acme Software Factory</th>
                           <th>Failure Mode Prevented</th>
                         </tr>
                       </thead>
@@ -478,49 +478,49 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                           <td>SQLite WAL + <code>BEGIN IMMEDIATE</code> + <code>worker_stopped</code></td>
                           <td className="tb-mono">wal_fencing_lock</td>
                           <td><strong>Independent Lifecycles</strong></td>
-                          <td className="tb-mono">trace-ingest, ledger-api</td>
+                          <td className="tb-mono">acme-telemetry-bus, acme-billing-api</td>
                           <td>Split-brain writers &amp; unsafe stale-lock takeover while old worker is alive</td>
                         </tr>
                         <tr>
                           <td><code>0600</code> + <code>O_EXCL</code> token custody &amp; secret checks</td>
                           <td className="tb-mono">zero_trust_token_custody</td>
                           <td><strong>Zero-Trust Custody</strong></td>
-                          <td className="tb-mono">policy-engine, edge-gateway</td>
+                          <td className="tb-mono">acme-qa-gate, acme-storefront</td>
                           <td>Symlink/TOCTOU races, world-readable tokens, tracked <code>.env</code> / <code>.venv/</code></td>
                         </tr>
                         <tr>
                           <td>Explicit <code>None</code> / <code>ctx ?</code> on upstream failure</td>
                           <td className="tb-mono">honest_degraded_none</td>
                           <td><strong>Zero Proxy Substitution</strong></td>
-                          <td className="tb-mono">mesh-router, ?simulateOffline=1</td>
+                          <td className="tb-mono">acme-orchestrator, ?simulateOffline=1</td>
                           <td>Outages masquerading as <code>0%</code> drift or fake <code>&quot;ONLINE&quot;</code></td>
                         </tr>
                         <tr>
                           <td>Write-ahead JSONL / SQLite intent stub before mutation</td>
                           <td className="tb-mono">write_ahead_audit</td>
                           <td><strong>Fail-Closed Audit Lane</strong></td>
-                          <td className="tb-mono">ledger-api, write_intents</td>
+                          <td className="tb-mono">acme-billing-api, write_intents</td>
                           <td>Silent partial mutations on crash; uncertain writes reconciled, never blindly retried</td>
                         </tr>
                         <tr>
                           <td>Capability allow-list &amp; <code>is_relative_to</code> path jail</td>
                           <td className="tb-mono">capability_boundary</td>
                           <td><strong>Orthogonal Identity</strong></td>
-                          <td className="tb-mono">atlas-kernel, schema-guard</td>
+                          <td className="tb-mono">acme-orchestrator, acme-public-sdk</td>
                           <td>Path-traversal escapes (`HTTP 403`) and blurred actor/disk boundaries</td>
                         </tr>
                         <tr>
                           <td>Appending verdicts citing <code>supersedes_id</code></td>
                           <td className="tb-mono">immutable_supersession</td>
                           <td><strong>Immutable Supersession</strong></td>
-                          <td className="tb-mono">replay-forge (Lap 3)</td>
+                          <td className="tb-mono">rnd-telemetry-v2 (Lap 3)</td>
                           <td>Silent history edits erasing why an earlier architectural decision existed</td>
                         </tr>
                         <tr>
                           <td>Separate <code>canonical_slug</code> &amp; <code>lineage_parent</code> from brand</td>
                           <td className="tb-mono">brand_vs_slug_separation</td>
                           <td><strong>Disjoint Brand vs. Slug</strong></td>
-                          <td className="tb-mono">replay-forge → trace-ingest</td>
+                          <td className="tb-mono">rnd-telemetry-v2 → acme-telemetry-bus</td>
                           <td>Copy-fork drift when display labels evolve independently from canonical IDs</td>
                         </tr>
                       </tbody>
@@ -594,7 +594,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                   <pre className="tb-copy-pre">{CERTIFIED_MARKER_SNIPPET}</pre>
                   {copiedKey === 'marker' ? (
                     <div className="tb-copy-feedback">
-                      Copied — place inside a repo to anchor it on the West GOVERNED CORE ridge in Drape 3.
+                      Copied — place inside a repo to anchor it on the West Production &amp; Product ridge in Drape 3 (Factory Zones).
                     </div>
                   ) : null}
                 </div>
