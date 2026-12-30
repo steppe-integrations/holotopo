@@ -47,18 +47,18 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <button
                 type="button"
                 className="site-btn site-btn-secondary site-btn-lg"
-                onClick={() => onNavigate('builder')}
-                data-testid="cta-open-builder"
+                onClick={() => onNavigate('demo', 'briefing=1')}
+                data-testid="cta-start-briefing"
               >
-                Build Your Stack (À La Carte)
+                ▶ 60s Guided HUD Briefing
               </button>
               <button
                 type="button"
                 className="site-btn site-btn-ghost site-btn-lg"
-                onClick={() => onNavigate('guide')}
-                data-testid="cta-open-guide"
+                onClick={() => onNavigate('builder')}
+                data-testid="cta-open-builder"
               >
-                Interactive Guide
+                Build Loadout
               </button>
             </div>
 
@@ -94,47 +94,59 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
         </div>
       </section>
 
-      {/* WHY FIXED 3D TOPOGRAPHY BEATS WALLS OF TEXT (COGNITIVE / RTS THESIS) */}
+      {/* WHY FIXED 3D TOPOGRAPHY BEATS WALLS OF TEXT (TOPOGRAPHICAL RELIEF / SATELLITE -> HOLO HUD) */}
       <section className="site-section site-cognition-section" id="why-spatial" data-testid="landing-why-spatial">
         <div className="site-container">
           <div className="site-section-head">
-            <span className="site-eyebrow">Command &amp; Conquer Minimap Heritage · Cognitive Physiology</span>
-            <h2>Built to Stop Context-Shift Fatigue — Not Add Another Wall of Text</h2>
+            <span className="site-eyebrow">Topographical Maps · Satellite View · Live Holographic HUD</span>
+            <h2>Read Your Whole Multi-Repo Estate Like a Relief Map — Not a Wall of Text</h2>
             <p className="site-section-lead">
-              Managing 10–30 repos alongside AI agent swarms drains working memory every time you
-              alt-tab and re-read terminal walls. HoloTopo borrows real-time strategy geography so
-              your visual cortex reads the whole estate in a single glance.
+              You already know how to read terrain on a topographical map or satellite view in a
+              single glance. HoloTopo brings that same fixed geography and temporal motion to 10–30+
+              Git repos and AI agent swarms — eliminating context-shift fatigue so your brain stays
+              free for creative work.
             </p>
           </div>
 
           <div className="site-cognition-grid">
             <article className="site-cognition-beat">
               <span className="site-cognition-num">01 · SPATIAL MEMORY</span>
-              <h3>Fixed Coordinates — Read Each Name Once</h3>
+              <h3>Fixed Coordinates — Learn Where Each Repo Lives Once</h3>
               <p>
-                Every repo keeps a permanent <code>(x, z)</code> ridge position. Your brain binds
-                each repository to a physical place once — when a peak rises or settles, you know
-                which service moved without re-reading a single list.
+                Every repo keeps a permanent <code>(x, z)</code> ridge position. Just like cities on
+                a map, once you know where a service sits, you recognize movement immediately —
+                without re-reading 16 folder names or terminal logs.
               </p>
             </article>
 
             <article className="site-cognition-beat">
-              <span className="site-cognition-num">02 · &lt; 250 MS POP-OUT</span>
-              <h3>Height &amp; Earned Sacred Red</h3>
+              <span className="site-cognition-num">02 · &lt; 250 MS VISUAL POP-OUT</span>
+              <h3>Elevation, Plinth Shapes &amp; Earned Sacred Red</h3>
               <p>
-                Elevation and a single strictly reserved <strong>Sacred Red</strong> channel fire
-                early visual processing in parallel — replacing slow, serial lexical decoding of 16{' '}
-                <code>git status</code> blocks.
+                Height, 3D artifact stacks, and a single strictly reserved{' '}
+                <strong>Sacred Red</strong> channel fire parallel visual processing — replacing slow,
+                serial lexical reading. Every visual cue is formally documented in{' '}
+                <a href="./visual-grammar.md" target="_blank" rel="noreferrer" className="site-inline-link">
+                  <code>visual-grammar.md</code>
+                </a>{' '}
+                so any agent can customize it for your team.
               </p>
             </article>
 
             <article className="site-cognition-beat">
-              <span className="site-cognition-num">03 · CREATIVE HEADROOM</span>
-              <h3>Zoom In Only When a Peak Earns It</h3>
+              <span className="site-cognition-num">03 · TEMPORAL EXPOSURE</span>
+              <h3>See Rhythm Across Days — Zoom In Only When Earned</h3>
               <p>
-                Stay at calm <code>Esc</code> overview while swarms run. Click a peak or hit{' '}
-                <code>F</code> for the Microscope Rail only when real drift, a copy-fork, or an
-                OTLP error demands a human call — leaving your brain free to build.
+                Watch hills swell, flare red, and settle across time, or follow live OTLP comets in
+                Trace Theatre. Take the{' '}
+                <button
+                  type="button"
+                  className="site-inline-link"
+                  onClick={() => onNavigate('demo', 'briefing=1')}
+                >
+                  7-step interactive HUD briefing →
+                </button>{' '}
+                to see every layer unveiled live in 60 seconds.
               </p>
             </article>
           </div>
@@ -191,6 +203,9 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 </a>
                 <a href="./agent-grill.md" target="_blank" rel="noreferrer">
                   Raw <code>agent-grill.md</code>
+                </a>
+                <a href="./visual-grammar.md" target="_blank" rel="noreferrer">
+                  Raw <code>visual-grammar.md</code>
                 </a>
               </div>
             </div>

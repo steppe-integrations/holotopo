@@ -93,6 +93,7 @@ If you do NOT have shell access (e.g., Claude.ai, ChatGPT, Gemini Web), act as a
 
 ## Companion 1-Screen Standard Specs
 
+- Visual Grammar & Customization Dictionary: https://steppe-integrations.github.io/holotopo/visual-grammar.md
 - OpenTelemetry OTLP/HTTP JSON Spec: https://steppe-integrations.github.io/holotopo/otel.md
 - Practice -> Ontology Standard Spec: https://steppe-integrations.github.io/holotopo/ontology.md
 - 1-Screen Textbook Index: https://steppe-integrations.github.io/holotopo/handbook.md

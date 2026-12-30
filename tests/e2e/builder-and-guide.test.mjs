@@ -388,7 +388,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
 
     try {
       // 1. Verify raw machine-readable plain-text & SEO endpoints return 200 with zero JS required
-      for (const rel of ['/llms.txt', '/agent-grill.md', '/otel.md', '/ontology.md', '/handbook.md', '/robots.txt', '/sitemap.xml']) {
+      for (const rel of ['/llms.txt', '/agent-grill.md', '/visual-grammar.md', '/otel.md', '/ontology.md', '/handbook.md', '/robots.txt', '/sitemap.xml']) {
         const res = await fetch(`${preview.url}${rel}`);
         assert.equal(res.status, 200, `Expected 200 OK for ${rel}, got ${res.status}`);
         const text = await res.text();
@@ -466,6 +466,27 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
         'true',
         'Deep link from /ontology must land directly on Drape 3 (Ontology / R&D)'
       );
+
+      // 6. Test 7-beat interactive Guided HUD Briefing (#/demo?briefing=1)
+      await page.goto(`${preview.url}/#/demo?briefing=1`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="guided-briefing-overlay"]', { timeout: 15000 });
+      const b1Title = await page.locator('[data-testid="briefing-step-title"]').innerText();
+      assert.match(b1Title, /Topographical/i);
+      // Jump to Beat 4 (Similarity + 5 Links) and verify live 3D choreography activates Drape 4 + Links
+      await page.locator('[data-testid="briefing-dot-4"]').click();
+      await page.waitForTimeout(250);
+      assert.equal(await page.locator('[data-testid="drape-btn-4"]').getAttribute('aria-pressed'), 'true');
+      assert.equal(await page.locator('[data-testid="toggle-links-btn"]').getAttribute('aria-pressed'), 'true');
+      // Jump to Beat 6 (Trace Theatre) and verify Key 6 Trace activates
+      await page.locator('[data-testid="briefing-dot-6"]').click();
+      await page.waitForTimeout(250);
+      assert.equal(await page.locator('[data-testid="toggle-trace-btn"]').getAttribute('aria-pressed'), 'true');
+      // Jump to Beat 7 and Finish cleanly
+      await page.locator('[data-testid="briefing-dot-7"]').click();
+      await page.waitForTimeout(200);
+      await page.locator('[data-testid="briefing-finish-btn"]').click();
+      await page.waitForTimeout(150);
+      assert.equal(await page.locator('[data-testid="guided-briefing-overlay"]').count(), 0);
 
       assert.deepEqual(collectors.apiRequests, [], 'Static textbook & deep links must make zero /api/* calls');
       assertZeroErrors(collectors, 'B&W Textbook /otel /ontology & Self-Grill');

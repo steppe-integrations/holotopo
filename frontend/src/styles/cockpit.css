@@ -2557,3 +2557,154 @@ html[data-surface='cockpit'] #root {
 .cockpit-shell[data-obs='true'][data-obs-trace='true'] .river-header .river-tabs {
   display: none !important;
 }
+
+/* =========================================================================
+   NON-MODAL 7-BEAT INTERACTIVE HUD GUIDED BRIEFING (v1.3)
+   ========================================================================= */
+
+.cockpit-shell .hud-briefing-card {
+  position: fixed;
+  left: 16px;
+  bottom: 248px;
+  z-index: 40;
+  width: min(440px, calc(100vw - 430px));
+  background: rgba(13, 18, 28, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.55);
+  border-left: 3px solid #38bdf8;
+  border-radius: 7px;
+  padding: 11px 13px;
+  color: var(--ink-0);
+  box-shadow: 0 12px 34px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.cockpit-shell[data-theme='light'] .hud-briefing-card {
+  background: rgba(255, 255, 255, 0.95);
+  border-color: rgba(15, 118, 110, 0.45);
+  border-left-color: #0f766e;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.16);
+}
+
+.cockpit-shell .hud-briefing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cockpit-shell .hud-briefing-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--cyan);
+}
+
+.cockpit-shell .hud-briefing-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.cockpit-shell .hud-briefing-dot {
+  appearance: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  border: 1px solid var(--line-1);
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+}
+
+.cockpit-shell .hud-briefing-dot.is-done {
+  background: rgba(56, 189, 248, 0.42);
+  border-color: rgba(56, 189, 248, 0.7);
+}
+
+.cockpit-shell .hud-briefing-dot.is-active {
+  width: 20px;
+  background: #38bdf8;
+  border-color: #38bdf8;
+}
+
+.cockpit-shell .hud-briefing-close {
+  appearance: none;
+  border: 1px solid var(--line-1);
+  background: transparent;
+  color: var(--ink-1);
+  border-radius: 4px;
+  width: 22px;
+  height: 22px;
+  line-height: 1;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.cockpit-shell .hud-briefing-close:hover {
+  color: var(--ink-0);
+  border-color: var(--cyan);
+}
+
+.cockpit-shell .hud-briefing-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink-0);
+}
+
+.cockpit-shell .hud-briefing-body {
+  margin: 0;
+  font-size: 11.8px;
+  line-height: 1.48;
+  color: var(--ink-1);
+}
+
+.cockpit-shell .hud-briefing-cue {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--ink-2);
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid var(--line-0);
+}
+
+.cockpit-shell .hud-briefing-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.cockpit-shell .hud-briefing-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cockpit-shell .hud-briefing-spec-link {
+  appearance: none;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--cyan);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.cockpit-shell .hud-briefing-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

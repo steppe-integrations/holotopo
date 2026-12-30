@@ -48,8 +48,8 @@ const PERSONA_MISSIONS: PersonaMission[] = [
   },
   {
     presetId: 'creator-broadcast',
-    title: 'RTS / Visual Explorer',
-    painKilled: 'C&C minimap vibe · comet traces & 16:9 ?obs=1',
+    title: 'Spatial / Visual Explorer',
+    painKilled: 'Topographic relief · glowing trace comets & 16:9 ?obs=1',
     modules: [
       'core-topography',
       'structural-similarity',

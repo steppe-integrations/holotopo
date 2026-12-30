@@ -45,6 +45,7 @@ import type {
   TraceTimeWindow,
 } from '../../utils/traceTheatre';
 import { ActivityRiver } from './ActivityRiver';
+import { BRIEFING_BEATS, GuidedBriefingOverlay } from './GuidedBriefingOverlay';
 import { HoloStage } from './HoloStage';
 import type { HoloStageHandle } from './HoloStage';
 import { MicroscopeRail } from './MicroscopeRail';
@@ -65,6 +66,7 @@ function readInitialUrlOptions(): {
   initialSpeed: TracePlaybackSpeed;
   initialDay1Based: number | null;
   obsMode: boolean;
+  initialBriefing: boolean;
 } {
   if (typeof window === 'undefined') {
     return {
@@ -77,6 +79,7 @@ function readInitialUrlOptions(): {
       initialSpeed: 1,
       initialDay1Based: null,
       obsMode: false,
+      initialBriefing: false,
     };
   }
   const params = getEffectiveSearchParams();
@@ -113,6 +116,8 @@ function readInitialUrlOptions(): {
 
   const obsRaw = params.get('obs');
   const obsMode = params.has('obs') && obsRaw !== '0' && obsRaw !== 'false';
+  const briefingRaw = params.get('briefing');
+  const initialBriefing = !obsMode && (briefingRaw === '1' || briefingRaw === 'true');
 
   return {
     drape,
@@ -124,6 +129,7 @@ function readInitialUrlOptions(): {
     initialSpeed,
     initialDay1Based,
     obsMode,
+    initialBriefing,
   };
 }
 
@@ -177,6 +183,9 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ActionReceipt | null>(null);
   const [sharedUrlNotice, setSharedUrlNotice] = useState<string | null>(null);
+  const [briefingActive, setBriefingActive] = useState<boolean>(initialOpts.initialBriefing);
+  const [briefingStep, setBriefingStep] = useState<number>(0);
+  const initialBriefingAppliedRef = useRef<boolean>(false);
 
   const handleShareView = useCallback(async () => {
     if (typeof window === 'undefined') return;
@@ -773,6 +782,111 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
 
   const showScrubber = isStaticDemo && !obsMode && online;
 
+  // Live 7-beat Guided HUD Briefing choreography
+  const applyBriefingBeat = useCallback(
+    (rawIdx: number) => {
+      const idx = Math.max(0, Math.min(BRIEFING_BEATS.length - 1, rawIdx));
+      setBriefingStep(idx);
+      trackClarityEvent(`briefing:step-${idx + 1}`);
+
+      const lastDay = demoManifest ? demoManifest.days.length - 1 : DEFAULT_DEMO_DAY_INDEX;
+      if (idx === 0) {
+        setTimelinePlaying(false);
+        setShowTrace(false);
+        setShowLinks(false);
+        setDrapeMode('drift');
+        setRailMode('radar');
+        if (isStaticDemo && demoManifest) void selectDemoDay(0);
+        stageHandleRef.current?.resetCamera();
+      } else if (idx === 1) {
+        setTimelinePlaying(false);
+        setShowTrace(false);
+        setShowLinks(false);
+        setDrapeMode('entropy');
+        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        stageHandleRef.current?.resetCamera();
+      } else if (idx === 2) {
+        setTimelinePlaying(false);
+        setShowTrace(false);
+        setShowLinks(false);
+        setDrapeMode('drift');
+        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        setSelectedRepoId('drift-probe');
+        setRailMode('microscope');
+        stageHandleRef.current?.resetCamera();
+      } else if (idx === 3) {
+        setTimelinePlaying(false);
+        setShowTrace(false);
+        setDrapeMode('similarity');
+        setShowLinks(true);
+        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        stageHandleRef.current?.resetCamera();
+      } else if (idx === 4) {
+        setShowTrace(false);
+        setShowLinks(false);
+        setDrapeMode('drift');
+        if (isStaticDemo && demoManifest) {
+          void selectDemoDay(0);
+          setTimelinePlaying(true);
+        }
+        stageHandleRef.current?.resetCamera();
+      } else if (idx === 5) {
+        setTimelinePlaying(false);
+        setShowLinks(false);
+        setDrapeMode('drift');
+        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        setTraceSpeed(2);
+        setTracePaused(false);
+        setShowTrace(true);
+      } else if (idx === 6) {
+        setTimelinePlaying(false);
+        setShowTrace(false);
+        setShowLinks(false);
+        setDrapeMode('drift');
+        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        setSelectedRepoId('drift-probe');
+        setRailMode('microscope');
+        stageHandleRef.current?.flyToRepo('drift-probe', true);
+      }
+    },
+    [demoManifest, isStaticDemo, selectDemoDay]
+  );
+
+  // Trigger Beat 0 choreography automatically once state hydrates when opened via ?briefing=1
+  useEffect(() => {
+    if (briefingActive && state && !initialBriefingAppliedRef.current) {
+      initialBriefingAppliedRef.current = true;
+      applyBriefingBeat(0);
+    }
+  }, [briefingActive, state, applyBriefingBeat]);
+
+  // Also honor ?briefing=1 if navigated to via hashchange while CockpitView is already mounted
+  useEffect(() => {
+    const onHashSync = () => {
+      const params = getEffectiveSearchParams();
+      const b = params.get('briefing');
+      if (!obsMode && (b === '1' || b === 'true')) {
+        initialBriefingAppliedRef.current = true;
+        setBriefingActive(true);
+        applyBriefingBeat(0);
+      }
+    };
+    window.addEventListener('hashchange', onHashSync);
+    return () => window.removeEventListener('hashchange', onHashSync);
+  }, [obsMode, applyBriefingBeat]);
+
+  const handleStartBriefing = useCallback(() => {
+    initialBriefingAppliedRef.current = true;
+    setBriefingActive(true);
+    applyBriefingBeat(0);
+  }, [applyBriefingBeat]);
+
+  const handleCloseBriefing = useCallback(() => {
+    setTimelinePlaying(false);
+    setBriefingActive(false);
+    trackClarityEvent('briefing:closed');
+  }, []);
+
   return (
     <div
       className="cockpit-shell"
@@ -893,9 +1007,28 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
                 </span>
               </div>
             )}
+            {!receipt && !obsMode ? (
+              <button
+                type="button"
+                className={`ctrl-btn ${briefingActive ? 'is-primary' : ''}`}
+                data-testid="start-briefing-btn"
+                onClick={briefingActive ? handleCloseBriefing : handleStartBriefing}
+                title="Run interactive 7-step HUD walkthrough explaining terrain shapes, colors, links, temporal replay & Trace Theatre"
+              >
+                {briefingActive ? `Briefing ${briefingStep + 1}/7 · Exit` : '▶ 60s HUD Briefing'}
+              </button>
+            ) : null}
           </div>
         )}
       </div>
+
+      <GuidedBriefingOverlay
+        active={briefingActive && !obsMode && online}
+        stepIndex={briefingStep}
+        onStepChange={applyBriefingBeat}
+        onClose={handleCloseBriefing}
+        onNavigate={onNavigate}
+      />
 
       <main className="cockpit-grid">
         <section

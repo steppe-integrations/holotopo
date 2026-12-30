@@ -27,6 +27,7 @@ Skip explaining bespoke concepts from scratch. Point any coding agent (or chat m
   - **Mode A · Recon + Auto-Tap (Coding Agents):** Inspects your local repos & OTel SDKs silently first, asks 3–5 focused questions, writes git-ignored `holotopo.local.json`, launches read-only, and returns a Form/Setup/Substance table.
   - **Mode B · Prompt Coach (Chat Models):** Interviews you 1 question at a time and synthesizes a tailored manifest + copy-paste setup prompt.
 - **Symbiotic 1-Screen Standard Specs (Zero-JS Raw Markdown + Print-Grade B&W Web Views):**
+  - Interactive 7-Step HUD Briefing: [`#/demo?briefing=1`](https://steppe-integrations.github.io/holotopo/#/demo?briefing=1) · Visual Grammar & Customization Spec: [`visual-grammar.md`](https://steppe-integrations.github.io/holotopo/visual-grammar.md)
   - OpenTelemetry (`POST /v1/traces` OTLP/HTTP JSON): [`#/otel`](https://steppe-integrations.github.io/holotopo/#/otel) · [`otel.md`](https://steppe-integrations.github.io/holotopo/otel.md)
   - Applied Systems Ontology (W3C PROV-O · DDD · OTel SemConv): [`#/ontology`](https://steppe-integrations.github.io/holotopo/#/ontology) · [`ontology.md`](https://steppe-integrations.github.io/holotopo/ontology.md)
   - 1-Screen Textbook Index: [`#/handbook`](https://steppe-integrations.github.io/holotopo/#/handbook) · [`handbook.md`](https://steppe-integrations.github.io/holotopo/handbook.md)

@@ -90,6 +90,11 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 </a>
               </li>
               <li>
+                <a href="./visual-grammar.md" target="_blank" rel="noreferrer">
+                  visual-grammar.md (Shapes, Colors &amp; Arcs)
+                </a>
+              </li>
+              <li>
                 <a href="./otel.md" target="_blank" rel="noreferrer">
                   otel.md · Raw OTLP Spec
                 </a>
