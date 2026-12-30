@@ -72,9 +72,11 @@ export function MediaPreview({
     startPlayback();
   };
 
+  const showControlsBar = Boolean(durationLabel) || !videoFailed;
+
   return (
     <div
-      className={`site-media-frame ${isPlaying && videoReady ? 'is-playing' : ''} ${className}`}
+      className={`site-media-card ${className}`}
       onMouseEnter={() => {
         if (!autoPlay) startPlayback();
       }}
@@ -82,58 +84,66 @@ export function MediaPreview({
         if (!autoPlay) pausePlayback();
       }}
     >
-      <img
-        src={posterSrc}
-        alt={alt}
-        className="site-media-poster"
-        loading="eager"
-      />
-      {!videoFailed ? (
-        <video
-          ref={videoRef}
-          className="site-media-video"
-          src={videoSrc}
-          poster={posterSrc}
-          muted
-          loop
-          playsInline
-          autoPlay={autoPlay}
-          preload={autoPlay ? 'auto' : 'metadata'}
-          onCanPlay={() => setVideoReady(true)}
-          onPlay={() => setIsPlaying(true)}
-          onPause={() => setIsPlaying(false)}
-          onError={() => {
-            setVideoFailed(true);
-            setIsPlaying(false);
-          }}
+      <div className={`site-media-frame ${isPlaying && videoReady ? 'is-playing' : ''}`}>
+        <img
+          src={posterSrc}
+          alt={alt}
+          className="site-media-poster"
+          loading="eager"
         />
-      ) : null}
-
-      <div className="site-media-controls">
-        {durationLabel ? <span className="site-media-pill">{durationLabel}</span> : null}
         {!videoFailed ? (
-          <div className="site-media-btn-group">
-            <button
-              type="button"
-              className="site-media-ctrl-btn"
-              onClick={togglePlayback}
-              aria-label={isPlaying ? `Pause ${alt}` : `Play ${alt}`}
-            >
-              {isPlaying ? 'Pause' : 'Play preview'}
-            </button>
-            {showReplay ? (
+          <video
+            ref={videoRef}
+            className="site-media-video"
+            src={videoSrc}
+            poster={posterSrc}
+            muted
+            loop
+            playsInline
+            autoPlay={autoPlay}
+            preload={autoPlay ? 'auto' : 'metadata'}
+            onCanPlay={() => setVideoReady(true)}
+            onPlay={() => setIsPlaying(true)}
+            onPause={() => setIsPlaying(false)}
+            onError={() => {
+              setVideoFailed(true);
+              setIsPlaying(false);
+            }}
+          />
+        ) : null}
+      </div>
+
+      {showControlsBar ? (
+        <div className="media-controls-bar">
+          {durationLabel ? (
+            <span className="site-media-pill">{durationLabel}</span>
+          ) : (
+            <span />
+          )}
+          {!videoFailed ? (
+            <div className="site-media-btn-group">
               <button
                 type="button"
                 className="site-media-ctrl-btn"
-                onClick={handleReplay}
-                aria-label={`Replay ${alt}`}
+                onClick={togglePlayback}
+                aria-label={isPlaying ? `Pause ${alt}` : `Play ${alt}`}
               >
-                Replay
+                {isPlaying ? 'Pause' : 'Play preview'}
               </button>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
+              {showReplay ? (
+                <button
+                  type="button"
+                  className="site-media-ctrl-btn"
+                  onClick={handleReplay}
+                  aria-label={`Replay ${alt}`}
+                >
+                  Replay
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

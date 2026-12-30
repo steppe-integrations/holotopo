@@ -152,7 +152,14 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
           visibleButtonCount: visibleButtons.length,
           topbarOverflowX: topbar ? topbar.scrollWidth - topbar.clientWidth : 999,
           topbarHeight: topbar ? Math.round(topbar.getBoundingClientRect().height) : 0,
+          drape1Text: document.querySelector('[data-testid="drape-btn-1"]')?.textContent?.trim() || '',
+          drape2Text: document.querySelector('[data-testid="drape-btn-2"]')?.textContent?.trim() || '',
           drape3Text: document.querySelector('[data-testid="drape-btn-3"]')?.textContent?.trim() || '',
+          drape4Text: document.querySelector('[data-testid="drape-btn-4"]')?.textContent?.trim() || '',
+          linksText: document.querySelector('[data-testid="toggle-links-btn"]')?.textContent?.trim() || '',
+          traceText: document.querySelector('[data-testid="toggle-trace-btn"]')?.textContent?.trim() || '',
+          modeText: document.querySelector('[data-testid="mode-toggle"]')?.textContent?.trim() || '',
+          modeTooltip: document.querySelector('[data-testid="mode-toggle"]')?.getAttribute('data-tooltip') || '',
           otel: inspectFamilyB('[data-testid="otel-pill"]'),
           health: inspectFamilyB('[data-testid="health-pct"]'),
           legacyCounts: {
@@ -179,7 +186,36 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         `TopBar must have 0px horizontal overflow at 1440x900, got ${tier0Audit.topbarOverflowX}px`
       );
       assert.equal(tier0Audit.topbarHeight, 48, `Expected 48px TopBar, got ${tier0Audit.topbarHeight}px`);
-      assert.match(tier0Audit.drape3Text, /Factory Zones/i, 'Drape 3 button must read "3 Factory Zones"');
+      assert.match(tier0Audit.drape1Text, /1\s*Health/i, 'Drape 1 must read "1 Health"');
+      assert.match(tier0Audit.drape2Text, /2\s*Volume/i, 'Drape 2 must read "2 Volume"');
+      assert.match(tier0Audit.drape3Text, /3\s*Factory Zones/i, 'Drape 3 must read "3 Factory Zones"');
+      assert.match(tier0Audit.drape4Text, /4\s*Similar Code/i, 'Drape 4 must read "4 Similar Code"');
+      assert.match(tier0Audit.linksText, /5\s*Links/i, 'Links button must read "5 Links"');
+      assert.match(tier0Audit.traceText, /6\s*Trace/i, 'Trace button must read "6 Trace"');
+      assert.match(tier0Audit.modeText, /3\s*AM\s*Lock/i, 'Mode button must read "3 AM Lock"');
+      assert.ok(tier0Audit.modeTooltip.length > 15, '3 AM Lock button must expose non-empty data-tooltip');
+
+      // Verify 0px TopBar overflow at 1280x720 as well (in both 3 AM Lock and 3 AM Locked states)
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.waitForTimeout(150);
+      const overflow1280Off = await page
+        .locator('[data-testid="top-strip"]')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      assert.ok(overflow1280Off <= 1, `TopBar overflow at 1280x720 (3 AM Lock): ${overflow1280Off}px`);
+      await page.locator('[data-testid="mode-toggle"]').click();
+      await page.waitForTimeout(150);
+      assert.match(
+        (await page.locator('[data-testid="mode-toggle"]').innerText()).trim(),
+        /3\s*AM\s*Locked/i,
+        'Active 3 AM button must read "3 AM Locked"'
+      );
+      const overflow1280On = await page
+        .locator('[data-testid="top-strip"]')
+        .evaluate((el) => el.scrollWidth - el.clientWidth);
+      assert.ok(overflow1280On <= 1, `TopBar overflow at 1280x720 (3 AM Locked): ${overflow1280On}px`);
+      await page.locator('[data-testid="mode-toggle"]').click();
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(200);
 
       // Zero legacy chrome present
       assert.deepEqual(tier0Audit.legacyCounts, {

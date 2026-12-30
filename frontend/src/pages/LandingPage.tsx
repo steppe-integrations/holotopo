@@ -459,41 +459,6 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             </div>
           </div>
 
-          {/* QUIET SINGLE-LINE REFERENCE STRIP */}
-          <div className="site-ref-strip" aria-label="Technical reference">
-            <span className="site-ref-strip-label">Reference:</span>
-            <button
-              type="button"
-              className="site-inline-link"
-              data-testid="landing-open-handbook"
-              onClick={() => onNavigate('handbook')}
-            >
-              Technical Manual
-            </button>
-            <span className="site-ref-dot" aria-hidden="true">·</span>
-            <button
-              type="button"
-              className="site-inline-link"
-              data-testid="landing-open-otel"
-              onClick={() => onNavigate('otel')}
-            >
-              OpenTelemetry Spec
-            </button>
-            <span className="site-ref-dot" aria-hidden="true">·</span>
-            <button
-              type="button"
-              className="site-inline-link"
-              data-testid="landing-open-ontology"
-              onClick={() => onNavigate('ontology')}
-            >
-              Ontology Spec
-            </button>
-            <span className="site-ref-dot" aria-hidden="true">·</span>
-            <a href="./llms.txt" target="_blank" rel="noreferrer" className="site-inline-link">
-              <code>llms.txt</code>
-            </a>
-          </div>
-
           {/* CONCISE DATASET DISCLOSURE */}
           <p className="site-dataset-note" id="dataset">
             <strong>About the live demo:</strong> The browser demo runs 100% locally in your tab

@@ -83,7 +83,11 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
             <h3>Reference</h3>
             <ul>
               <li>
-                <a href="#/handbook" onClick={(e) => go(e, 'handbook')}>
+                <a
+                  href="#/handbook"
+                  data-testid="landing-open-handbook"
+                  onClick={(e) => go(e, 'handbook')}
+                >
                   Technical Manual
                 </a>
               </li>
@@ -93,12 +97,20 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 </a>
               </li>
               <li>
-                <a href="#/otel" onClick={(e) => go(e, 'otel')}>
+                <a
+                  href="#/otel"
+                  data-testid="landing-open-otel"
+                  onClick={(e) => go(e, 'otel')}
+                >
                   OTel Spec
                 </a>
               </li>
               <li>
-                <a href="#/ontology" onClick={(e) => go(e, 'ontology')}>
+                <a
+                  href="#/ontology"
+                  data-testid="landing-open-ontology"
+                  onClick={(e) => go(e, 'ontology')}
+                >
                   Ontology Spec
                 </a>
               </li>

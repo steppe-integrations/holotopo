@@ -17,7 +17,7 @@ export const BRIEFING_BEATS: BriefingBeat[] = [
     eyebrow: '01 · HEIGHT = VOLUME',
     title: 'Quiet repos stay flat. High volume rises into hills.',
     body: 'Every repository keeps a fixed spot on the map — production repos on the left, R&D and creative work on the right. Active changes, uncommitted files, and extra branches raise volume into taller hills you recognize at a glance.',
-    legendCue: 'Showing: Day 14 overview · quiet low repos vs. high-volume hills',
+    legendCue: 'Showing: Day 14 · 1 Health overview · quiet low repos vs. high-volume hills',
   },
   {
     id: 'red',

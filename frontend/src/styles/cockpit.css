@@ -3579,8 +3579,12 @@ html[data-surface='cockpit'] #root {
   align-self: center;
 }
 
-/* Immediate Family-B hover tooltip (z-index: 120, never clipped by TopBar) */
-.cockpit-shell .ui-fam-b[data-tooltip]::after {
+/* Immediate hover tooltip for Family-B readouts & annotated Family-A controls (z-index: 120) */
+.cockpit-shell .ui-fam-a[data-tooltip] {
+  position: relative;
+}
+.cockpit-shell .ui-fam-b[data-tooltip]::after,
+.cockpit-shell .ui-fam-a[data-tooltip]::after {
   content: attr(data-tooltip);
   position: absolute;
   top: calc(100% + 8px);
@@ -3607,11 +3611,13 @@ html[data-surface='cockpit'] #root {
   visibility: hidden;
   transition: opacity 70ms ease, visibility 70ms ease;
 }
-.cockpit-shell .ui-fam-b.tip-right[data-tooltip]::after {
+.cockpit-shell .ui-fam-b.tip-right[data-tooltip]::after,
+.cockpit-shell .ui-fam-a.tip-right[data-tooltip]::after {
   left: auto;
   right: 0;
 }
-.cockpit-shell .ui-fam-b.tip-up[data-tooltip]::after {
+.cockpit-shell .ui-fam-b.tip-up[data-tooltip]::after,
+.cockpit-shell .ui-fam-a.tip-up[data-tooltip]::after {
   top: auto;
   bottom: calc(100% + 8px);
   left: 50%;
@@ -3619,7 +3625,9 @@ html[data-surface='cockpit'] #root {
   transform: translateX(-50%);
 }
 .cockpit-shell .ui-fam-b[data-tooltip]:hover::after,
-.cockpit-shell .ui-fam-b[data-tooltip]:focus-visible::after {
+.cockpit-shell .ui-fam-b[data-tooltip]:focus-visible::after,
+.cockpit-shell .ui-fam-a[data-tooltip]:hover::after,
+.cockpit-shell .ui-fam-a[data-tooltip]:focus-visible::after {
   opacity: 1;
   visibility: visible;
 }

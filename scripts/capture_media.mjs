@@ -1048,7 +1048,7 @@ async function main() {
       });
     }
 
-    // 8. Hero showcase loop (~10-12s, 960x540 crisp) + README GIF (<= 4 MB) + posters
+    // 8. Calm, full-bleed Hero showcase loop (~10s, 960x540 crisp) + README GIF (<= 4 MB) + posters
     if (shouldRun('hero')) {
       const heroWebmPath = path.join(PUBLIC_MEDIA_DIR, 'holotopo-hero.webm');
       const heroPosterPublic = path.join(PUBLIC_MEDIA_DIR, 'holotopo-hero-poster.png');
@@ -1060,7 +1060,7 @@ async function main() {
         ffmpegBin,
         tmpDir,
         name: 'holotopo-hero',
-        viewport: { width: 1280, height: 720 },
+        viewport: { width: 1440, height: 810 },
         outWidth: 960,
         outHeight: 540,
         webmPath: heroWebmPath,
@@ -1074,36 +1074,42 @@ async function main() {
           await page.keyboard.press('1');
           await page.waitForTimeout(350);
 
-          markStart();
-          // Smooth establishing orbit across 16-repo Acme Software Factory (4 zones)
-          await smoothOrbitCanvas(page, 140, -22, 20, 48);
+          // Probe acme-qa-gate 3D summit coordinates before recording starts so Frame 0 stays 100% calm
+          const hit = await findPeakScreenPoint(page, 'acme-qa-gate', [0.16, 0.36], [0.34, 0.58]);
+          await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
           await page.waitForTimeout(450);
 
-          // Drape transitions 1 (Weariness) -> 2 (Build-Up) -> 3 (Factory Zones) -> 4 (Similarity)
-          await page.keyboard.press('2');
-          await page.waitForTimeout(950);
-          await page.keyboard.press('3');
-          await page.waitForTimeout(1050);
-          await page.keyboard.press('4');
-          await page.waitForTimeout(950);
-
-          // 5 Links glowing 3D arcs (incl. 78% amber copy-fork rnd-telemetry-v2 <-> acme-telemetry-bus)
-          await page.keyboard.press('5');
-          await page.waitForTimeout(1100);
-          await smoothOrbitCanvas(page, -100, 14, 14, 42);
-
-          // Tier 0 -> Tier 1 Floating Trace Ribbon -> Family-C ↗ Tier 2 Trace Theatre
-          await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
-          await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
-          await page.waitForTimeout(1050);
-          await page.locator('[data-testid="trace-ribbon-expand"]').click();
-          await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
-          await page.waitForTimeout(950);
+          markStart();
+          // Beat 1 (~2.5s): Calm full-bleed 1 Health overview with moving light arcs + ghost trails
+          await page.waitForTimeout(900);
+          // Capture poster right on the calm, clean full-bleed Tier 0 frame (comet arc in flight + aligned TopBar)
           await capturePoster();
-          await page.keyboard.press('ArrowRight');
-          await page.waitForTimeout(1050);
+          await page.waitForTimeout(1600);
 
-          return { durationSec: 11.2 };
+          // Beat 2 (~1.8s): Lens 3 Factory Zones 4-band spectrum across the meridian
+          await page.keyboard.press('3');
+          await page.waitForTimeout(1800);
+
+          // Beat 3 (~2.2s): Return to 1 Health & click red acme-qa-gate summit -> floating Peak Glance Card (~85% map open)
+          await page.keyboard.press('1');
+          await page.waitForTimeout(250);
+          await page.mouse.move(hit.x, hit.y, { steps: 10 });
+          await page.mouse.click(hit.x, hit.y);
+          await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible', timeout: 5000 });
+          await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
+          await page.waitForTimeout(1950);
+
+          // Beat 4 (~1.8s): Toggle 5 Links showing glowing amber copy-fork bridge across meridian
+          await page.keyboard.press('5');
+          await page.waitForTimeout(1800);
+
+          // Beat 5 (~1.8s): Turn off Links, close floating card & glide back to calm full-bleed overview
+          await page.keyboard.press('5');
+          await page.locator('[data-testid="peak-glance-close"]').click();
+          await page.keyboard.press('0');
+          await page.waitForTimeout(1800);
+
+          return { durationSec: 10.2 };
         },
       });
 

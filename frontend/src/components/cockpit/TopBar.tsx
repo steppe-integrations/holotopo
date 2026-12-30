@@ -48,26 +48,26 @@ const DRAPES: Array<{ key: number; id: DrapeMode; label: string; title: string }
   {
     key: 1,
     id: 'drift',
-    label: 'Weariness',
-    title: 'Hotkey 1 · Health & weariness topography (Sacred Red strictly on breaches/faults)',
+    label: 'Health',
+    title: '1 · Health & Alerts — calm repos stay cool; tripped alerts glow red',
   },
   {
     key: 2,
     id: 'entropy',
-    label: 'Build-Up',
-    title: 'Hotkey 2 · Physical build-up: worktrees, dirty files & unpushed drift',
+    label: 'Volume',
+    title: '2 · Volume — highlight uncommitted files, branches, and local buildup',
   },
   {
     key: 3,
     id: 'ontology',
     label: 'Factory Zones',
-    title: 'Hotkey 3 · 4-zone Acme Software Factory spectrum (Product · Production | R&D · Creative)',
+    title: '3 · Factory Zones — Product & Production (West) | R&D Lab & Creative Space (East)',
   },
   {
     key: 4,
     id: 'similarity',
-    label: 'Similarity',
-    title: 'Hotkey 4 · Pure-stdlib TF-IDF structural similarity clusters',
+    label: 'Similar Code',
+    title: '4 · Similar Code — color repos sharing structure or duplicating each other',
   },
 ];
 
@@ -413,18 +413,15 @@ export function TopBar({
 
           <button
             type="button"
-            className={`ui-fam-a ${is3am ? 'is-warn is-active' : ''}`}
+            className={`ui-fam-a tip-right ${is3am ? 'is-warn is-active' : ''}`}
             data-testid="mode-toggle"
             aria-pressed={is3am}
             onClick={onToggleMode}
             disabled={busyAction !== null}
-            title={
-              isStaticDemo
-                ? 'Preview 3 AM Lock dimming & read-only banner (HTTP 423 enforced in Live Local Mode)'
-                : 'Toggle Observe vs backend-enforced 3 AM Lock (HTTP 423)'
-            }
+            data-tooltip="Dim glare & lock all writes (read-only late-night posture)"
+            aria-label="Dim glare and lock all writes (read-only late-night posture)"
           >
-            {is3am ? '3 AM · ON' : '3 AM'}
+            {is3am ? '3 AM Locked' : '3 AM Lock'}
           </button>
 
           <div className="ui-fam-a-menu-wrap" ref={moreWrapRef}>

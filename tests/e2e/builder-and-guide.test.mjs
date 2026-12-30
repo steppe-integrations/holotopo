@@ -191,6 +191,43 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         );
       }
 
+      // Verify unobstructed 3D video frames: .media-controls-bar must sit strictly BELOW .site-media-frame
+      const controlBarOverlap = await page.evaluate(() => {
+        const cards = Array.from(document.querySelectorAll('.site-media-card'));
+        return cards.map((card) => {
+          const frame = card.querySelector('.site-media-frame')?.getBoundingClientRect();
+          const bar = card.querySelector('.media-controls-bar')?.getBoundingClientRect();
+          return {
+            hasFrame: Boolean(frame),
+            hasBar: Boolean(bar),
+            frameBottom: frame?.bottom ?? -1,
+            barTop: bar?.top ?? -1,
+          };
+        });
+      });
+      assert.ok(controlBarOverlap.length >= 4, `Expected >=4 .site-media-card elements, got ${controlBarOverlap.length}`);
+      for (const m of controlBarOverlap) {
+        assert.ok(m.hasFrame && m.hasBar, `MediaPreview card missing frame or .media-controls-bar: ${JSON.stringify(m)}`);
+        assert.ok(
+          m.barTop >= m.frameBottom - 1,
+          `Video controls bar must sit strictly below 16:9 video frame (zero overlay): ${JSON.stringify(m)}`
+        );
+      }
+
+      // Verify duplicate .site-ref-strip above footer is removed & SiteFooter owns Reference links
+      assert.equal(
+        await page.locator('.site-ref-strip').count(),
+        0,
+        'Duplicate .site-ref-strip above SiteFooter must be removed'
+      );
+      for (const refTestId of ['landing-open-handbook', 'landing-open-otel', 'landing-open-ontology']) {
+        assert.equal(
+          await page.locator(`footer [data-testid="${refTestId}"]`).count(),
+          1,
+          `SiteFooter must own [data-testid="${refTestId}"]`
+        );
+      }
+
       // Verify SiteFooter mirrors 4-door structure and removes Field Guide
       const footerText = await page.locator('footer').innerText();
       assert.match(footerText, /Overview/i);
@@ -259,11 +296,38 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
 
       const bodyText = await page.locator('body').innerText();
       assert.match(bodyText, /Set Up HoloTopo on Your Repos/i, 'Builder must display plain-English Set Up heading');
+      for (const plainLabel of [
+        'Multi-Repo & Agents',
+        'Visual & Demo Mode',
+        'Read-Only Monitor',
+        'Everything Included',
+        'Guided Setup (Recommended)',
+        'All-at-Once',
+        '3D Map & 4 Color Views',
+      ]) {
+        assert.ok(
+          bodyText.includes(plainLabel),
+          `Builder missing v2.2 plain-English label "${plainLabel}"`
+        );
+      }
       assertNoLegacyBrand(bodyText, 'Builder Page');
       await page.locator('[data-testid="builder-safety-card"]').waitFor({ state: 'visible', timeout: 5000 });
       const safetyText = await page.locator('[data-testid="builder-safety-card"]').innerText();
       assert.match(safetyText, /Safe by default/i);
       assert.match(safetyText, /rollback/i);
+
+      // Verify Builder preview media controls sit strictly below the 16:9 video frame
+      const builderBarCheck = await page.evaluate(() => {
+        const stage = document.querySelector('[data-testid="builder-preview-stage"]');
+        const frame = stage?.querySelector('.site-media-frame')?.getBoundingClientRect();
+        const bar = stage?.querySelector('.media-controls-bar')?.getBoundingClientRect();
+        return { frameBottom: frame?.bottom ?? -1, barTop: bar?.top ?? -1 };
+      });
+      assert.ok(
+        builderBarCheck.barTop >= builderBarCheck.frameBottom - 1,
+        `Builder preview .media-controls-bar must sit below video frame: ${JSON.stringify(builderBarCheck)}`
+      );
+
       for (const mod of CATALOG.modules) {
         assert.ok(
           bodyText.includes(mod.shortName) || bodyText.includes(mod.title),

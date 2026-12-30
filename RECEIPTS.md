@@ -222,3 +222,19 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run test:cli`: **7 / 7 PASS**
   - `npm run test:e2e`: **21 / 21 PASS** (covering 4-door nav + `Reference ▾`, 4 plain cues + 3 story clips, `#/field-guide` redirect, 4-step tour, 6-item `Menu ▾`, plain-English zero-scroll `(i)`, and `builder-safety-card`)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `152` text files, `49` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist
+
+
+---
+
+## 10. HoloTopo v2.2 — Cold-Visitor Polish: Unobstructed Video Bars, Plain-English Builder, Aligned TopBar & Calm Full-Bleed Hero (`44 / 44` Automated + Zero Leaks)
+
+- **Cold-Visitor Review Fixes:**
+  1. Moved `MediaPreview` clip label and `Pause / Replay` buttons into a slim `.media-controls-bar` cleanly below every 16:9 video frame so Clip 2's Trace Ribbon, Clip 3's 14-day timeline scrubber, and all Builder previews stay 100% unobstructed.
+  2. Translated `Set It Up` (`#/builder` + `shared/modules_catalog.json`) personas, module titles/taglines, and prompt tabs (`Guided Setup (Recommended)`, `All-at-Once`, `Step-by-Step`) into plain English while keeping technical specs inside expandable details and preserving 7/7 CLI parity.
+  3. Aligned Cockpit TopBar labels (`1 Health`, `2 Volume`, `3 Factory Zones`, `4 Similar Code` | `5 Links`, `6 Trace`, `3 AM Lock` / `3 AM Locked` with right-aligned hover tooltip) directly to Overview's 4 visual cues (`0px` overflow at `1440×900` and `1280×720`).
+  4. Regenerated calm full-bleed Hero video (`holotopo-hero.webm` `460.4 KiB`, `docs/media/holotopo-hero.gif` `2.19 MiB <= 4.00 MiB`, `holotopo-hero-poster.png`) opening directly on the clean full-bleed 3D landscape.
+  5. Removed the duplicate inline `.site-ref-strip` directly above the Footer's `REFERENCE` column.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` TS errors, rebuilt post-hero refresh)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **21 / 21 PASS**
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `152` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

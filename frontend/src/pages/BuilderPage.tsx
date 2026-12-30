@@ -34,8 +34,8 @@ interface PersonaMission {
 const PERSONA_MISSIONS: PersonaMission[] = [
   {
     presetId: 'agent-observability',
-    title: 'Swarm Commander',
-    painKilled: '10+ repos & AI agents · kill context-shift fatigue',
+    title: 'Multi-Repo & Agents',
+    painKilled: '10+ repos & AI agents · spot volume, alerts, and handoffs fast',
     modules: [
       'core-topography',
       'structural-similarity',
@@ -48,8 +48,8 @@ const PERSONA_MISSIONS: PersonaMission[] = [
   },
   {
     presetId: 'creator-broadcast',
-    title: 'Spatial / Visual Explorer',
-    painKilled: 'Topographic relief · glowing trace comets & 16:9 ?obs=1',
+    title: 'Visual & Demo Mode',
+    painKilled: '3D map, live light trails, and clean 16:9 recording mode',
     modules: [
       'core-topography',
       'structural-similarity',
@@ -61,16 +61,16 @@ const PERSONA_MISSIONS: PersonaMission[] = [
   },
   {
     presetId: 'minimal-monitor',
-    title: 'Minimal 3D Monitor',
-    painKilled: 'Strict read-only 3D terrain + 3 AM HTTP 423 lock',
+    title: 'Read-Only Monitor',
+    painKilled: 'Just the 3D map with strict read-only 3 AM lock',
     modules: ['core-topography', 'safety-quarantine'],
     defaultPromptMode: 'grill',
     defaultTab: 'manifest',
   },
   {
     presetId: 'full-stack',
-    title: 'Full Command Deck',
-    painKilled: 'All 7 modules · OTLP, Quarantine, Crew & Guide',
+    title: 'Everything Included',
+    painKilled: 'All 7 capabilities · traces, crew flow, isolation, and setup wizard',
     modules: MODULES_CATALOG.modules.map((m) => m.id),
     defaultPromptMode: 'grill',
     defaultTab: 'prompt',
@@ -375,7 +375,7 @@ export function BuilderPage() {
                         onClick={() => setPromptMode('grill')}
                         data-testid="prompt-mode-grill"
                       >
-                        Self-Grill (Recommended)
+                        Guided Setup (Recommended)
                       </button>
                       <button
                         type="button"
@@ -385,7 +385,7 @@ export function BuilderPage() {
                         onClick={() => setPromptMode('big')}
                         data-testid="prompt-mode-big"
                       >
-                        Full-Send
+                        All-at-Once
                       </button>
                       <button
                         type="button"
@@ -418,10 +418,10 @@ export function BuilderPage() {
                     <div data-testid="grill-prompt-panel">
                       <CopyBlock
                         variant="block"
-                        label={`Mode A Self-Grill Prompt for ${agentMeta.label} (${normalizedIds.length} modules)`}
+                        label={`Guided Setup Prompt for ${agentMeta.label} (${normalizedIds.length} modules)`}
                         text={selfGrillPrompt}
-                        copyButtonLabel="Copy Self-Grill Prompt"
-                        nextStepMessage={`Copied — ${agentMeta.pasteHint}. Your agent inspects read-only first, then grills you on 3-5 intent choices.`}
+                        copyButtonLabel="Copy Guided Setup Prompt"
+                        nextStepMessage={`Copied — ${agentMeta.pasteHint}. Your agent inspects read-only first, then asks 3-5 focused questions.`}
                         testId="copy-grill-prompt"
                       />
                     </div>
@@ -429,9 +429,9 @@ export function BuilderPage() {
                     <div data-testid="big-prompt-panel">
                       <CopyBlock
                         variant="block"
-                        label={`Direct Full-Send Prompt for ${agentMeta.label} (${normalizedIds.length} modules)`}
+                        label={`All-at-Once Prompt for ${agentMeta.label} (${normalizedIds.length} modules)`}
                         text={bigPrompt}
-                        copyButtonLabel="Copy Full Prompt"
+                        copyButtonLabel="Copy All-at-Once Prompt"
                         nextStepMessage={`Copied — ${agentMeta.pasteHint}.`}
                         testId="copy-big-prompt"
                       />

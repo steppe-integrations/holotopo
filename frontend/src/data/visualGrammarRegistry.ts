@@ -92,7 +92,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Lets you spot where volume is concentrating (like acme-build-line, acme-qa-gate, or rnd-drift-probe) in a single glance.',
     glanceTry:
-      'Click any hill for a compact summary beside the map, double-click for full details, or press 2 to focus purely on volume.',
+      'Click any hill for a compact summary beside the map, double-click for full details, or press 2 (Volume) to focus purely on volume.',
     whatYouSee:
       'Every repository sits atop a smooth Gaussian landform ringed by anti-aliased topographic contour lines. Calm, clean repos stay low plateaus; pressured repos swell into broad ridges.',
     whyItMatters:
@@ -100,7 +100,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     howToTraceOrUse: [
       'Tall peak + warm amber shoulders = high physical build-up (dirty files, branches, worktrees), even if guardrails still pass.',
       'Tall peak + Sacred Red summit cap = active guardrail breach, lease fault, or OTLP ERROR span.',
-      'Single-click any peak to glide in with the Tier 1 Floating Peak Glance Card; press 2 (Build-Up) to isolate pure Git entropy height.',
+      'Single-click any peak to glide in with the Peak Glance Card; press 2 (Volume) to isolate pure Git entropy height.',
     ],
     baseConfig: [
       { key: 'elevation range', defaultVal: '0.30 .. 1.53', note: 'Soft-knee sculpted height (clean plateau -> peak massif)' },
@@ -175,20 +175,20 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Pre-attentive color contrast — one glance separates normal churn from genuine emergencies.',
     glanceWhat:
-      'Keys 1–4 repaint the same map instantly: 1 Weariness, 2 Build-Up, 3 Factory Zones, 4 Similarity.',
+      'Keys 1–4 repaint the same map instantly: 1 Health, 2 Volume, 3 Factory Zones, 4 Similar Code.',
     glanceWhy:
       'Red only fires when an alert is tripped — high volume stays warm amber so real alerts stand out immediately.',
     glanceTry:
-      'Tap keys 1, 2, 3, and 4 in order to compare health, clutter, zones, and shared code without moving the camera.',
+      'Tap keys 1, 2, 3, and 4 in order to compare health, volume, factory zones, and similar code without moving the camera.',
     whatYouSee:
-      'Keys 1–4 repaint the exact same 3D topography instantaneously without moving the camera: 1 Weariness, 2 Build-Up, 3 Factory Zones, and 4 Similarity Clusters.',
+      'Keys 1–4 repaint the exact same 3D topography instantaneously without moving the camera: 1 Health, 2 Volume, 3 Factory Zones, and 4 Similar Code.',
     whyItMatters:
       'Most dashboards cry wolf with red badges everywhere. In HoloTopo, Sacred Red (#e5484d) is strictly earned: it ONLY fires on real guardrail breaches, active lease faults, or OTLP ERROR spans. High churn stays warm amber until a rule actually breaks.',
     howToTraceOrUse: [
-      'Key 1 (Weariness): Default health & fault view — emerald/indigo valleys, warm ochre buildup, Sacred Red strictly on breaches/faults.',
-      'Key 2 (Build-Up): Basalt -> brass -> alabaster gold showing uncommitted files, extra branches, and worktrees.',
+      'Key 1 (Health): Default health & alert view — emerald/indigo valleys, warm ochre buildup, Sacred Red strictly on breaches/faults.',
+      'Key 2 (Volume): Basalt -> brass -> alabaster gold showing uncommitted files, extra branches, and worktrees.',
       'Key 3 (Factory Zones): Differentiates Product Offering (emerald-teal), Production Line (cyan), R&D Lab (indigo), and Creative Space (amethyst).',
-      'Key 4 (Similarity): Paints structural TF-IDF kinship clusters across the terrain.',
+      'Key 4 (Similar Code): Paints structural TF-IDF kinship clusters across the terrain.',
     ],
     baseConfig: [
       { key: 'Sacred Red (#e5484d)', defaultVal: 'breach | fault | OTLP ERR', note: 'Never triggered by dirty files alone' },
@@ -208,7 +208,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
       },
     ],
     customizePrompt:
-      'Read visual-grammar.md and frontend/src/engine/terrainShaders.ts. Customize Drape 4 (Similarity) cluster colors to match our 4 product domains while preserving Sacred Red (#e5484d) exclusivity and 3 AM dimming.',
+      'Read visual-grammar.md and frontend/src/engine/terrainShaders.ts. Customize Drape 4 (Similar Code) cluster colors to match our 4 product domains while preserving Sacred Red (#e5484d) exclusivity and 3 AM dimming.',
   },
 
   plinths: {
@@ -268,7 +268,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Catches overlapping forks automatically (like rnd-telemetry-v2 sharing 78% of its code with acme-telemetry-bus).',
     glanceTry:
-      'Press 4 (Similarity) and 5 (Links) together to see which repositories share code across the workspace.',
+      'Press 4 (Similar Code) and 5 (Links) together to see which repositories share code across the workspace.',
     whatYouSee:
       'Pressing 5 (Links) — or selecting a repo — spans glowing 3D curved ribbons between related peaks across the landscape.',
     whyItMatters:
@@ -277,7 +277,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
       'Glacial cyan ribbons: Declared parent/child lineage links.',
       'Teal / violet ribbons: Structural code similarity >= 0.14.',
       'Bright warm amber ribbons: High-overlap copy-fork warnings >= 0.72 (e.g., rnd-telemetry-v2 <-> acme-telemetry-bus at 78%).',
-      'Combine Key 4 (Similarity lens) + Key 5 (Links) to audit duplicate code across your whole workspace.',
+      'Combine Key 4 (Similar Code) + Key 5 (Links) to audit duplicate code across your whole workspace.',
     ],
     baseConfig: [
       { key: 'topography.similarityThreshold', defaultVal: '0.14', note: 'Minimum blended TF-IDF/Jaccard score for teal arcs' },
@@ -351,11 +351,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Calm trust under fatigue — you can inspect, click, and explore freely at 3 AM knowing nothing mutates by accident.',
     glanceWhat:
-      'HoloTopo runs read-only by default; 3 AM mode dims screen glare and locks out every write action.',
+      'HoloTopo runs read-only by default; 3 AM Lock dims screen glare and locks out every write action.',
     glanceWhy:
       'You can inspect and click freely knowing nothing edits your source repos — optional fixes run only in an isolated copy.',
     glanceTry:
-      'Click 3 AM in the top bar for calm late-night viewing, or inspect isolated diff exports inside any repo’s full details.',
+      'Click 3 AM Lock in the top bar for calm late-night viewing, or inspect isolated diff exports inside any repo’s full details.',
     whatYouSee:
       'Observe posture by default (0 writes on scans/clicks), a 1-click 3 AM Lock toggle that dims screen glare and rejects all mutations with HTTP 423 Locked, and Tier-A/B/C Quarantine in the Plot Microscope.',
     whyItMatters:
