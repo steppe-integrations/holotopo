@@ -102,3 +102,26 @@ All assets below were captured from the live built `frontend/dist/` running over
 - Builder (`#/builder`): all 7 module cards + micro-video previews & posters (`naturalWidth > 0`), required `core-topography` checkbox, presets & checkbox toggling dynamically update Requirements, valid `holotopo.manifest.json`, One Big Prompt <-> Step-by-Step Prompts toggle, CLI command, and Copy next-step feedback
 - Guide (`#/guide`): renders hotkeys & `?obs=1` broadcast recipes, checklist persists across reload in `localStorage`, Copy feedback works, `0` errors
 - Standalone `docs/GUIDE.html` over `file://`: loads with `0` external HTTP/HTTPS requests, `0` console/page errors, interactive checklist and Copy buttons work offline
+
+
+---
+
+## 4. Live Publish & GitHub Pages Verification (`9 / 9 PASS`)
+
+- **Repository:** `https://github.com/steppe-integrations/holotopo` (`PUBLIC`, Discussions enabled, 8 topics, homepage set)
+- **GitHub Actions (Release Commit `246d4ee`):**
+  - `CI` (Run `52728435899`): **PASS** (`python-tests` + `frontend-build`)
+  - `Deploy GitHub Pages` (Run `52728435903`): **PASS** (`build` 12s, `deploy` 9s)
+- **HTTP Probe (`curl -fsSI`):**
+  - `https://steppe-integrations.github.io/holotopo/` -> `HTTP/2 200` (`text/html`)
+  - `https://steppe-integrations.github.io/holotopo/social-preview-1200x630.png` -> `HTTP/2 200` (`image/png`, `438,527` bytes)
+- **Live Headless Playwright End-to-End Verification (`https://steppe-integrations.github.io/holotopo/`):** **9 / 9 PASS**
+  1. Live Landing load & hero media (`imgs=1`, `brokenImgs=0`, `holotopo-hero.webm` `readyState=4`, `error=null`) — **PASS**
+  2. Live 3D Demo WebGL2 render (`nonDarkRatio=0.300`, `uniqueColorBuckets=308`, `redAccents=215`) — **PASS**
+  3. Drapes `1`–`4` + `5 Links` + `6 Trace Theatre` live transitions — **PASS**
+  4. 14-Day Timeline Scrubber live transitions (`Day 14 -> Day 06 -> Day 01`) — **PASS**
+  5. À La Carte Builder all 7 module posters & videos loaded (`imgs=7`, `broken=0`, `videos=7`) — **PASS**
+  6. Builder presets, checkbox toggle, One Big <-> Step-by-Step prompt mode switch & Copy post-copy feedback — **PASS**
+  7. Interactive Guide loaded (`7` persisted checklist items) — **PASS**
+  8. Live Pages `?obs=1&trace=1&speed=2` overlay (`obsShellVisible=true`, `topbarVisible=false`) — **PASS**
+  9. Network & Console Hygiene across full live session (`consoleErrors=0`, `pageErrors=0`, `failedRequests=0`, `badResponses=0`) — **PASS**
