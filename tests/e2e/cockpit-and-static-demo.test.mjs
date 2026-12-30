@@ -114,8 +114,8 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       // WebGL2 / Canvas non-blank pixel check & full-bleed Tier 0 canvas
       const drape1Metrics = await analyzeLocatorPixels(page, canvas);
       assert.ok(
-        drape1Metrics.width >= 1438 && drape1Metrics.height >= 840,
-        `Default Tier 0 canvas should be full-bleed ~1440x852: got ${drape1Metrics.width}x${drape1Metrics.height}`
+        drape1Metrics.width >= 1438 && drape1Metrics.height >= 820,
+        `Default Tier 0 canvas should be full-bleed ~1440x840: got ${drape1Metrics.width}x${drape1Metrics.height}`
       );
       assert.equal(
         drape1Metrics.hasNonBlankPixels,
@@ -178,18 +178,21 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       });
 
       assert.ok(
-        tier0Audit.visibleButtonCount <= 16,
-        `Frame-0 button budget exceeded: expected <= 16 (incl. A-/A+), got ${tier0Audit.visibleButtonCount}`
+        tier0Audit.visibleButtonCount <= 15,
+        `Frame-0 button budget exceeded: expected <= 15 (incl. Aa ▾), got ${tier0Audit.visibleButtonCount}`
       );
       assert.ok(
         tier0Audit.topbarOverflowX <= 1,
         `TopBar must have 0px horizontal overflow at 1440x900, got ${tier0Audit.topbarOverflowX}px`
       );
-      assert.equal(tier0Audit.topbarHeight, 48, `Expected 48px TopBar, got ${tier0Audit.topbarHeight}px`);
+      assert.ok(
+        tier0Audit.topbarHeight >= 52 && tier0Audit.topbarHeight <= 72,
+        `Expected comfortable 52-72px v2.4 TopBar, got ${tier0Audit.topbarHeight}px`
+      );
       assert.match(tier0Audit.drape1Text, /1\s*Health/i, 'Drape 1 must read "1 Health"');
       assert.match(tier0Audit.drape2Text, /2\s*Volume/i, 'Drape 2 must read "2 Volume"');
-      assert.match(tier0Audit.drape3Text, /3\s*Factory Zones/i, 'Drape 3 must read "3 Factory Zones"');
-      assert.match(tier0Audit.drape4Text, /4\s*Similar Code/i, 'Drape 4 must read "4 Similar Code"');
+      assert.match(tier0Audit.drape3Text, /3\s*Zones/i, 'Drape 3 must read "3 Zones"');
+      assert.match(tier0Audit.drape4Text, /4\s*Similar/i, 'Drape 4 must read "4 Similar"');
       assert.match(tier0Audit.linksText, /5\s*Links/i, 'Links button must read "5 Links"');
       assert.match(tier0Audit.traceText, /6\s*Trace/i, 'Trace button must read "6 Trace"');
       assert.match(tier0Audit.modeText, /3\s*AM\s*Lock/i, 'Mode button must read "3 AM Lock"');
@@ -276,7 +279,7 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       await page.waitForTimeout(120);
       assert.equal(await page.locator('[data-testid="topbar-menu-dropdown"]').count(), 0);
 
-      // Consolidated More ▾ (filters, theme, reset cam, share, briefing, full 3-pane cockpit)
+      // Consolidated More ▾ (filters, reset cam, share, 4-step tour, full 3-pane cockpit; theme moved into Aa ▾)
       await page.locator('[data-testid="topbar-more-btn"]').click();
       await page.waitForSelector('[data-testid="topbar-more-menu"]', { state: 'visible' });
       for (const moreId of [
@@ -284,7 +287,6 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         'filter-breached',
         'filter-ontology',
         'filter-rnd',
-        'theme-toggle',
         'cam-reset-btn',
         'share-view-btn',
         'start-briefing-btn',
@@ -296,6 +298,11 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
           `More dropdown missing ${moreId}`
         );
       }
+      assert.equal(
+        await page.locator('[data-testid="topbar-more-menu"] [data-testid="theme-toggle"]').count(),
+        0,
+        'Theme toggle must live inside [Aa ▾] Display Popover, not More ▾'
+      );
 
       // Filter chip shows ONLY when filter !== 'all' and dismisses cleanly
       await page.locator('[data-testid="filter-breached"]').click();
@@ -304,23 +311,31 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       await page.waitForTimeout(120);
       assert.equal(await page.locator('[data-testid="active-filter-chip"]').count(), 0);
 
-      // Theme toggle via More ▾ switches to Light and back to Graphite Dark
-      await page.locator('[data-testid="topbar-more-btn"]').click();
-      await page.locator('[data-testid="theme-toggle"]').click();
+      // Theme toggle via [Aa ▾] Display Popover switches to Light and back to Graphite Dark while staying open
+      await page.locator('[data-testid="display-menu-btn"]').click();
+      await page.waitForSelector('[data-testid="display-menu-dropdown"]', { state: 'visible' });
+      await page.locator('[data-testid="display-menu-dropdown"] [data-testid="theme-toggle"]').click();
       await page.waitForTimeout(200);
       assert.equal(
         await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-theme'),
         'light'
       );
-      await page.locator('[data-testid="topbar-more-btn"]').click();
-      await page.locator('[data-testid="theme-toggle"]').click();
+      assert.equal(
+        await page.locator('[data-testid="display-menu-dropdown"]').count(),
+        1,
+        'Display Popover must stay open during live appearance preview'
+      );
+      await page.locator('[data-testid="display-menu-dropdown"] [data-testid="theme-toggle"]').click();
       await page.waitForTimeout(200);
       assert.equal(
         await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-theme'),
         'graphite'
       );
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(120);
+      assert.equal(await page.locator('[data-testid="display-menu-dropdown"]').count(), 0);
 
-      // Glance-First (i) card: <=340px wide, 0 scrollbar collapsed, plain-English labels, <details> closed -> expands cleanly
+      // Glance-First (i) card: intrinsic readable width, 0 scrollbar collapsed, 0px viewport bleed, plain-English labels
       await page.locator('[data-testid="info-btn-elevation"]').click();
       await page.waitForSelector('[data-testid="info-panel-elevation"]', { state: 'visible' });
       const infoCollapsed = await page.locator('[data-testid="info-panel-elevation"]').evaluate((el) => {
@@ -328,6 +343,12 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         const details = el.querySelector('[data-testid="info-foldout-elevation"]');
         return {
           width: rect.width,
+          left: rect.left,
+          right: rect.right,
+          top: rect.top,
+          bottom: rect.bottom,
+          vw: window.innerWidth,
+          vh: window.innerHeight,
           scrollHeight: el.scrollHeight,
           clientHeight: el.clientHeight,
           text: el.innerText,
@@ -335,7 +356,15 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
           foldoutOpen: Boolean(details && details.open),
         };
       });
-      assert.ok(infoCollapsed.width <= 342, `Glance-First (i) must be <=340px wide, got ${infoCollapsed.width}`);
+      assert.ok(
+        infoCollapsed.width >= 340 && infoCollapsed.width <= 465,
+        `Glance-First (i) expected 340-465px width, got ${infoCollapsed.width}`
+      );
+      assert.ok(
+        infoCollapsed.left >= 10 && infoCollapsed.right <= infoCollapsed.vw - 10 &&
+          infoCollapsed.top >= 48 && infoCollapsed.bottom <= infoCollapsed.vh - 10,
+        `Glance-First (i) must stay inside viewport margins: ${JSON.stringify(infoCollapsed)}`
+      );
       assert.ok(
         infoCollapsed.scrollHeight <= infoCollapsed.clientHeight + 2,
         `Glance-First (i) must have 0 vertical scrollbar when collapsed: scrollHeight=${infoCollapsed.scrollHeight}, clientHeight=${infoCollapsed.clientHeight}`
@@ -434,20 +463,26 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       await page.keyboard.press('0');
       await page.waitForTimeout(400);
 
-      // Persistent A- / A+ Text Scale (scales both DOM chrome & 3D canvas labels with 0px TopBar overflow)
-      await page.locator('[data-testid="text-scale-group"]').waitFor({ state: 'visible' });
+      // Persistent [Aa ▾] Display Popover Text Scale (scales both DOM chrome & 3D canvas labels with 0px TopBar overflow)
+      await page.locator('[data-testid="display-menu-btn"]').waitFor({ state: 'visible' });
       assert.equal(
         await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
         '100'
       );
-      assert.equal(await page.locator('[data-testid="text-scale-reset"]').count(), 0);
       const dockFont100 = await page
         .locator('[data-testid="float-open-pulse-btn"]')
         .evaluate((el) => Number.parseFloat(window.getComputedStyle(el).fontSize));
 
+      await page.locator('[data-testid="display-menu-btn"]').click();
+      await page.waitForSelector('[data-testid="display-menu-dropdown"]', { state: 'visible' });
       await page.locator('[data-testid="text-scale-inc"]').click();
       await page.locator('[data-testid="text-scale-inc"]').click();
       await page.waitForTimeout(250);
+      assert.equal(
+        await page.locator('[data-testid="display-menu-dropdown"]').count(),
+        1,
+        'Display Popover must remain open during live scale stepping'
+      );
       assert.equal(
         await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
         '130'
@@ -476,6 +511,8 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         '130',
         'Text scale 130% must persist across reload via localStorage'
       );
+      await page.locator('[data-testid="display-menu-btn"]').click();
+      await page.waitForSelector('[data-testid="display-menu-dropdown"]', { state: 'visible' });
       await page.locator('[data-testid="text-scale-reset"]').click();
       await page.waitForTimeout(200);
       assert.equal(
@@ -483,11 +520,327 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         '100',
         'Clicking text-scale-reset must restore 100%'
       );
-      assert.equal(await page.locator('[data-testid="text-scale-reset"]').count(), 0);
+      await page.keyboard.press('Escape');
 
       assertNoLegacyBrandInText(await page.locator('body').innerText(), 'Tier 0 Cockpit');
       assert.deepEqual(collectors.apiRequests, [], 'Static Preview must never trigger /api/* requests');
-      assertZeroErrors(collectors, 'v2.0 Tier 0 Cockpit');
+      assertZeroErrors(collectors, 'v2.4 Tier 0 Cockpit');
+    } finally {
+      await context.close();
+    }
+  });
+
+  test('v2.4 Design Council G1–G5 Ergonomics Gate across 4 viewports (1280/1440/1920/2560) × S/M/L/XL', async () => {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+    const page = await context.newPage();
+    const collectors = attachPageCollectors(page);
+
+    const VIEWPORTS = [
+      { width: 1280, height: 720, minPrimaryFs: 13.0, minLeafFs: 11.0 },
+      { width: 1440, height: 900, minPrimaryFs: 13.0, minLeafFs: 11.0 },
+      { width: 1920, height: 1080, minPrimaryFs: 14.0, minLeafFs: 11.0 },
+      { width: 2560, height: 1440, minPrimaryFs: 15.0, minLeafFs: 12.0 },
+    ];
+    const SCALES = [
+      { id: 's', pct: '90' },
+      { id: 'm', pct: '100' },
+      { id: 'l', pct: '115' },
+      { id: 'xl', pct: '130' },
+    ];
+
+    try {
+      await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+      await waitForCockpitReady(page);
+
+      // 1. Matrix G1 / G1b / G1c / G3 / G4 / G5 across all 16 viewport × scale cells
+      const fontByViewportScale = {};
+      for (const vp of VIEWPORTS) {
+        await page.setViewportSize({ width: vp.width, height: vp.height });
+        await page.waitForTimeout(220);
+        fontByViewportScale[vp.width] = {};
+
+        for (const sc of SCALES) {
+          await page.locator('[data-testid="display-menu-btn"]').click();
+          await page.waitForSelector('[data-testid="display-menu-dropdown"]', { state: 'visible' });
+          const decBefore = await page.locator('[data-testid="text-scale-dec"]').boundingBox();
+          const rstBefore = await page.locator('[data-testid="text-scale-reset"]').boundingBox();
+          const incBefore = await page.locator('[data-testid="text-scale-inc"]').boundingBox();
+          assert.ok(decBefore && rstBefore && incBefore, 'Stepper controls must be visible inside Aa ▾');
+          assert.ok(
+            decBefore.x + decBefore.width <= rstBefore.x + 1 &&
+              rstBefore.x + rstBefore.width <= incBefore.x + 1,
+            `Stepper sibling border overlap at ${vp.width}x${vp.height}: ${JSON.stringify({ decBefore, rstBefore, incBefore })}`
+          );
+
+          await page.locator(`[data-testid="scale-preset-${sc.id}"]`).click();
+          await page.waitForTimeout(180);
+          assert.equal(
+            await page.locator('[data-testid="display-menu-dropdown"]').count(),
+            1,
+            'Display popover must stay open (0 cursor jump) after selecting preset'
+          );
+          await page.keyboard.press('Escape');
+          await page.waitForTimeout(240);
+
+          const cell = await page.evaluate(() => {
+            const tb = document.querySelector('[data-testid="top-strip"]');
+            const tbRect = tb.getBoundingClientRect();
+            const d1 = document.querySelector('[data-testid="drape-btn-1"]');
+            const d1Style = window.getComputedStyle(d1);
+            const tbButtons = Array.from(tb.querySelectorAll('button')).filter((b) => {
+              const s = window.getComputedStyle(b);
+              const r = b.getBoundingClientRect();
+              return s.display !== 'none' && s.visibility !== 'hidden' && r.width > 0 && r.height > 0;
+            });
+            const clippedTb = tbButtons
+              .filter((b) => {
+                const r = b.getBoundingClientRect();
+                return r.left < tbRect.left - 1 || r.right > tbRect.right + 1 || b.scrollWidth > b.clientWidth + 1;
+              })
+              .map((b) => b.innerText.trim());
+
+            const dock = document.querySelector('[data-testid="floating-stage-dock"]');
+            const dockRect = dock?.getBoundingClientRect();
+            const dockOverflow = dock ? dock.scrollWidth - dock.clientWidth : 0;
+
+            // G1b: minimum visible leaf DOM font size + inline fontSize < 11 check
+            let minLeaf = 999;
+            let inlineSmall = 0;
+            const root = document.querySelector('[data-testid="cockpit-shell"]');
+            for (const el of root.querySelectorAll('*')) {
+              const s = window.getComputedStyle(el);
+              if (s.display === 'none' || s.visibility === 'hidden' || Number.parseFloat(s.opacity) === 0) continue;
+              const r = el.getBoundingClientRect();
+              if (r.width === 0 || r.height === 0) continue;
+              if (el.style?.fontSize && Number.parseFloat(el.style.fontSize) < 11) inlineSmall += 1;
+              const hasDirectText = Array.from(el.childNodes).some(
+                (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
+              );
+              if (!hasDirectText) continue;
+              const fs = Number.parseFloat(s.fontSize);
+              if (Number.isFinite(fs) && fs < minLeaf) minLeaf = fs;
+            }
+
+            // G5: 0 colliding nameplate pairs + 0 sea-floor / dock overlaps
+            const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+            const hudBox = hud.getBoundingClientRect();
+            const labels = hud.__holoLabelRects || [];
+            const seaRects = hud.__holoSeaFloorRects || [];
+            const overlap = (a, b) =>
+              !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
+            let seaOverlaps = 0;
+            let dockOverlaps = 0;
+            const dockRel = dockRect
+              ? { x: dockRect.left - hudBox.left, y: dockRect.top - hudBox.top, w: dockRect.width, h: dockRect.height }
+              : null;
+            for (const lr of labels) {
+              for (const sr of seaRects) {
+                if (overlap(lr, sr)) seaOverlaps += 1;
+              }
+              if (dockRel && overlap(lr, dockRel)) dockOverlaps += 1;
+            }
+
+            return {
+              scale: document.querySelector('[data-testid="cockpit-shell"]')?.getAttribute('data-text-scale'),
+              tbOverflow: tb.scrollWidth - tb.clientWidth,
+              clippedTb,
+              dockOverflow,
+              drape1Fs: Number.parseFloat(d1Style.fontSize),
+              drape1Ff: d1Style.fontFamily,
+              drape1H: d1.getBoundingClientRect().height,
+              dockBtnH: document.querySelector('[data-testid="float-open-pulse-btn"]')?.getBoundingClientRect().height ?? 0,
+              minLeaf,
+              inlineSmall,
+              labelCount: labels.length,
+              labelCollisions: Number(hud.dataset.labelCollisions ?? '-1'),
+              seaOverlaps,
+              dockOverlaps,
+            };
+          });
+
+          assert.equal(cell.scale, sc.pct, `Expected data-text-scale=${sc.pct}`);
+          assert.ok(cell.tbOverflow <= 1, `G3 TopBar overflow at ${vp.width}x${vp.height} @ ${sc.id}: ${cell.tbOverflow}px`);
+          assert.deepEqual(cell.clippedTb, [], `G3/G4 Clipped TopBar items at ${vp.width}x${vp.height} @ ${sc.id}`);
+          assert.ok(cell.dockOverflow <= 1, `G3 Dock overflow at ${vp.width}x${vp.height} @ ${sc.id}: ${cell.dockOverflow}px`);
+          assert.equal(cell.inlineSmall, 0, `G1b Found inline style.fontSize < 11px at ${vp.width}x${vp.height} @ ${sc.id}`);
+          assert.equal(cell.labelCount, 16, `G5 Expected 16 placed 3D labels at ${vp.width}x${vp.height} @ ${sc.id}`);
+          assert.equal(cell.labelCollisions, 0, `G5 Nameplate collisions at ${vp.width}x${vp.height} @ ${sc.id}: ${cell.labelCollisions}`);
+          assert.equal(cell.seaOverlaps, 0, `G5 Sea-floor overlaps at ${vp.width}x${vp.height} @ ${sc.id}`);
+          assert.equal(cell.dockOverlaps, 0, `G5 Command Dock overlaps at ${vp.width}x${vp.height} @ ${sc.id}`);
+
+          fontByViewportScale[vp.width][sc.id] = cell.drape1Fs;
+
+          if (sc.id === 'm') {
+            assert.ok(
+              cell.drape1Fs >= vp.minPrimaryFs - 0.1,
+              `G1 Optical floor miss at ${vp.width}x${vp.height} @ M: got ${cell.drape1Fs}px (< ${vp.minPrimaryFs}px)`
+            );
+            assert.ok(
+              !/mono/i.test(cell.drape1Ff.split(',')[0]),
+              `G1c Primary TopBar button must use geometric sans, got ${cell.drape1Ff}`
+            );
+            assert.ok(
+              cell.minLeaf >= vp.minLeafFs - 0.1,
+              `G1b Leaf font floor miss at ${vp.width}x${vp.height} @ M: got ${cell.minLeaf}px (< ${vp.minLeafFs}px)`
+            );
+            assert.ok(cell.drape1H >= 34, `G2 TopBar hit target < 34px at ${vp.width}x${vp.height} @ M: ${cell.drape1H}px`);
+            assert.ok(cell.dockBtnH >= 38, `G2 Dock hit target < 38px at ${vp.width}x${vp.height} @ M: ${cell.dockBtnH}px`);
+          }
+        }
+      }
+
+      // G1c: TopBar font strictly increases M < L < XL on 1920 & 2560
+      for (const w of [1920, 2560]) {
+        assert.ok(
+          fontByViewportScale[w].m < fontByViewportScale[w].l &&
+            fontByViewportScale[w].l < fontByViewportScale[w].xl,
+          `G1c TopBar font must strictly scale M < L < XL at ${w}px: ${JSON.stringify(fontByViewportScale[w])}`
+        );
+      }
+
+      // 2. G2 / G3b / G4: Menu row height, Zero-truncation edge-safe Hover Reticles (west & east), InfoPopover from Dock & PeakGlanceCard, TraceDeck lineHeight
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.locator('[data-testid="display-menu-btn"]').click();
+      await page.locator('[data-testid="scale-preset-m"]').click();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(250);
+
+      await page.locator('[data-testid="topbar-menu-btn"]').click();
+      await page.waitForSelector('[data-testid="topbar-menu-dropdown"]', { state: 'visible' });
+      const menuCheck = await page.locator('[data-testid="topbar-menu-dropdown"]').evaluate((menu) => {
+        const rows = Array.from(menu.querySelectorAll('[role="menuitem"]'));
+        const minRowH = Math.min(...rows.map((r) => r.getBoundingClientRect().height));
+        const truncRows = rows.filter((r) => r.scrollWidth > r.clientWidth + 1).length;
+        const mBox = menu.getBoundingClientRect();
+        return { minRowH, truncRows, offViewport: mBox.right > window.innerWidth || mBox.bottom > window.innerHeight };
+      });
+      assert.ok(menuCheck.minRowH >= 36, `G2 Menu row height < 36px: ${menuCheck.minRowH}px`);
+      assert.equal(menuCheck.truncRows, 0, 'G4 Menu rows must not truncate');
+      assert.equal(menuCheck.offViewport, false, 'G3b Menu dropdown must stay inside viewport');
+      await page.keyboard.press('Escape');
+
+      // Hover Reticles: west (acme-public-sdk) + east (studio-audio-synth) -> 0 truncation, 0px bleed
+      for (const repoId of ['acme-public-sdk', 'studio-audio-synth']) {
+        const pt = await page.evaluate((id) => {
+          const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+          const box = hud.getBoundingClientRect();
+          const r = (hud.__holoLabelRects || []).find((x) => x.repoId === id);
+          return r ? { x: box.left + r.x + r.w * 0.5, y: box.top + r.y + r.h * 0.5 } : null;
+        }, repoId);
+        assert.ok(pt, `Missing __holoLabelRects entry for ${repoId}`);
+        await page.mouse.move(pt.x, pt.y, { steps: 4 });
+        await page.waitForSelector('[data-testid="hud-reticle"]', { state: 'visible', timeout: 5000 });
+        const ret = await page.locator('[data-testid="hud-reticle"]').evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const l1 = el.querySelector('.reticle-l1');
+          const l2 = el.querySelector('.reticle-l2');
+          return {
+            left: r.left,
+            right: r.right,
+            top: r.top,
+            bottom: r.bottom,
+            vw: window.innerWidth,
+            vh: window.innerHeight,
+            l1Overflow: l1 ? l1.scrollWidth - l1.clientWidth : 0,
+            l2Overflow: l2 ? l2.scrollWidth - l2.clientWidth : 0,
+          };
+        });
+        assert.ok(
+          ret.left >= 4 && ret.right <= ret.vw - 4 && ret.top >= 48 && ret.bottom <= ret.vh - 4,
+          `G3b Hover reticle bleed on ${repoId}: ${JSON.stringify(ret)}`
+        );
+        assert.ok(
+          ret.l1Overflow <= 1 && ret.l2Overflow <= 1,
+          `G4 Hover reticle truncated on ${repoId}: ${JSON.stringify(ret)}`
+        );
+      }
+      await page.mouse.move(10, 120);
+
+      // PeakGlanceCard Family-C hit target + InfoPopover zero-bleed from PeakGlanceCard
+      await page.locator('[data-testid="topbar-alerts-btn"]').click();
+      await page.locator('[data-testid="repo-card-acme-qa-gate"]').click();
+      await page.locator('[data-testid="rail-collapse-btn"]').click();
+      await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible' });
+      const famCH = await page.locator('[data-testid="peak-glance-close"]').boundingBox();
+      assert.ok(famCH && famCH.height >= 28, `G2 Family-C hit target < 28px: ${famCH?.height}px`);
+      await page.locator('[data-testid="peak-glance-card"] [data-testid="info-btn-plinths"]').click();
+      await page.waitForSelector('[data-testid="info-panel-plinths"]', { state: 'visible' });
+      const glanceInfo = await page.locator('[data-testid="info-panel-plinths"]').evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: window.innerWidth, vh: window.innerHeight };
+      });
+      assert.ok(
+        glanceInfo.left >= 8 && glanceInfo.right <= glanceInfo.vw - 8 && glanceInfo.top >= 48 && glanceInfo.bottom <= glanceInfo.vh - 8,
+        `G3b InfoPopover bleed from PeakGlanceCard: ${JSON.stringify(glanceInfo)}`
+      );
+      await page.keyboard.press('Escape');
+      await page.locator('[data-testid="peak-glance-close"]').click();
+
+      // TraceDeck lineHeight >= 1.15 * fontSize
+      await page.keyboard.press('6');
+      await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
+      const deckLh = await page.locator('[data-testid="trace-deck"]').evaluate((el) => {
+        const cs = window.getComputedStyle(el);
+        const fs = Number.parseFloat(cs.fontSize);
+        const lh = Number.parseFloat(cs.lineHeight);
+        return { fs, lh, ratio: fs > 0 ? lh / fs : 0 };
+      });
+      assert.ok(deckLh.ratio >= 1.15, `G3b TraceDeck line-height ratio < 1.15: ${JSON.stringify(deckLh)}`);
+      await page.locator('[data-testid="trace-exit-btn"]').click();
+
+      // 3. G2 / G3b / G5: Extreme squeeze test at 1280x720 @ XL with Radar rail + Pulse open (?panels=all)
+      await page.setViewportSize({ width: 1280, height: 720 });
+      await page.goto('about:blank');
+      await page.goto(`${preview.url}/#/demo?panels=all`, { waitUntil: 'networkidle' });
+      await waitForCockpitReady(page);
+      await page.waitForSelector('[data-testid="microscope-rail"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="timeline-day-1"]', { state: 'visible', timeout: 5000 });
+      await page.locator('[data-testid="display-menu-btn"]').click();
+      await page.locator('[data-testid="scale-preset-xl"]').click();
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(350);
+
+      const squeeze = await page.evaluate(() => {
+        const stage = document.querySelector('[data-testid="holo-stage"]').getBoundingClientRect();
+        const rail = document.querySelector('[data-testid="microscope-rail"]').getBoundingClientRect();
+        const riverHdr = document.querySelector('.river-header');
+        const closeRiver = document.querySelector('[data-testid="close-pulse-dock-btn"]').getBoundingClientRect();
+        const scrub = document.querySelector('[data-testid="timeline-scrubber"]');
+        const day1 = document.querySelector('[data-testid="timeline-day-1"]').getBoundingClientRect();
+        const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+        const labels = hud.__holoLabelRects || [];
+        const clippedLabels = labels.filter((l) => l.x + l.w > stage.width + 1).length;
+        return {
+          stageRight: stage.right,
+          railLeft: rail.left,
+          riverHdrOverflow: riverHdr.scrollWidth - riverHdr.clientWidth,
+          closeRiverRight: closeRiver.right,
+          scrubOverflow: scrub.scrollWidth - scrub.clientWidth,
+          day1H: day1.height,
+          labelCollisions: Number(hud.dataset.labelCollisions ?? '-1'),
+          clippedLabels,
+        };
+      });
+      assert.ok(
+        squeeze.stageRight <= squeeze.railLeft + 1,
+        `G3b 3D stage bleeds behind right rail at 1280x720 @ XL: stageRight=${squeeze.stageRight}, railLeft=${squeeze.railLeft}`
+      );
+      assert.ok(
+        squeeze.closeRiverRight <= squeeze.railLeft + 1 && squeeze.riverHdrOverflow <= 1,
+        `G3b River Header Family-C controls clipped at 1280x720 @ XL: ${JSON.stringify(squeeze)}`
+      );
+      assert.ok(squeeze.scrubOverflow <= 1, `G3b TimelineScrubber overflow at 1280x720 @ XL: ${squeeze.scrubOverflow}px`);
+      assert.ok(squeeze.day1H >= 26, `G2 Timeline day pill < 26px at 1280x720 @ XL: ${squeeze.day1H}px`);
+      assert.equal(squeeze.labelCollisions, 0, `G5 Nameplate collisions at 1280x720 @ XL ?panels=all`);
+      assert.equal(squeeze.clippedLabels, 0, `G5 Clipped 3D labels at 1280x720 @ XL ?panels=all`);
+
+      // Reset scale cleanly back to 100%
+      await page.locator('[data-testid="display-menu-btn"]').click();
+      await page.locator('[data-testid="scale-preset-m"]').click();
+      await page.keyboard.press('Escape');
+
+      assert.deepEqual(collectors.apiRequests, [], 'G1–G5 static audit must make zero /api/* calls');
+      assertZeroErrors(collectors, 'v2.4 Design Council G1–G5 Gate');
     } finally {
       await context.close();
     }

@@ -135,7 +135,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Every repo keeps the exact same spot on the map, so you recognize what moved before reading a single label.',
     glanceTry:
-      'Press 3 (Factory Zones) to color each zone, or use More ▾ -> Filter to dim other areas without moving any hills.',
+      'Press 3 (Zones) to color each zone, or use More ▾ -> Filter to dim other areas without moving any hills.',
     whatYouSee:
       'A glowing glass meridian at X = 0 divides the Acme Software Factory into West Production (Product Offering outer ridge + Production Line inner spine) and East Exploration (R&D Lab inner frontier + Creative Space outer ridge), with subtle floor lines at X = ±3.0.',
     whyItMatters:
@@ -175,20 +175,20 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Pre-attentive color contrast — one glance separates normal churn from genuine emergencies.',
     glanceWhat:
-      'Keys 1–4 repaint the same map instantly: 1 Health, 2 Volume, 3 Factory Zones, 4 Similar Code.',
+      'Keys 1–4 repaint the same map instantly: 1 Health, 2 Volume, 3 Zones, 4 Similar.',
     glanceWhy:
       'Red only fires when an alert is tripped — high volume stays warm amber so real alerts stand out immediately.',
     glanceTry:
-      'Tap keys 1, 2, 3, and 4 in order to compare health, volume, factory zones, and similar code without moving the camera.',
+      'Tap keys 1, 2, 3, and 4 in order to compare health, volume, zones, and similar code without moving the camera.',
     whatYouSee:
-      'Keys 1–4 repaint the exact same 3D topography instantaneously without moving the camera: 1 Health, 2 Volume, 3 Factory Zones, and 4 Similar Code.',
+      'Keys 1–4 repaint the exact same 3D topography instantaneously without moving the camera: 1 Health, 2 Volume, 3 Zones, and 4 Similar.',
     whyItMatters:
       'Most dashboards cry wolf with red badges everywhere. In HoloTopo, Sacred Red (#e5484d) is strictly earned: it ONLY fires on real guardrail breaches, active lease faults, or OTLP ERROR spans. High churn stays warm amber until a rule actually breaks.',
     howToTraceOrUse: [
       'Key 1 (Health): Default health & alert view — emerald/indigo valleys, warm ochre buildup, Sacred Red strictly on breaches/faults.',
       'Key 2 (Volume): Basalt -> brass -> alabaster gold showing uncommitted files, extra branches, and worktrees.',
-      'Key 3 (Factory Zones): Differentiates Product Offering (emerald-teal), Production Line (cyan), R&D Lab (indigo), and Creative Space (amethyst).',
-      'Key 4 (Similar Code): Paints structural TF-IDF kinship clusters across the terrain.',
+      'Key 3 (Zones): Differentiates Product Offering (emerald-teal), Production Line (cyan), R&D Lab (indigo), and Creative Space (amethyst).',
+      'Key 4 (Similar): Paints structural TF-IDF kinship clusters across the terrain.',
     ],
     baseConfig: [
       { key: 'Sacred Red (#e5484d)', defaultVal: 'breach | fault | OTLP ERR', note: 'Never triggered by dirty files alone' },
@@ -268,7 +268,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Catches overlapping forks automatically (like rnd-telemetry-v2 sharing 78% of its code with acme-telemetry-bus).',
     glanceTry:
-      'Press 4 (Similar Code) and 5 (Links) together to see which repositories share code across the workspace.',
+      'Press 4 (Similar) and 5 (Links) together to see which repositories share code across the workspace.',
     whatYouSee:
       'Pressing 5 (Links) — or selecting a repo — spans glowing 3D curved ribbons between related peaks across the landscape.',
     whyItMatters:

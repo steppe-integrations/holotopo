@@ -75,6 +75,40 @@ export interface ScreenRect {
   y1: number;
 }
 
+export interface UiObstacleRect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface LabelSolverItem {
+  id: string;
+  anchorX: number;
+  anchorY: number;
+  w: number;
+  h: number;
+  priority: 1 | 2 | 3;
+  depthZ: number;
+  plinthRect?: ScreenRect | null;
+}
+
+export interface SolvedLabelBox {
+  id: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  rect: ScreenRect;
+  priority: 1 | 2 | 3;
+  shiftedPx: number;
+}
+
+export interface NameplateLayoutResult {
+  boxes: Map<string, SolvedLabelBox>;
+  residualOverlapPairs: number;
+}
+
 export type PileKind = 'worktrees' | 'dirty' | 'unpushed' | 'milestones' | 'crew';
 
 export interface HitTarget {
@@ -293,6 +327,339 @@ export function rectContains(r: ScreenRect, x: number, y: number): boolean {
 
 export function rectsOverlap(a: ScreenRect, b: ScreenRect, pad = 0): boolean {
   return a.x0 < b.x1 + pad && a.x1 > b.x0 - pad && a.y0 < b.y1 + pad && a.y1 > b.y0 - pad;
+}
+
+export function rectOverlapArea(a: ScreenRect, b: ScreenRect, pad = 0): number {
+  const ix = Math.max(0, Math.min(a.x1 + pad, b.x1) - Math.max(a.x0 - pad, b.x0));
+  const iy = Math.max(0, Math.min(a.y1 + pad, b.y1) - Math.max(a.y0 - pad, b.y0));
+  return ix * iy;
+}
+
+export function solveNameplateLayout(
+  items: LabelSolverItem[],
+  W: number,
+  H: number,
+  topSafe: number,
+  bottomSafe: number,
+  hardObstacles: ScreenRect[],
+  effScale: number
+): NameplateLayoutResult {
+  const edgePad = 8;
+  const labelPad = 3;
+  const obsPad = 4;
+  const eff = Math.max(0.85, effScale);
+  const clampedBottom = Math.max(topSafe + 40, Math.min(bottomSafe, H - edgePad));
+
+  // Placement priority: Critical (3) -> Elevated (2) -> Calm (1), front-to-back (depthZ desc)
+  const ordered = [...items].sort(
+    (a, b) => b.priority - a.priority || b.depthZ - a.depthZ || a.id.localeCompare(b.id)
+  );
+
+  interface WorkingBox {
+    item: LabelSolverItem;
+    x: number;
+    y: number;
+    w: number;
+    h: number;
+    rect: ScreenRect;
+  }
+
+  const placed: WorkingBox[] = [];
+  const gapY = Math.round(10 * Math.max(1, eff * 0.9));
+  const sideGap = Math.round(10 * Math.max(1, eff * 0.9));
+
+  const clampBox = (x: number, y: number, w: number, h: number): { x: number; y: number } => {
+    const maxX = Math.max(edgePad, W - edgePad - w);
+    const maxY = Math.max(topSafe, clampedBottom - h);
+    return {
+      x: clamp(x, edgePad, maxX),
+      y: clamp(y, topSafe, maxY),
+    };
+  };
+
+  // Phase 1: 16-candidate 2-ring + horizontal-slide greedy placement
+  for (let i = 0; i < ordered.length; i++) {
+    const it = ordered[i];
+    const ax = it.anchorX;
+    const ay = it.anchorY;
+    const w = it.w;
+    const h = it.h;
+    const ring2Y = h + Math.round(12 * Math.max(1, eff * 0.9));
+    const farX = Math.round(w * 0.55 + 14);
+    const idealCx = ax;
+    const idealCy = ay - h * 0.5 - gapY;
+
+    const candidates: Array<[number, number]> = [
+      [ax - w * 0.5, ay - h - gapY], // 1. center-above
+      [ax - w * 0.5, ay - h - gapY - ring2Y], // 2. high-above
+      [ax - w - sideGap, ay - h - gapY], // 3. left-above
+      [ax + sideGap, ay - h - gapY], // 4. right-above
+      [ax - w * 0.82, ay - h - gapY - Math.round(h * 0.55)], // 5. slight-left-above
+      [ax - w * 0.18, ay - h - gapY - Math.round(h * 0.55)], // 6. slight-right-above
+      [ax - w - sideGap, ay - h - gapY - ring2Y], // 7. high-left-above
+      [ax + sideGap, ay - h - gapY - ring2Y], // 8. high-right-above
+      [ax - w - farX, ay - h * 0.85], // 9. far-left-above
+      [ax + farX, ay - h * 0.85], // 10. far-right-above
+      [ax - w - sideGap - 4, ay - h * 0.3], // 11. left-shoulder
+      [ax + sideGap + 4, ay - h * 0.3], // 12. right-shoulder
+      [ax - w - sideGap, ay + Math.round(14 * eff)], // 13. low-left
+      [ax + sideGap, ay + Math.round(14 * eff)], // 14. low-right
+      [ax - w * 0.5, ay + Math.round(28 * eff)], // 15. center-below
+      [ax - w * 0.5, ay - h - gapY - Math.round(ring2Y * 1.95)], // 16. high-center-above
+    ];
+
+    const maxX = Math.max(edgePad, W - edgePad - w);
+    const maxY = Math.max(topSafe, clampedBottom - h);
+
+    let bestX = clamp(candidates[0][0], edgePad, maxX);
+    let bestY = clamp(candidates[0][1], topSafe, maxY);
+    let bestCost = Infinity;
+
+    for (let c = 0; c < candidates.length; c++) {
+      const [rawX, rawY] = candidates[c];
+      const outLeft = Math.max(0, edgePad - rawX);
+      const outRight = Math.max(0, rawX - maxX);
+      const outTop = Math.max(0, topSafe - rawY);
+      const outBottom = Math.max(0, rawY - maxY);
+      const edgeOut = outLeft + outRight + outTop + outBottom;
+
+      const cx = clamp(rawX, edgePad, maxX);
+      const cy = clamp(rawY, topSafe, maxY);
+      const cand: ScreenRect = { x0: cx, y0: cy, x1: cx + w, y1: cy + h };
+
+      let labelOverlap = 0;
+      for (let j = 0; j < placed.length; j++) {
+        labelOverlap += rectOverlapArea(cand, placed[j].rect, labelPad);
+      }
+
+      let obstacleOverlap = 0;
+      for (let j = 0; j < hardObstacles.length; j++) {
+        obstacleOverlap += rectOverlapArea(cand, hardObstacles[j], obsPad);
+      }
+
+      let plinthOverlap = 0;
+      for (let j = 0; j < ordered.length; j++) {
+        if (j === i) continue;
+        const pr = ordered[j].plinthRect;
+        if (pr) {
+          plinthOverlap += rectOverlapArea(cand, pr, 0);
+        }
+      }
+
+      const dist = Math.hypot(cx + w * 0.5 - idealCx, cy + h * 0.5 - idealCy);
+      const cost =
+        labelOverlap * 1200 +
+        obstacleOverlap * 900 +
+        edgeOut * 1500 +
+        plinthOverlap * 120 +
+        dist * 0.45;
+
+      if (cost < bestCost) {
+        bestCost = cost;
+        bestX = cx;
+        bestY = cy;
+      }
+    }
+
+    placed.push({
+      item: it,
+      x: bestX,
+      y: bestY,
+      w,
+      h,
+      rect: { x0: bestX, y0: bestY, x1: bestX + w, y1: bestY + h },
+    });
+  }
+
+  const syncBox = (b: WorkingBox) => {
+    const c = clampBox(b.x, b.y, b.w, b.h);
+    b.x = c.x;
+    b.y = c.y;
+    b.rect = { x0: c.x, y0: c.y, x1: c.x + b.w, y1: c.y + b.h };
+  };
+
+  const pushClearOfObstacles = (b: WorkingBox) => {
+    for (let k = 0; k < hardObstacles.length; k++) {
+      const obs = hardObstacles[k];
+      if (!rectsOverlap(b.rect, obs, obsPad)) continue;
+
+      const moves: Array<{ x: number; y: number; cost: number }> = [];
+      const candUpY = obs.y0 - obsPad - b.h;
+      if (candUpY >= topSafe) {
+        moves.push({ x: b.x, y: candUpY, cost: Math.abs(b.y - candUpY) });
+      }
+      const candLeftX = obs.x0 - obsPad - b.w;
+      if (candLeftX >= edgePad) {
+        moves.push({ x: candLeftX, y: b.y, cost: Math.abs(b.x - candLeftX) });
+      }
+      const candRightX = obs.x1 + obsPad;
+      if (candRightX + b.w <= W - edgePad) {
+        moves.push({ x: candRightX, y: b.y, cost: Math.abs(candRightX - b.x) });
+      }
+      const candDownY = obs.y1 + obsPad;
+      if (candDownY + b.h <= clampedBottom) {
+        moves.push({ x: b.x, y: candDownY, cost: Math.abs(candDownY - b.y) + 12 });
+      }
+
+      if (moves.length > 0) {
+        moves.sort((a, m) => a.cost - m.cost);
+        b.x = moves[0].x;
+        b.y = moves[0].y;
+        syncBox(b);
+      }
+    }
+  };
+
+  // Phase 2: Bounded pairwise separation relaxation (4 primary passes + up to 4 convergence passes)
+  for (let pass = 0; pass < 8; pass++) {
+    let anyOverlap = false;
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        const ox = Math.min(a.rect.x1 + labelPad - b.rect.x0, b.rect.x1 + labelPad - a.rect.x0);
+        const oy = Math.min(a.rect.y1 + labelPad - b.rect.y0, b.rect.y1 + labelPad - a.rect.y0);
+        if (ox <= 0 || oy <= 0) continue;
+        anyOverlap = true;
+
+        const wA = a.item.priority === 3 ? 0.22 : a.item.priority === 2 ? 0.52 : 0.88;
+        const wB = b.item.priority === 3 ? 0.22 : b.item.priority === 2 ? 0.52 : 0.88;
+        const sumW = wA + wB;
+        const fA = wA / sumW;
+        const fB = wB / sumW;
+
+        const acx = a.x + a.w * 0.5;
+        const bcx = b.x + b.w * 0.5;
+        const acy = a.y + a.h * 0.5;
+        const bcy = b.y + b.h * 0.5;
+
+        const canPushX =
+          (acx <= bcx ? a.x > edgePad + 4 || b.x + b.w < W - edgePad - 4 : b.x > edgePad + 4 || a.x + a.w < W - edgePad - 4);
+        const canPushY =
+          (acy <= bcy ? a.y > topSafe + 4 || b.y + b.h < clampedBottom - 4 : b.y > topSafe + 4 || a.y + a.h < clampedBottom - 4);
+
+        const pushHorizontal = (ox < oy * 1.1 && canPushX) || !canPushY;
+        if (pushHorizontal) {
+          const push = ox + 0.8;
+          const dir = acx <= bcx ? -1 : 1;
+          a.x += dir * push * fA;
+          b.x -= dir * push * fB;
+        } else {
+          const push = oy + 0.8;
+          const dir = acy <= bcy ? -1 : 1;
+          a.y += dir * push * fA;
+          b.y -= dir * push * fB;
+        }
+        syncBox(a);
+        syncBox(b);
+      }
+    }
+    for (let i = 0; i < placed.length; i++) {
+      pushClearOfObstacles(placed[i]);
+    }
+    if (!anyOverlap && pass >= 3) break;
+  }
+
+  // Phase 3: Deterministic zero-collision fallback slot search for any cramped-viewport residual pair
+  for (let sweep = 0; sweep < 3; sweep++) {
+    let fixedAny = false;
+    for (let i = 0; i < placed.length; i++) {
+      for (let j = i + 1; j < placed.length; j++) {
+        const a = placed[i];
+        const b = placed[j];
+        if (!rectsOverlap(a.rect, b.rect, 0.5)) continue;
+        // Relocate the lower-priority (later) box into the nearest clean open slot
+        const moverIdx = a.item.priority < b.item.priority ? i : j;
+        const mover = placed[moverIdx];
+        const maxX = Math.max(edgePad, W - edgePad - mover.w);
+        const maxY = Math.max(topSafe, clampedBottom - mover.h);
+        const stepX = Math.max(18, Math.round(mover.w * 0.25));
+        const stepY = Math.max(16, Math.round(mover.h * 0.85));
+
+        let foundX = mover.x;
+        let foundY = mover.y;
+        let bestDist = Infinity;
+
+        for (let ring = 1; ring <= 10; ring++) {
+          for (let dy = -ring; dy <= ring; dy++) {
+            for (let dx = -ring; dx <= ring; dx++) {
+              if (Math.abs(dx) !== ring && Math.abs(dy) !== ring) continue;
+              const cx = clamp(mover.item.anchorX - mover.w * 0.5 + dx * stepX, edgePad, maxX);
+              const cy = clamp(mover.item.anchorY - mover.h - gapY + dy * stepY, topSafe, maxY);
+              const cand: ScreenRect = { x0: cx, y0: cy, x1: cx + mover.w, y1: cy + mover.h };
+
+              let blocked = false;
+              for (let k = 0; k < placed.length; k++) {
+                if (k === moverIdx) continue;
+                if (rectsOverlap(cand, placed[k].rect, labelPad)) {
+                  blocked = true;
+                  break;
+                }
+              }
+              if (blocked) continue;
+              for (let k = 0; k < hardObstacles.length; k++) {
+                if (rectsOverlap(cand, hardObstacles[k], obsPad)) {
+                  blocked = true;
+                  break;
+                }
+              }
+              if (blocked) continue;
+
+              const d = Math.hypot(cx + mover.w * 0.5 - mover.item.anchorX, cy + mover.h * 0.5 - mover.item.anchorY);
+              if (d < bestDist) {
+                bestDist = d;
+                foundX = cx;
+                foundY = cy;
+              }
+            }
+          }
+          if (bestDist < Infinity) break;
+        }
+
+        if (bestDist < Infinity) {
+          mover.x = foundX;
+          mover.y = foundY;
+          syncBox(mover);
+          fixedAny = true;
+        }
+      }
+    }
+    if (!fixedAny) break;
+  }
+
+  let residualOverlapPairs = 0;
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      if (rectOverlapArea(placed[i].rect, placed[j].rect, 0) > 0) {
+        residualOverlapPairs += 1;
+      }
+    }
+  }
+
+  const boxes = new Map<string, SolvedLabelBox>();
+  for (let i = 0; i < placed.length; i++) {
+    const b = placed[i];
+    const idealX = b.item.anchorX - b.w * 0.5;
+    const idealY = b.item.anchorY - b.h - gapY;
+    const shiftedPx = Math.hypot(b.x - idealX, b.y - idealY);
+    boxes.set(b.item.id, {
+      id: b.item.id,
+      x: Math.round(b.x),
+      y: Math.round(b.y),
+      w: b.w,
+      h: b.h,
+      rect: {
+        x0: Math.round(b.x),
+        y0: Math.round(b.y),
+        x1: Math.round(b.x) + b.w,
+        y1: Math.round(b.y) + b.h,
+      },
+      priority: b.item.priority,
+      shiftedPx,
+    });
+  }
+
+  return { boxes, residualOverlapPairs };
 }
 
 export interface BoxColors {

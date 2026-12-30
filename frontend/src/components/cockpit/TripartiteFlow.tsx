@@ -204,7 +204,7 @@ export function TripartiteFlow({
             <span className="pill pill-cyan">leader: {progressFeed.leader}</span>
           )}
         </div>
-        <span className="muted mono" style={{ fontSize: 9.5, whiteSpace: 'nowrap' }}>
+        <span className="muted txt-xs" style={{ whiteSpace: 'nowrap' }}>
           Hover to trace · Click repo to fly 3D camera
         </span>
       </div>
@@ -603,10 +603,10 @@ export function WorkstreamsPanel({
               className={`ws-card ${sec.isOrphanBlocked ? 'is-orphan' : ''}`}
             >
               <div className="row-between" style={{ gap: 6 }}>
-                <strong style={{ fontSize: 11.5 }}>{sec.title}</strong>
+                <strong className="txt-md">{sec.title}</strong>
                 <div className="chip-row" style={{ flexShrink: 0 }}>
                   {sec.isOrphanBlocked && <span className="pill flow-orphan-chip">ORPHAN BLK</span>}
-                  <span className="mono" style={{ fontWeight: 700, fontSize: 10.5 }}>
+                  <span className="mono txt-sm fw-bold">
                     {sec.done}/{sec.total} ({sec.pct}%)
                   </span>
                 </div>
@@ -620,7 +620,7 @@ export function WorkstreamsPanel({
               </div>
 
               <div className="row-between small">
-                <span className="muted" style={{ fontSize: 10 }}>
+                <span className="muted txt-xs">
                   {sec.assignedAgents.length > 0
                     ? `Crew: ${sec.assignedAgents.slice(0, 3).join(', ')}`
                     : 'No assigned crew'}

@@ -58,7 +58,7 @@ const DEMO_LOCK_BANNER =
   '3 AM LOCK (DEMO PREVIEW) — Read-only replay mode; in live local mode the backend enforces HTTP 423 Locked on every mutation.';
 
 const TEXT_SCALE_KEY = 'holotopo-text-scale-v1';
-const TEXT_SCALE_STEPS = [0.9, 1.0, 1.15, 1.3, 1.5] as const;
+const TEXT_SCALE_STEPS = [0.9, 1.0, 1.15, 1.3] as const;
 
 function readInitialTextScale(): number {
   if (typeof window === 'undefined') return 1.0;
@@ -67,6 +67,7 @@ function readInitialTextScale(): number {
     if (!raw) return 1.0;
     const parsed = Number.parseFloat(raw);
     if (!Number.isFinite(parsed)) return 1.0;
+    if (parsed >= 1.4) return 1.3; // Migrate legacy 1.5 cleanly to XL (1.3)
     let nearest: number = TEXT_SCALE_STEPS[1];
     let bestDist = Number.POSITIVE_INFINITY;
     for (const step of TEXT_SCALE_STEPS) {
@@ -1117,7 +1118,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   return (
     <div
       className={`cockpit-shell ${showStatusStrip ? 'has-status-strip' : ''}`}
-      style={{ '--ui-scale': String(textScale) } as React.CSSProperties}
+      style={{ '--user-scale': String(textScale) } as React.CSSProperties}
       data-surface="cockpit"
       data-theme={theme}
       data-mode={effectiveMode}
@@ -1162,6 +1163,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         onTakeSnapshot={() => void handleTakeSnapshot()}
         onResetSandbox={() => void handleResetSandbox()}
         onCancelReset={() => setConfirmReset(false)}
+        onSetTextScale={setTextScale}
         onDecreaseTextScale={handleDecreaseTextScale}
         onIncreaseTextScale={handleIncreaseTextScale}
         onResetTextScale={handleResetTextScale}

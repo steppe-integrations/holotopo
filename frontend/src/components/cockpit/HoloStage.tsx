@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { HoloTerrainEngine } from '../../engine/holoTerrainEngine';
 import type { ReticleState } from '../../engine/holoTerrainEngine';
 import type { PileKind } from '../../engine/terrainMath';
@@ -167,8 +167,10 @@ export function HoloStage({
   onJumpLatestDay,
   onNavigate,
 }: HoloStageProps) {
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const hudRef = useRef<HTMLCanvasElement | null>(null);
+  const reticleRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<HoloTerrainEngine | null>(null);
 
   const [reticle, setReticle] = useState<ReticleState>({
@@ -177,6 +179,10 @@ export function HoloStage({
     y: 0,
     l1: '',
     l2: '',
+  });
+  const [reticlePos, setReticlePos] = useState<{ left: number; top: number }>({
+    left: 12,
+    top: 12,
   });
 
   const onSelectRef = useRef(onSelectRepo);
@@ -198,6 +204,33 @@ export function HoloStage({
     selectedRepo !== null &&
     traceTier === 'ambient';
 
+  const syncUiObstacles = useCallback(() => {
+    const stageEl = stageRef.current;
+    const hudEl = hudRef.current;
+    const engine = engineRef.current;
+    if (!stageEl || !hudEl || !engine) return;
+
+    const hudRect = hudEl.getBoundingClientRect();
+    if (hudRect.width <= 0 || hudRect.height <= 0) return;
+
+    const nodes = stageEl.querySelectorAll<HTMLElement>(
+      '.stage-floating-dock, .peak-glance-card, .trace-ribbon, .stage-timeshift-banner, .active-filter-chip'
+    );
+    const rects: Array<{ x: number; y: number; w: number; h: number }> = [];
+    const pad = 4;
+    nodes.forEach((el) => {
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return;
+      rects.push({
+        x: Math.max(0, r.left - hudRect.left - pad),
+        y: Math.max(0, r.top - hudRect.top - pad),
+        w: r.width + pad * 2,
+        h: r.height + pad * 2,
+      });
+    });
+    engine.setUiObstacles(rects);
+  }, []);
+
   useEffect(() => {
     const glCanvas = glRef.current;
     const hudCanvas = hudRef.current;
@@ -218,17 +251,46 @@ export function HoloStage({
       resetCamera: () => engine.resetCamera(),
       setHoverBeaconRepoId: (repoId) => engine.setHoverBeaconRepoId(repoId),
     };
+    window.requestAnimationFrame(() => syncUiObstacles());
 
     return () => {
       stageHandleRef.current = null;
       engine.destroy();
       engineRef.current = null;
     };
-  }, [stageHandleRef]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [stageHandleRef, syncUiObstacles]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     engineRef.current?.setTextScale(textScale);
-  }, [textScale]);
+    window.requestAnimationFrame(() => syncUiObstacles());
+  }, [textScale, syncUiObstacles]);
+
+  // Keep 3D collision solver synced with live DOM floating obstacles
+  useLayoutEffect(() => {
+    syncUiObstacles();
+    const stageEl = stageRef.current;
+    if (!stageEl || typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(() => syncUiObstacles());
+    ro.observe(stageEl);
+    stageEl
+      .querySelectorAll<HTMLElement>(
+        '.stage-floating-dock, .peak-glance-card, .trace-ribbon, .stage-timeshift-banner, .active-filter-chip'
+      )
+      .forEach((el) => ro.observe(el));
+    return () => ro.disconnect();
+  }, [
+    syncUiObstacles,
+    online,
+    obsMode,
+    showPulse,
+    showRail,
+    traceTier,
+    inspectTier,
+    selectedRepo?.id,
+    filterMode,
+    isLatestDemoDay,
+    textScale,
+  ]);
 
   useEffect(() => {
     if (!engineRef.current || !state) return;
@@ -272,6 +334,30 @@ export function HoloStage({
     theme,
   ]);
 
+  // Edge-safe, zero-truncation reticle placement using real measured DOM offsetWidth/offsetHeight
+  useLayoutEffect(() => {
+    if (!reticle.visible || !stageRef.current || !reticleRef.current) return;
+    const stageW = stageRef.current.clientWidth;
+    const stageH = stageRef.current.clientHeight;
+    const rw = reticleRef.current.offsetWidth;
+    const rh = reticleRef.current.offsetHeight;
+    const margin = 12;
+
+    let left = reticle.x + 16;
+    if (left + rw > stageW - margin) {
+      left = reticle.x - rw - 16;
+    }
+    left = Math.max(margin, Math.min(Math.max(margin, stageW - rw - margin), left));
+
+    let top = reticle.y - rh - 14;
+    if (top < margin) {
+      top = reticle.y + 18;
+    }
+    top = Math.max(margin, Math.min(Math.max(margin, stageH - rh - margin), top));
+
+    setReticlePos({ left: Math.round(left), top: Math.round(top) });
+  }, [reticle, textScale]);
+
   const safeIdx =
     traceHops.length > 0 ? Math.max(0, Math.min(traceHops.length - 1, traceStepIndex)) : 0;
   const activeHop = traceHops[safeIdx] ?? null;
@@ -283,6 +369,7 @@ export function HoloStage({
 
   return (
     <div
+      ref={stageRef}
       className="holo-stage"
       data-testid="holo-stage"
       onContextMenu={(e) => e.preventDefault()}
@@ -341,7 +428,7 @@ export function HoloStage({
       {/* Removable active filter chip (ONLY shown when filterMode !== 'all') */}
       {online && !obsMode && !traceTheatreOpen && filterMode !== 'all' && (
         <div className="active-filter-chip" data-testid="active-filter-chip">
-          <span className="mono">Filter: {FILTER_LABELS[filterMode]}</span>
+          <span>Filter: {FILTER_LABELS[filterMode]}</span>
           <button
             type="button"
             className="ui-fam-c ui-fam-c-close"
@@ -361,7 +448,7 @@ export function HoloStage({
           data-testid="timeshift-anchor"
           role="status"
         >
-          <span className="timeshift-tag mono">
+          <span className="timeshift-tag">
             <RewindIcon />
             <span>REWOUND</span>
           </span>
@@ -455,11 +542,11 @@ export function HoloStage({
               }`}
               data-testid="ambient-trace-unpack-btn"
               onClick={() => onClickTraceArc(safeIdx)}
-              title="Open Tier 1 Floating Trace Ribbon to scrub chronological hops without leaving the 3D map"
+              title="Open Floating Trace Ribbon to scrub chronological hops without leaving the 3D map"
             >
               <span className="float-live-dot" aria-hidden="true" />
-              <span className="mono float-pill-kicker">Live Trace</span>
-              <span className="mono float-pill-sep" aria-hidden="true">
+              <span className="float-pill-kicker">Live Trace</span>
+              <span className="float-pill-sep float-pill-kicker-sep" aria-hidden="true">
                 ·
               </span>
               <span className="mono float-pill-route">
@@ -467,7 +554,7 @@ export function HoloStage({
                   ? `${activeHop.prevRepoId} → ${activeHop.repoId}`
                   : activeHop.repoId}
               </span>
-              <span className="float-pill-cta">Recap</span>
+              <span className="float-pill-cta">Recap ▸</span>
             </button>
           )}
 
@@ -485,7 +572,7 @@ export function HoloStage({
               </span>
               {activeDemoDay && (
                 <>
-                  <span className="mono float-pill-sep" aria-hidden="true">
+                  <span className="float-pill-sep" aria-hidden="true">
                     ·
                   </span>
                   <span className="mono float-pill-sub">{activeDemoDay.dateLabel}</span>
@@ -500,14 +587,14 @@ export function HoloStage({
               className="ui-fam-a float-pill"
               data-testid="float-open-radar-btn"
               onClick={onToggleRail}
-              title="Open Tier 2 Radar Watchlist & Factory Crew rail"
+              title="Open Radar Watchlist & Factory Crew rail"
             >
               <span>Radar</span>
-              <span className="mono float-pill-sep" aria-hidden="true">
+              <span className="float-pill-sep" aria-hidden="true">
                 ·
               </span>
               {alertCount > 0 ? (
-                <span className="float-alert-badge">{alertCount}!</span>
+                <span className="float-alert-badge mono">{alertCount}!</span>
               ) : (
                 <span className="mono float-pill-sub">{state.repos.length}</span>
               )}
@@ -526,12 +613,13 @@ export function HoloStage({
 
       {reticle.visible && (
         <div
+          ref={reticleRef}
           className="hud-reticle"
           data-testid="hud-reticle"
-          style={{ left: `${reticle.x}px`, top: `${reticle.y}px` }}
+          style={{ left: `${reticlePos.left}px`, top: `${reticlePos.top}px` }}
         >
           <div className="reticle-l1">{reticle.l1}</div>
-          <div className="reticle-l2">{reticle.l2}</div>
+          <div className="reticle-l2 mono">{reticle.l2}</div>
         </div>
       )}
     </div>

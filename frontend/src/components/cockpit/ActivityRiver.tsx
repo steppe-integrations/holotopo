@@ -198,7 +198,7 @@ export function ActivityRiver({
                   y={y + 3}
                   textAnchor="end"
                   fill="var(--ink-2)"
-                  fontSize="9.5"
+                  fontSize="11"
                   fontFamily="var(--font-mono)"
                 >
                   {tick}%
@@ -237,10 +237,10 @@ export function ActivityRiver({
               <>
                 <text
                   x={pt.x}
-                  y={Math.max(11, pt.y - 8)}
+                  y={Math.max(12, pt.y - 8)}
                   textAnchor="middle"
                   fill="var(--ink-0)"
-                  fontSize="10"
+                  fontSize="11"
                   fontWeight="700"
                   fontFamily="var(--font-mono)"
                 >
@@ -248,10 +248,10 @@ export function ActivityRiver({
                 </text>
                 <text
                   x={pt.x}
-                  y={chartH - 6}
+                  y={chartH - 5}
                   textAnchor="middle"
                   fill="var(--ink-2)"
-                  fontSize="9"
+                  fontSize="11"
                   fontFamily="var(--font-mono)"
                 >
                   #{pt.s.id} {pt.s.label.slice(0, 14)}
@@ -335,20 +335,14 @@ export function ActivityRiver({
                     }
                   }}
                 >
-                  <span className="mono muted" style={{ fontSize: 10 }}>
+                  <span className="mono muted txt-xs">
                     {span.traceId.slice(0, 8)}
                   </span>
-                  <span className="mono" style={{ fontWeight: 700, fontSize: 11 }}>
+                  <span className="mono txt-sm fw-bold">
                     {span.repoId ?? span.serviceName}
                   </span>
                   <span
-                    className="mono"
-                    style={{
-                      fontSize: 11,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      whiteSpace: 'nowrap',
-                    }}
+                    className="mono txt-sm otel-op-clip"
                     title={span.operation}
                   >
                     {span.parentSpanId ? '↳ ' : ''}
@@ -618,14 +612,14 @@ export function ActivityRiver({
                   return (
                     <div key={item.id} className="river-ont-card">
                       <div className="row-between">
-                        <strong style={{ fontSize: 11.5 }}>{item.intuitivePractice}</strong>
-                        <span className="mono" style={{ fontWeight: 700 }}>
+                        <strong className="txt-md">{item.intuitivePractice}</strong>
+                        <span className="mono fw-bold">
                           {pct}%
                         </span>
                       </div>
                       <div className="row-between">
                         <span className="pill pill-cyan">{item.ontologyAxis}</span>
-                        <span className="muted mono" style={{ fontSize: 10 }}>
+                        <span className="muted mono txt-xs">
                           {item.matchedRepoCount}/{item.totalRepos} repos · {item.evidenceCount} hits
                         </span>
                       </div>
@@ -669,17 +663,17 @@ export function ActivityRiver({
                       className={`lap-card ${lap.passed ? 'is-passed' : ''}`}
                     >
                       <div className="row-between">
-                        <strong style={{ fontSize: 11.5 }}>{lap.title}</strong>
+                        <strong className="txt-md">{lap.title}</strong>
                         <span className={`pill ${lap.passed ? 'pill-ok' : 'pill-warn'}`}>
                           {lap.passed ? 'PASS' : 'PENDING'}
                         </span>
                       </div>
-                      <div className="muted" style={{ fontSize: 10.5 }}>
+                      <div className="muted txt-sm">
                         {lap.goal}
                       </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
+                      <div className="lap-criteria-list">
                         {lap.criteria.map((c, idx) => (
-                          <div key={idx} style={{ fontSize: 10.5, display: 'flex', gap: 5 }}>
+                          <div key={idx} className="lap-criterion-row txt-sm">
                             <span
                               className="mono"
                               style={{ color: c.passed ? 'var(--emerald)' : 'var(--amber)' }}

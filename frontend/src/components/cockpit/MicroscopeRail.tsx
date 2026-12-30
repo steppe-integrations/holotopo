@@ -380,7 +380,7 @@ export function MicroscopeRail({
                   )}
                 </div>
                 {diffForRepo.commits.length > 0 && (
-                  <div className="muted mono" style={{ fontSize: 10 }}>
+                  <div className="muted mono txt-xs">
                     {diffForRepo.commits.join(' · ')}
                   </div>
                 )}
@@ -454,13 +454,13 @@ export function MicroscopeRail({
             {asmt.contracts.slice(0, 4).map((c, idx) => (
               <div key={`${c.taskId}-${idx}`} className="evidence-card">
                 <div className="row-between">
-                  <strong className="mono" style={{ fontSize: 11 }}>
+                  <strong className="mono txt-sm">
                     {c.taskId}
                   </strong>
                   <span className="pill pill-cyan">{c.priority}</span>
                 </div>
                 {c.taskName && <div className="small">{c.taskName}</div>}
-                <div className="row-between muted mono" style={{ fontSize: 10 }}>
+                <div className="row-between muted mono txt-xs">
                   <span>owner: {c.owner}</span>
                   <span>
                     files: {c.existingAllowedFiles}/{c.allowedFilesCount}
@@ -475,7 +475,7 @@ export function MicroscopeRail({
         {asmt.registry && (
           <div className="evidence-card">
             <div className="row-between">
-              <strong className="mono" style={{ fontSize: 11 }}>
+              <strong className="mono txt-sm">
                 registry.json (v{asmt.registry.schemaVersion})
               </strong>
               <span className="pill pill-ok">{asmt.registry.tools.length} tools</span>
@@ -502,7 +502,7 @@ export function MicroscopeRail({
         {asmt.appRegistry && (
           <div className="evidence-card">
             <div className="row-between">
-              <strong className="mono" style={{ fontSize: 11 }}>
+              <strong className="mono txt-sm">
                 app-registry.json (v{asmt.appRegistry.version})
               </strong>
               <span className="pill pill-cyan">{asmt.appRegistry.apps.length} apps</span>
@@ -565,7 +565,7 @@ export function MicroscopeRail({
               <div key={ag.id} className="pilot-row is-static">
                 <div className="pilot-row-main">
                   <span className={`crew-dot is-${ag.status}`} />
-                  <strong className="mono" style={{ fontSize: 11 }}>
+                  <strong className="mono txt-sm">
                     {ag.name}
                   </strong>
                   <span className="muted small">{ag.role}</span>
@@ -592,12 +592,12 @@ export function MicroscopeRail({
                 className={`guardrail-row ${ws.isOrphanBlocked ? 'is-orphan-row' : ''}`}
               >
                 <div className="row-between">
-                  <strong style={{ fontSize: 11 }}>{ws.title}</strong>
+                  <strong className="txt-sm">{ws.title}</strong>
                   <div className="chip-row">
                     {ws.isOrphanBlocked && (
                       <span className="pill flow-orphan-chip">ORPHAN BLK</span>
                     )}
-                    <span className="mono" style={{ fontSize: 10.5, fontWeight: 700 }}>
+                    <span className="mono txt-sm fw-bold">
                       {ws.done}/{ws.total} ({ws.pct}%)
                     </span>
                   </div>
@@ -646,11 +646,11 @@ export function MicroscopeRail({
                   className={`guardrail-row ${isErr ? 'is-breach' : ''}`}
                 >
                   <div className="row-between">
-                    <span className="mono" style={{ fontSize: 11, fontWeight: 600 }}>
+                    <span className="mono txt-sm fw-semi">
                       {span.operation}
                     </span>
                     <div className="chip-row">
-                      <span className="mono muted" style={{ fontSize: 10 }}>
+                      <span className="mono muted txt-xs">
                         {Math.round(span.durationMs)}ms
                       </span>
                       <span
@@ -662,7 +662,7 @@ export function MicroscopeRail({
                       </span>
                     </div>
                   </div>
-                  <div className="muted mono" style={{ fontSize: 9.5 }}>
+                  <div className="muted mono txt-xs">
                     trace {span.traceId.slice(0, 12)} · {span.source}
                   </div>
                 </div>
@@ -839,7 +839,7 @@ export function MicroscopeRail({
                       >
                         <div className="pilot-row-main">
                           <span className={`crew-dot is-${ag.status}`} />
-                          <span className="mono" style={{ fontWeight: 700, fontSize: 11 }}>
+                          <span className="mono txt-sm fw-bold">
                             {ag.name}
                           </span>
                           <span className="muted small pilot-role-clip">{ag.role}</span>
@@ -1090,7 +1090,7 @@ export function MicroscopeRail({
                       className={`guardrail-row ${g.status === 'breach' ? 'is-breach' : ''}`}
                     >
                       <div className="row-between">
-                        <strong style={{ fontSize: 11.5 }}>{g.label}</strong>
+                        <strong className="txt-md">{g.label}</strong>
                         <span className={`pill ${pillCls}`}>{g.status.toUpperCase()}</span>
                       </div>
                       <div className="muted small">{g.detail}</div>
@@ -1140,7 +1140,7 @@ export function MicroscopeRail({
                         <span className="pill pill-cyan">{Math.round(sim.score * 100)}% match</span>
                       </div>
                       {sim.sharedTerms.length > 0 && (
-                        <div className="muted mono" style={{ fontSize: 10 }}>
+                        <div className="muted mono txt-xs">
                           shared: {sim.sharedTerms.slice(0, 4).join(', ')}
                         </div>
                       )}
@@ -1166,14 +1166,14 @@ export function MicroscopeRail({
                       key={p.ruleId}
                       className={`evidence-card ${focusedRuleId === p.ruleId ? 'is-focused' : ''}`}
                     >
-                      <strong style={{ fontSize: 11.5 }}>{p.intuitivePractice}</strong>
+                      <strong className="txt-md">{p.intuitivePractice}</strong>
                       <div className="chip-row">
                         <span className="pill pill-cyan">{p.ontologyAxis}</span>
                         <span className="muted small">{p.formalTerm}</span>
                       </div>
                       {p.evidence.slice(0, 2).map((ev, idx) => (
                         <div key={idx}>
-                          <div className="mono muted" style={{ fontSize: 10 }}>
+                          <div className="mono muted txt-xs">
                             {ev.file}:{ev.line}
                           </div>
                           <pre className="code-snippet">{ev.snippet}</pre>
@@ -1220,8 +1220,8 @@ export function MicroscopeRail({
                             </span>
                           )}
                         </div>
-                        <div style={{ fontSize: 11.5 }}>{v.rationale}</div>
-                        <div className="muted mono" style={{ fontSize: 9.5 }}>
+                        <div className="txt-sm">{v.rationale}</div>
+                        <div className="muted mono txt-xs">
                           {v.createdAt}
                         </div>
                       </div>

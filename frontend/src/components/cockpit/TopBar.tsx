@@ -45,6 +45,7 @@ interface TopBarProps {
   onTakeSnapshot: () => void;
   onResetSandbox: () => void;
   onCancelReset: () => void;
+  onSetTextScale: (scale: number) => void;
   onDecreaseTextScale: () => void;
   onIncreaseTextScale: () => void;
   onResetTextScale: () => void;
@@ -66,13 +67,13 @@ const DRAPES: Array<{ key: number; id: DrapeMode; label: string; title: string }
   {
     key: 3,
     id: 'ontology',
-    label: 'Factory Zones',
+    label: 'Zones',
     title: '3 · Factory Zones — Product & Production (West) | R&D Lab & Creative Space (East)',
   },
   {
     key: 4,
     id: 'similarity',
-    label: 'Similar Code',
+    label: 'Similar',
     title: '4 · Similar Code — color repos sharing structure or duplicating each other',
   },
 ];
@@ -83,6 +84,20 @@ const FILTERS: Array<{ id: TopographyFilter; label: string }> = [
   { id: 'ontology', label: 'Production' },
   { id: 'rnd', label: 'R&D' },
 ];
+
+const SCALE_PRESETS: Array<{ id: 's' | 'm' | 'l' | 'xl'; label: string; pct: string; value: number }> = [
+  { id: 's', label: 'S', pct: '90%', value: 0.9 },
+  { id: 'm', label: 'M', pct: '100%', value: 1.0 },
+  { id: 'l', label: 'L', pct: '115%', value: 1.15 },
+  { id: 'xl', label: 'XL', pct: '130%', value: 1.3 },
+];
+
+function scaleTierTag(scale: number): string {
+  if (scale <= 0.95) return 'S';
+  if (scale < 1.08) return 'M';
+  if (scale < 1.22) return 'L';
+  return 'XL';
+}
 
 function formatDelta(delta: number | null): string {
   if (delta === null) return 'n/a';
@@ -125,19 +140,34 @@ export function TopBar({
   onTakeSnapshot,
   onResetSandbox,
   onCancelReset,
+  onSetTextScale,
   onDecreaseTextScale,
   onIncreaseTextScale,
   onResetTextScale,
 }: TopBarProps) {
-  const [openDropdown, setOpenDropdown] = useState<'menu' | 'more' | null>(null);
+  const [openDropdown, setOpenDropdown] = useState<'menu' | 'display' | 'more' | null>(null);
+  const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>(() =>
+    typeof window !== 'undefined'
+      ? { w: window.innerWidth, h: window.innerHeight }
+      : { w: 1440, h: 900 }
+  );
   const menuWrapRef = useRef<HTMLDivElement | null>(null);
+  const displayWrapRef = useRef<HTMLDivElement | null>(null);
   const moreWrapRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const onResize = () => setViewportSize({ w: window.innerWidth, h: window.innerHeight });
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, []);
 
   useEffect(() => {
     if (!openDropdown) return;
     const onDown = (e: MouseEvent) => {
       const target = e.target as Node;
       if (openDropdown === 'menu' && menuWrapRef.current?.contains(target)) return;
+      if (openDropdown === 'display' && displayWrapRef.current?.contains(target)) return;
       if (openDropdown === 'more' && moreWrapRef.current?.contains(target)) return;
       setOpenDropdown(null);
     };
@@ -164,6 +194,8 @@ export function TopBar({
   const traceEnabled = modules?.['trace-theatre-otel'] !== false;
   const isTraceTheatre = traceTier === 'theatre';
   const scalePct = Math.round(textScale * 100);
+  const tierShort = scaleTierTag(textScale);
+  const isCustomScale = Math.abs(textScale - 1.0) > 0.01;
 
   const alertCount =
     online && state
@@ -207,7 +239,7 @@ export function TopBar({
 
   return (
     <header className="topbar" data-testid="top-strip">
-      {/* LEFT: Brand Mark (Family B + status tooltip) + Single Consolidated Menu ▾ (Family A) */}
+      {/* LEFT: Brand Mark + Menu ▾ + Single Intrinsic-Width [ Aa ▾ ] Display Popover */}
       <div className="topbar-left">
         <div
           className="brand-block ui-fam-b tip-left"
@@ -243,7 +275,7 @@ export function TopBar({
               role="menu"
               aria-label="HoloTopo pages"
             >
-              <div className="ui-fam-a-drop-section mono">EXPLORE</div>
+              <div className="ui-fam-a-drop-section">EXPLORE</div>
               <button
                 type="button"
                 role="menuitem"
@@ -266,7 +298,7 @@ export function TopBar({
               </button>
 
               <div className="ui-fam-a-drop-divider" />
-              <div className="ui-fam-a-drop-section mono">REFERENCE</div>
+              <div className="ui-fam-a-drop-section">REFERENCE</div>
               <button
                 type="button"
                 role="menuitem"
@@ -295,7 +327,7 @@ export function TopBar({
                 onClick={() => handleNavClick('otel')}
               >
                 <span>OpenTelemetry Spec</span>
-                <span className="drop-meta">POST /v1/traces</span>
+                <span className="drop-meta mono">POST /v1/traces</span>
               </button>
               <button
                 type="button"
@@ -311,51 +343,138 @@ export function TopBar({
           )}
         </div>
 
-        <div
-          className="text-scale-group"
-          data-testid="text-scale-group"
-          role="group"
-          aria-label="Text size"
-        >
+        {/* Display Popover Trigger [ Aa ▾ ] — bounded owner for Text Scale + Theme */}
+        <div className="ui-fam-a-menu-wrap" ref={displayWrapRef}>
           <button
             type="button"
-            className="ui-fam-a text-scale-btn"
-            data-testid="text-scale-dec"
-            disabled={!canDecreaseTextScale}
-            onClick={onDecreaseTextScale}
-            data-tooltip={`Smaller text (currently ${scalePct}%)`}
-            aria-label={`Smaller text (currently ${scalePct}%)`}
+            className={`ui-fam-a ui-fam-a-menu display-menu-trigger ${
+              openDropdown === 'display' ? 'is-active' : ''
+            } ${isCustomScale ? 'is-customized' : ''}`}
+            data-testid="display-menu-btn"
+            aria-expanded={openDropdown === 'display'}
+            aria-haspopup="dialog"
+            data-tooltip={`Display settings · Text ${scalePct}% (${tierShort}) · ${
+              theme === 'graphite' ? 'Graphite' : 'Light'
+            } theme`}
+            aria-label={`Display settings (Text ${scalePct}%, ${theme} theme)`}
+            onClick={() => setOpenDropdown((cur) => (cur === 'display' ? null : 'display'))}
           >
-            A-
+            <span className="display-aa-glyph">Aa</span>
+            {isCustomScale && <span className="display-tier-badge mono">· {tierShort}</span>}
+            <span className="menu-caret" aria-hidden="true">
+              ▾
+            </span>
           </button>
-          {textScale !== 1.0 && (
-            <button
-              type="button"
-              className="ui-fam-a text-scale-btn text-scale-reset"
-              data-testid="text-scale-reset"
-              onClick={onResetTextScale}
-              data-tooltip="Reset text size to 100%"
-              aria-label="Reset text size to 100%"
+
+          {openDropdown === 'display' && (
+            <div
+              className="ui-fam-a-dropdown is-left display-menu-dropdown"
+              data-testid="display-menu-dropdown"
+              role="dialog"
+              aria-label="Display text size and theme"
             >
-              {scalePct}%
-            </button>
+              <div className="ui-fam-a-drop-section">TEXT &amp; HUD SCALE</div>
+
+              <div className="display-preset-grid" role="group" aria-label="Text size presets">
+                {SCALE_PRESETS.map((preset) => {
+                  const active = Math.abs(textScale - preset.value) < 0.01;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      data-testid={`scale-preset-${preset.id}`}
+                      aria-pressed={active}
+                      className={`display-preset-btn ${active ? 'is-active' : ''}`}
+                      onClick={() => onSetTextScale(preset.value)}
+                    >
+                      <span className="display-preset-key">{preset.label}</span>
+                      <span className="display-preset-pct mono">{preset.pct}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="display-stepper-row" role="group" aria-label="Fine text scale stepper">
+                <button
+                  type="button"
+                  className="display-step-btn"
+                  data-testid="text-scale-dec"
+                  disabled={!canDecreaseTextScale}
+                  onClick={onDecreaseTextScale}
+                  aria-label="Decrease text size"
+                >
+                  −
+                </button>
+                <button
+                  type="button"
+                  className="display-step-readout mono"
+                  data-testid="text-scale-reset"
+                  onClick={onResetTextScale}
+                  title="Reset text scale to 100% Auto"
+                >
+                  {scalePct}%
+                </button>
+                <button
+                  type="button"
+                  className="display-step-btn"
+                  data-testid="text-scale-inc"
+                  disabled={!canIncreaseTextScale}
+                  onClick={onIncreaseTextScale}
+                  aria-label="Increase text size"
+                >
+                  +
+                </button>
+              </div>
+
+              <div className="display-autofit-row">
+                <span className="display-autofit-caption mono">
+                  Auto-fit for {viewportSize.w}×{viewportSize.h}
+                </span>
+                {isCustomScale && (
+                  <button
+                    type="button"
+                    className="display-reset-link"
+                    onClick={onResetTextScale}
+                  >
+                    Reset to Auto
+                  </button>
+                )}
+              </div>
+
+              <div className="ui-fam-a-drop-divider" />
+              <div className="ui-fam-a-drop-section">APPEARANCE</div>
+
+              <div className="display-theme-seg" role="group" aria-label="Cockpit color theme">
+                <button
+                  type="button"
+                  className={`display-theme-btn ${theme === 'graphite' ? 'is-active' : ''}`}
+                  data-testid={theme === 'light' ? 'theme-toggle' : undefined}
+                  aria-pressed={theme === 'graphite'}
+                  onClick={() => {
+                    if (theme !== 'graphite') onToggleTheme();
+                  }}
+                >
+                  Graphite
+                </button>
+                <button
+                  type="button"
+                  className={`display-theme-btn ${theme === 'light' ? 'is-active' : ''}`}
+                  data-testid={theme === 'graphite' ? 'theme-toggle' : undefined}
+                  aria-pressed={theme === 'light'}
+                  onClick={() => {
+                    if (theme !== 'light') onToggleTheme();
+                  }}
+                >
+                  Light
+                </button>
+              </div>
+            </div>
           )}
-          <button
-            type="button"
-            className="ui-fam-a text-scale-btn"
-            data-testid="text-scale-inc"
-            disabled={!canIncreaseTextScale}
-            onClick={onIncreaseTextScale}
-            data-tooltip={`Larger text (currently ${scalePct}%)`}
-            aria-label={`Larger text (currently ${scalePct}%)`}
-          >
-            A+
-          </button>
         </div>
       </div>
 
-      {/* CENTER: Family A Spatial Lenses (1-4 Drapes | 5 Links · 6 Trace) */}
-      <nav className="acetate-bar" aria-label="Spatial lenses and overlays">
+      {/* CENTER: Recessed Lens Rail (Meridian-Centered on >= 1840px displays) */}
+      <nav className="acetate-bar lens-rail" aria-label="Spatial lenses and overlays">
         {DRAPES.map((d) => (
           <button
             key={d.id}
@@ -382,7 +501,7 @@ export function TopBar({
             aria-pressed={showLinks}
             className={`ui-fam-a overlay-btn ${showLinks ? 'active is-active' : ''}`}
             onClick={onToggleLinks}
-            title="Hotkey 5 · Toggle 3D curved lineage, TF-IDF similarity & copy-fork arcs"
+            title="Hotkey 5 · Toggle 3D curved lineage, similarity & copy-fork arcs"
           >
             <kbd>5</kbd>
             <span>Links</span>
@@ -405,7 +524,7 @@ export function TopBar({
         )}
       </nav>
 
-      {/* RIGHT: Borderless Family B Readouts + Conditional Sacred Red Alerts + 3 AM + More ▾ */}
+      {/* RIGHT: Borderless Family-B Readouts | Divider | Alerts + 3 AM Lock + More ▾ */}
       <div className="topbar-right">
         <div className="telemetry-readout">
           <span
@@ -439,6 +558,8 @@ export function TopBar({
           )}
         </div>
 
+        <span className="topbar-sep" aria-hidden="true" />
+
         <div className="ctrl-group">
           {online && alertCount > 0 ? (
             <button
@@ -448,7 +569,8 @@ export function TopBar({
               onClick={onOpenAlerts}
               title={`Open Radar Watchlist to triage ${alertCount} active breach/fault/error peak(s)`}
             >
-              {alertCount} {alertCount === 1 ? 'ALERT' : 'ALERTS'}
+              <span className="mono">{alertCount}</span>{' '}
+              <span>{alertCount === 1 ? 'ALERT' : 'ALERTS'}</span>
             </button>
           ) : (
             <span
@@ -500,9 +622,9 @@ export function TopBar({
                 className="ui-fam-a-dropdown is-right topbar-more-dropdown"
                 data-testid="topbar-more-menu"
                 role="menu"
-                aria-label="Topography filter and display tools"
+                aria-label="Topography filter and workspace tools"
               >
-                <div className="ui-fam-a-drop-section mono">TOPOGRAPHY FILTER</div>
+                <div className="ui-fam-a-drop-section">TOPOGRAPHY FILTER</div>
                 <div className="more-filter-grid" role="group" aria-label="Filter repositories">
                   {FILTERS.map((f) => (
                     <button
@@ -524,23 +646,7 @@ export function TopBar({
                 </div>
 
                 <div className="ui-fam-a-drop-divider" />
-                <div className="ui-fam-a-drop-section mono">VIEW &amp; DISPLAY</div>
-
-                <button
-                  type="button"
-                  role="menuitem"
-                  className="ui-fam-a-menuitem"
-                  data-testid="theme-toggle"
-                  onClick={() => {
-                    onToggleTheme();
-                    setOpenDropdown(null);
-                  }}
-                >
-                  <span>Theme: {theme === 'graphite' ? 'Graphite' : 'Light'}</span>
-                  <span className="drop-meta">
-                    Switch to {theme === 'graphite' ? 'Light' : 'Graphite'}
-                  </span>
-                </button>
+                <div className="ui-fam-a-drop-section">VIEW &amp; CAMERA</div>
 
                 <button
                   type="button"
@@ -553,7 +659,7 @@ export function TopBar({
                   }}
                 >
                   <span>0 Reset Camera</span>
-                  <span className="drop-meta">IMAX Overview</span>
+                  <span className="drop-meta">Overview</span>
                 </button>
 
                 <button
@@ -571,7 +677,7 @@ export function TopBar({
                 </button>
 
                 <div className="ui-fam-a-drop-divider" />
-                <div className="ui-fam-a-drop-section mono">GUIDED &amp; WORKSPACE</div>
+                <div className="ui-fam-a-drop-section">GUIDED &amp; WORKSPACE</div>
 
                 <button
                   type="button"
@@ -606,7 +712,7 @@ export function TopBar({
                 {!isStaticDemo && (
                   <>
                     <div className="ui-fam-a-drop-divider" />
-                    <div className="ui-fam-a-drop-section mono">LIVE LOCAL ACTIONS</div>
+                    <div className="ui-fam-a-drop-section">LIVE LOCAL ACTIONS</div>
 
                     <button
                       type="button"
@@ -620,7 +726,7 @@ export function TopBar({
                       }}
                     >
                       <span>{busyAction === 'snapshot' ? 'Taking Snapshot…' : 'Take Snapshot'}</span>
-                      <span className="drop-meta">SQLite WAL</span>
+                      <span className="drop-meta mono">SQLite WAL</span>
                     </button>
 
                     <div className="more-reset-row">

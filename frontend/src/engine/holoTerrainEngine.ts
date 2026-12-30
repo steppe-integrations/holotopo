@@ -32,9 +32,18 @@ import {
   padRect,
   projectToScreen,
   rectsOverlap,
+  solveNameplateLayout,
   stepLerp,
 } from './terrainMath';
-import type { CameraTarget, HitTarget, PeakSurfacePoint, PileKind, ScreenRect } from './terrainMath';
+import type {
+  CameraTarget,
+  HitTarget,
+  LabelSolverItem,
+  PeakSurfacePoint,
+  PileKind,
+  ScreenRect,
+  UiObstacleRect,
+} from './terrainMath';
 import {
   ARC_FS,
   ARC_VS,
@@ -82,6 +91,7 @@ export interface TerrainSceneData {
   selectedRepoId: string | null;
   hoverBeaconRepoId?: string | null;
   textScale?: number;
+  uiObstacles?: UiObstacleRect[];
   mode3am: boolean;
   theme: ThemeMode;
 }
@@ -129,6 +139,11 @@ const DRAPE_TO_INT: Record<DrapeMode, number> = {
 };
 
 const TRACE_BASE_HOP_SEC = 2.1;
+
+const CANVAS_FONT_SANS =
+  "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif";
+const CANVAS_FONT_MONO =
+  "'JetBrains Mono', ui-monospace, 'Cascadia Code', SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
 function repoMatchesFilter(repo: RepoTelemetry, filter: TopographyFilter): boolean {
   if (filter === 'all') return true;
@@ -200,6 +215,7 @@ export class HoloTerrainEngine {
   private hoveredHit: HitTarget | null = null;
   private hoverBeaconRepoId: string | null = null;
   private textScale = 1.0;
+  private uiObstacles: UiObstacleRect[] = [];
 
   // Camera
   private cam: CameraTarget = { ...DEFAULT_CAMERA };
@@ -529,7 +545,10 @@ export class HoloTerrainEngine {
           : null;
     }
     if (data.textScale !== undefined && Number.isFinite(data.textScale)) {
-      this.textScale = clamp(data.textScale, 0.85, 1.6);
+      this.textScale = clamp(data.textScale, 0.85, 1.45);
+    }
+    if (data.uiObstacles !== undefined) {
+      this.uiObstacles = data.uiObstacles.map((r) => ({ ...r }));
     }
     const tt = data.traceTheatre;
 
@@ -663,10 +682,52 @@ export class HoloTerrainEngine {
   }
 
   public setTextScale(scale: number): void {
-    const next = Number.isFinite(scale) ? clamp(scale, 0.85, 1.6) : 1.0;
+    const next = Number.isFinite(scale) ? clamp(scale, 0.85, 1.45) : 1.0;
     if (Math.abs(this.textScale - next) < 1e-4) return;
     this.textScale = next;
     this.renderNow();
+  }
+
+  public setUiObstacles(rects: Array<{ x: number; y: number; w: number; h: number }>): void {
+    const next: UiObstacleRect[] = rects
+      .filter((r) => Number.isFinite(r.x) && Number.isFinite(r.y) && r.w > 0 && r.h > 0)
+      .map((r) => ({
+        x: Math.round(r.x),
+        y: Math.round(r.y),
+        w: Math.round(r.w),
+        h: Math.round(r.h),
+      }));
+    if (
+      next.length === this.uiObstacles.length &&
+      next.every(
+        (r, i) =>
+          r.x === this.uiObstacles[i].x &&
+          r.y === this.uiObstacles[i].y &&
+          r.w === this.uiObstacles[i].w &&
+          r.h === this.uiObstacles[i].h
+      )
+    ) {
+      return;
+    }
+    this.uiObstacles = next;
+    this.renderNow();
+  }
+
+  private getCanvasTypography(): {
+    optPx: number;
+    eff: number;
+    maxNamePx: number;
+    namePx: number;
+    tagPx: number;
+    seaPx: number;
+  } {
+    const optPx = clamp(10.6 + 0.00125 * this.cssW + 0.001 * this.cssH, 13.0, 16.0);
+    const eff = (optPx / 13.3) * this.textScale;
+    const maxNamePx = clamp(12.2 + 0.0025 * this.cssW, 15.0, 19.0);
+    const namePx = clamp(12.5 * eff, 12.0, maxNamePx);
+    const tagPx = clamp(10.5 * eff, 10.5, maxNamePx * 0.84);
+    const seaPx = clamp(11.5 * eff, 11.0, 17.0);
+    return { optPx, eff, maxNamePx, namePx, tagPx, seaPx };
   }
 
   public flyToRepo(repoId: string, closeUp = false): void {
@@ -888,12 +949,13 @@ export class HoloTerrainEngine {
     const hit = hitTestTargets(this.hitTargets, localX, localY);
     this.hoveredHit = hit;
     if (hit) {
-      const reticleScale = Math.max(1, this.textScale);
       this.hudCanvas.classList.add('hovering');
+      // Emit raw canvas-local cursor coordinates so HoloStage measures actual reticle DOM
+      // dimensions and edge-flips cleanly with zero right-edge bleed or truncation.
       this.callbacks.onHoverReticle({
         visible: true,
-        x: Math.min(this.cssW - Math.round(260 * reticleScale), localX + 14),
-        y: Math.max(12, localY - Math.round(48 * reticleScale)),
+        x: localX,
+        y: localY,
         l1: hit.reticleL1,
         l2: hit.reticleL2,
       });
@@ -1392,12 +1454,12 @@ export class HoloTerrainEngine {
     H: number,
     obstacles: ScreenRect[]
   ): { x: number; y: number } {
-    const ts = this.textScale;
+    const ts = this.getCanvasTypography().eff;
     const pad = Math.round(6 * ts);
     const minX = 14;
     const maxX = Math.max(minX, W - boxW - 14);
-    const minY = Math.round(50 * Math.max(1, Math.min(ts, 1.2)));
-    const maxY = Math.max(minY, H - boxH - Math.round(76 * Math.max(1, ts)));
+    const minY = Math.round(14 * Math.max(1, ts));
+    const maxY = Math.max(minY, H - boxH - Math.round(82 * Math.max(1, ts)));
 
     const offsets: Array<[number, number]> = [
       [0, Math.round(-44 * ts)],
@@ -1956,27 +2018,27 @@ export class HoloTerrainEngine {
 
     // Active Trace Step Pill ONLY in Tier 1/Tier 2 active trace mode (tt.active === true).
     // Hidden in Tier 0 ambient mode to guarantee zero peak nameplate clutter; positioned with
-    // explicit screen-space collision avoidance against all projected peak nameplates.
+    // explicit screen-space collision avoidance against all projected peak nameplates & obstacles.
     if (tt.active && captionAnchor) {
-      const ts = this.textScale;
-      const capPx = Number((11.5 * ts).toFixed(2));
-      const stepPx = Number((9.5 * ts).toFixed(2));
-      const padX = Math.round(8 * ts);
-      const gapX = Math.round(6 * ts);
-      const stepPadX = Math.round(5.5 * ts);
-      const stepPadY = Math.round(3.5 * ts);
+      const { eff, namePx, tagPx } = this.getCanvasTypography();
+      const capPx = Number(namePx.toFixed(2));
+      const stepPx = Number(tagPx.toFixed(2));
+      const padX = Math.round(8 * eff);
+      const gapX = Math.round(6 * eff);
+      const stepPadX = Math.round(5.5 * eff);
+      const stepPadY = Math.round(3.5 * eff);
       const hopTitle =
         curr.isCrossRepo && curr.prevRepoId
           ? `${curr.prevRepoId} → ${curr.repoId}`
           : `${curr.repoId}`;
       const stepTag = `${idx + 1}/${total}`;
-      ctx.font = `600 ${capPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.font = `600 ${capPx}px ${CANVAS_FONT_SANS}`;
       const capW = ctx.measureText(hopTitle).width;
-      ctx.font = `700 ${stepPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.font = `700 ${stepPx}px ${CANVAS_FONT_MONO}`;
       const stepW = ctx.measureText(stepTag).width + stepPadX * 2;
 
       const boxW = Math.ceil(padX + capW + gapX + stepW + padX);
-      const boxH = Math.round(24 * ts);
+      const boxH = Math.round(capPx + 12 * Math.max(1, eff * 0.9));
       const { x: cx, y: cy } = this.placeNonCollidingPill(
         captionAnchor.sx,
         captionAnchor.sy,
@@ -2001,14 +2063,14 @@ export class HoloTerrainEngine {
         ctx.setLineDash([]);
       }
 
-      drawRoundedRect(ctx, cx, cy, boxW, boxH, Number((4 * ts).toFixed(2)));
+      drawRoundedRect(ctx, cx, cy, boxW, boxH, Number((4.5 * eff).toFixed(2)));
       ctx.fillStyle = 'rgba(6, 14, 24, 0.94)';
       ctx.fill();
       ctx.strokeStyle = isErr ? 'rgba(229, 72, 77, 0.90)' : 'rgba(94, 234, 212, 0.78)';
-      ctx.lineWidth = 1.15;
+      ctx.lineWidth = 1.25;
       ctx.stroke();
 
-      ctx.font = `600 ${capPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.font = `600 ${capPx}px ${CANVAS_FONT_SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillStyle = '#f0fdfa';
@@ -2016,10 +2078,10 @@ export class HoloTerrainEngine {
 
       const sx = cx + padX + capW + gapX;
       const sy = cy + stepPadY;
-      drawRoundedRect(ctx, sx, sy, stepW, Math.max(10, boxH - stepPadY * 2), Number((3 * ts).toFixed(2)));
+      drawRoundedRect(ctx, sx, sy, stepW, Math.max(12, boxH - stepPadY * 2), Number((3 * eff).toFixed(2)));
       ctx.fillStyle = isErr ? 'rgba(229, 72, 77, 0.24)' : 'rgba(45, 212, 191, 0.22)';
       ctx.fill();
-      ctx.font = `700 ${stepPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      ctx.font = `700 ${stepPx}px ${CANVAS_FONT_MONO}`;
       ctx.textAlign = 'center';
       ctx.fillStyle = isErr ? '#f28b8e' : '#5eead4';
       ctx.fillText(stepTag, sx + stepW * 0.5, cy + boxH * 0.5 + 0.5);
@@ -2110,12 +2172,13 @@ export class HoloTerrainEngine {
       }
     }
 
+    const { eff, tagPx } = this.getCanvasTypography();
     const fallbackLabel = '2.5D FALLBACK (WebGL2 unavailable)';
-    const fallbackPx = Number((11 * this.textScale).toFixed(2));
-    ctx.font = `600 ${fallbackPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+    const fallbackPx = Number(Math.max(11, tagPx).toFixed(2));
+    ctx.font = `600 ${fallbackPx}px ${CANVAS_FONT_MONO}`;
     const fallbackW = ctx.measureText(fallbackLabel).width;
     ctx.fillStyle = 'rgba(217, 155, 67, 0.9)';
-    ctx.fillText(fallbackLabel, Math.max(12, W - fallbackW - 14), Math.round(22 * this.textScale));
+    ctx.fillText(fallbackLabel, Math.max(12, W - fallbackW - 14), Math.round(22 * eff));
   }
 
   private renderHud2D(): void {
@@ -2593,16 +2656,16 @@ export class HoloTerrainEngine {
         }
 
         if (crewAgents.length > 4 && lastAnchor) {
-          const ts = this.textScale;
-          const extraPx = Number((9.5 * ts).toFixed(2));
-          const extraPadX = Math.round(4.5 * ts);
-          const extraH = Math.round(15 * ts);
+          const { eff, tagPx } = this.getCanvasTypography();
+          const extraPx = Number(Math.max(10.5, tagPx * 0.92).toFixed(2));
+          const extraPadX = Math.round(4.5 * eff);
+          const extraH = Math.round(extraPx + 6 * Math.max(1, eff * 0.85));
           const extraText = `+${crewAgents.length - 4}`;
-          ctx.font = `700 ${extraPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+          ctx.font = `700 ${extraPx}px ${CANVAS_FONT_MONO}`;
           const tw = Math.ceil(ctx.measureText(extraText).width + extraPadX * 2);
           const bx = lastAnchor.sx + 7;
           const by = lastAnchor.sy - Math.round(extraH * 0.5);
-          drawRoundedRect(ctx, bx, by, tw, extraH, Number((3 * ts).toFixed(2)));
+          drawRoundedRect(ctx, bx, by, tw, extraH, Number((3 * eff).toFixed(2)));
           ctx.fillStyle = 'rgba(10, 18, 30, 0.92)';
           ctx.fill();
           ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
@@ -2650,219 +2713,71 @@ export class HoloTerrainEngine {
     // PASS 1.5: Live Hover-to-Peak 3D Cyan Beacon (locator rings + vertical light column)
     this.renderHoverBeaconOverlay(ctx, W, H);
 
-    // PASS 2: Crisp non-occluded projected nameplates
-    for (const item of deferredLabels) {
-      const { p, deckY, capTopCenter, capNdcZ, alpha } = item;
-      let { plotRect } = item;
-      const repo = p.repo;
-      const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
-      const isBeaconed = p.beaconEnergy > 0.08;
-      const isHovered = this.hoveredHit?.repoId === repo.id;
-      const isSacred = isRepoSacred(repo);
-      const isOnto = repo.governanceSide === 'ontology';
-      const zone = getFactoryZone(repo);
-
-      ctx.save();
-      ctx.globalAlpha = isBeaconed ? 1.0 : alpha;
-
-      const anchor = projectToScreen(p.x, deckY + 0.28, p.z, this.viewProjMat, W, H);
-      if (anchor) {
-        const cluster = getClusterPalette(repo.resourceCluster, isOnto);
-        let badgeText = cluster.short;
-        let badgeFg = cluster.accent;
-        let badgeBg = 'rgba(20, 30, 46, 0.85)';
-        if (repo.activeFaults.length > 0) {
-          badgeText = 'FAULT';
-          badgeFg = '#f28b8e';
-          badgeBg = 'rgba(229, 72, 77, 0.26)';
-        } else if (repo.otel.errorCount > 0) {
-          badgeText = `${repo.otel.errorCount} ERR`;
-          badgeFg = '#f28b8e';
-          badgeBg = 'rgba(229, 72, 77, 0.26)';
-        } else if (repo.hasCriticalBreach) {
-          badgeText = 'BREACH';
-          badgeFg = '#f28b8e';
-          badgeBg = 'rgba(229, 72, 77, 0.24)';
-        } else if (drapeMode === 'entropy' && (repo.dirtyFiles > 0 || repo.worktreeCount > 0)) {
-          badgeText = `${repo.dirtyFiles}D·${repo.worktreeCount}WT`;
-          badgeFg = '#e4b165';
-          badgeBg = 'rgba(212, 148, 58, 0.22)';
-        } else if (drapeMode === 'ontology') {
-          badgeText =
-            isOnto && repo.practices.length > 0
-              ? `${zone.shortLabel} · ${repo.practices.length}P`
-              : zone.shortLabel;
-          badgeFg = zone.accentHex;
-          badgeBg =
-            zone.id === 'product_offering'
-              ? 'rgba(52, 168, 126, 0.20)'
-              : zone.id === 'production_line'
-              ? 'rgba(56, 163, 199, 0.20)'
-              : zone.id === 'rnd_lab'
-              ? 'rgba(129, 104, 184, 0.22)'
-              : 'rgba(167, 139, 250, 0.22)';
-        } else if (drapeMode === 'drift' && (repo.dirtyFiles >= 5 || repo.branchCount > 3)) {
-          badgeText = 'BUILDUP';
-          badgeFg = '#e4b165';
-          badgeBg = 'rgba(212, 148, 58, 0.22)';
-        } else if (drapeMode === 'drift') {
-          badgeText = isOnto ? cluster.short : zone.shortLabel;
-          badgeFg = isOnto ? cluster.accent : zone.accentHex;
-          badgeBg = isOnto ? 'rgba(18, 42, 56, 0.85)' : 'rgba(34, 26, 56, 0.85)';
-        }
-
-        const ts = this.textScale;
-        const namePx = Number((11.5 * ts).toFixed(2));
-        const tagPx = Number((9.5 * ts).toFixed(2));
-        const padX = Math.round(6.5 * ts);
-        const gapX = Math.round(5.5 * ts);
-        const tagPadX = Math.round(5 * ts);
-        const tagPadY = Math.round(2.5 * ts);
-
-        ctx.font = `700 ${namePx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        const nameW = ctx.measureText(repo.name).width;
-        ctx.font = `700 ${tagPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        const badgeW = ctx.measureText(badgeText).width + tagPadX * 2;
-
-        const pillW = Math.ceil(padX + nameW + gapX + badgeW + padX);
-        const pillH = Math.round(21 * ts);
-        const topSafe = Math.round(44 * Math.max(1, Math.min(ts, 1.25)));
-        const bottomSafe = Math.round(74 * Math.max(1, ts));
-        const overlapPad = Math.round(4 * ts);
-        const overlapStep = pillH + Math.round(4 * ts);
-
-        const lx = clamp(anchor.sx - pillW * 0.5, 8, Math.max(8, W - pillW - 8));
-        let ly = clamp(anchor.sy - pillH - Math.round(5 * ts), topSafe, Math.max(topSafe, H - pillH - bottomSafe));
-
-        for (let tries = 0; tries < 8; tries++) {
-          const cand: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
-          const overlaps = placedLabels.some((r) => rectsOverlap(cand, r, overlapPad));
-          if (!overlaps) break;
-          ly = Math.max(topSafe, ly - overlapStep);
-        }
-
-        const labelRect: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
-        placedLabels.push(labelRect);
-        plotRect = mergeRect(plotRect, labelRect);
-
-        ctx.beginPath();
-        ctx.moveTo(capTopCenter.sx, capTopCenter.sy);
-        ctx.lineTo(lx + pillW * 0.5, ly + pillH);
-        ctx.strokeStyle = isBeaconed
-          ? 'rgba(103, 232, 249, 0.90)'
-          : isSacred
-          ? 'rgba(229, 72, 77, 0.55)'
-          : isSelected
-          ? 'rgba(56, 163, 199, 0.72)'
-          : 'rgba(98, 119, 147, 0.32)';
-        ctx.lineWidth = isBeaconed ? 1.5 : 1;
-        ctx.stroke();
-
-        drawRoundedRect(ctx, lx, ly, pillW, pillH, Number((4 * ts).toFixed(2)));
-        ctx.fillStyle = isBeaconed
-          ? 'rgba(10, 36, 54, 0.97)'
-          : isSelected
-          ? 'rgba(13, 30, 44, 0.96)'
-          : 'rgba(6, 11, 19, 0.90)';
-        ctx.fill();
-        ctx.strokeStyle = isBeaconed
-          ? '#67e8f9'
-          : isSacred
-          ? 'rgba(229, 72, 77, 0.85)'
-          : isSelected
-          ? '#38a3c7'
-          : isHovered
-          ? '#67bdd9'
-          : 'rgba(38, 56, 82, 0.86)';
-        ctx.lineWidth = isBeaconed ? 1.8 : isSelected ? 1.4 : 0.95;
-        ctx.stroke();
-
-        ctx.font = `700 ${namePx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.fillStyle = isBeaconed ? '#f0fdfa' : '#e7effa';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(repo.name, lx + padX, ly + pillH * 0.5);
-
-        const bx = lx + padX + nameW + gapX;
-        drawRoundedRect(
-          ctx,
-          bx,
-          ly + tagPadY,
-          badgeW,
-          Math.max(10, pillH - tagPadY * 2),
-          Number((2.5 * ts).toFixed(2))
-        );
-        ctx.fillStyle = badgeBg;
-        ctx.fill();
-        ctx.font = `700 ${tagPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
-        ctx.fillStyle = badgeFg;
-        ctx.fillText(badgeText, bx + tagPadX, ly + pillH * 0.5 + 0.5);
+    // Viewport-aware optical canvas typography (--opt-px mirror + stage-area ceiling)
+    const { eff, namePx, tagPx, seaPx } = this.getCanvasTypography();
+    const isLight = this.scene.theme === 'light';
+    const topSafe = Math.round(14 * Math.max(1, eff));
+    let bottomDockTop = H - Math.round(82 * Math.max(1, eff));
+    const hardObstacles: ScreenRect[] = [];
+    for (let i = 0; i < this.uiObstacles.length; i++) {
+      const ob = this.uiObstacles[i];
+      const sr: ScreenRect = { x0: ob.x, y0: ob.y, x1: ob.x + ob.w, y1: ob.y + ob.h };
+      hardObstacles.push(sr);
+      // Detect bottom-dock / ribbon overlays to reserve crisp clearance above them
+      if (ob.y >= H * 0.62 && ob.w >= 140 && ob.h >= 24) {
+        bottomDockTop = Math.min(bottomDockTop, ob.y - 10);
       }
-
-      if (plotRect) {
-        const padded = padRect(plotRect, 4)!;
-        const extras: string[] = [];
-        const activeRecentCrew = (repo.crew?.activeCount ?? 0) + (repo.crew?.recentCount ?? 0);
-        if (activeRecentCrew > 0 || (repo.crew?.agents?.length ?? 0) > 0) {
-          extras.push(`${activeRecentCrew}/${repo.crew.agents.length} crew`);
-        }
-        if ((repo.crew?.blockedItems ?? 0) > 0) {
-          extras.push(`${repo.crew.blockedItems} blocked`);
-        }
-        if (repo.otel.spanCount > 0) {
-          extras.push(
-            `${repo.otel.spanCount} spans${
-              repo.otel.errorCount > 0 ? ` (${repo.otel.errorCount} ERR)` : ''
-            }`
-          );
-        } else if (repo.activeFaults.length > 0) {
-          extras.push('ACTIVE FAULT');
-        } else if (repo.hasCriticalBreach) {
-          extras.push('BREACH');
-        }
-        nextHits.push({
-          kind: 'plot',
-          repoId: repo.id,
-          rect: padded,
-          ndcZ: capNdcZ,
-          reticleL1: `${repo.name} · ${repo.tierLabel} · Health ${repo.healthPct}%`,
-          reticleL2: `${zone.label} · ${repo.branchCount} br · ${repo.dirtyFiles} dirty · ${repo.worktreeCount} WT${
-            extras.length > 0 ? ` · ${extras.join(' · ')}` : ''
-          }`,
-        });
-      }
-
-      ctx.restore();
     }
+    const bottomSafe = Math.max(topSafe + 120, bottomDockTop);
 
-    // PASS 3: Trace Theatre & Ambient Multi-Hop Filament Choreography
-    if (traceTheatre.active || traceTheatre.ambientActive) {
-      this.renderTraceTheatreOverlay(ctx, W, H, nextHits, placedLabels);
+    // Pre-compute 4-Zone Sea-Floor Horizon Markers BEFORE nameplate layout so nameplates
+    // treat Sea-Floor bands as hard obstacles (guaranteeing 0 sea-floor/label collisions).
+    interface SeaFloorPlan {
+      westX: number;
+      westW: number;
+      eastX: number;
+      eastW: number;
+      centerX: number;
+      ty: number;
+      th: number;
+      seaPadX: number;
+      seaFontPx: number;
+      westSegs: Array<{ text: string; color: string }>;
+      eastSegs: Array<{ text: string; color: string }>;
     }
+    let seaFloorPlan: SeaFloorPlan | null = null;
+    const seaFloorExports: Array<{
+      side: 'west' | 'east';
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+    }> = [];
 
-    // 4-Zone Sea-Floor Horizon Markers flanking the X = 0 meridian above the bottom Command Dock
-    // Format: PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE
     const meridianFront = projectToScreen(0.0, 0.02, 3.3, this.viewProjMat, W, H);
     if (meridianFront) {
-      const ts = this.textScale;
-      const isLight = this.scene.theme === 'light';
-      const seaFontPx = Number((10.5 * ts).toFixed(2));
-      const th = Math.round(21 * ts);
-      const seaPadX = Math.round(8 * ts);
-      const gapHalf = Math.round(9 * ts);
-      ctx.font = `700 ${seaFontPx}px ui-monospace, SFMono-Regular, Menlo, monospace`;
+      const seaFontPx = Number(seaPx.toFixed(2));
+      const th = Math.round(seaFontPx + 10 * Math.max(1, eff * 0.85));
+      const seaPadX = Math.round(9 * Math.max(1, eff * 0.9));
+      const gapHalf = Math.round(9 * Math.max(1, eff * 0.9));
+      ctx.font = `700 ${seaFontPx}px ${CANVAS_FONT_SANS}`;
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
 
       const westSegs: Array<{ text: string; color: string }> = [
         { text: 'PRODUCT OFFERING', color: isLight ? '#6ee7b7' : '#5dc49c' },
-        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.65)' : 'rgba(148, 163, 184, 0.55)' },
+        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.68)' : 'rgba(148, 163, 184, 0.58)' },
         { text: 'PRODUCTION LINE', color: isLight ? '#7dd3fc' : '#67bdd9' },
         { text: ' ◀', color: isLight ? '#7dd3fc' : '#67bdd9' },
       ];
       const eastSegs: Array<{ text: string; color: string }> = [
         { text: '▶ ', color: isLight ? '#c4b5fd' : '#a490cf' },
         { text: 'R&D LAB', color: isLight ? '#c4b5fd' : '#a490cf' },
-        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.65)' : 'rgba(148, 163, 184, 0.55)' },
+        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.68)' : 'rgba(148, 163, 184, 0.58)' },
         { text: 'CREATIVE SPACE', color: isLight ? '#ddd6fe' : '#c4b5fd' },
       ];
 
@@ -2871,12 +2786,529 @@ export class HoloTerrainEngine {
 
       const westW = Math.ceil(measureSegs(westSegs) + seaPadX * 2);
       const eastW = Math.ceil(measureSegs(eastSegs) + seaPadX * 2);
-      const minCenterX = 12 + westW + gapHalf;
-      const maxCenterX = Math.max(minCenterX, W - 12 - eastW - gapHalf);
-      const centerX = clamp(meridianFront.sx, minCenterX, maxCenterX);
-      // Strictly keep sea-floor horizon markers above the bottom Command Dock (scaled with textScale)
-      const dockSafe = Math.round(72 * Math.max(1, ts));
-      const ty = clamp(meridianFront.sy - th * 0.5, 56, Math.max(56, H - th - dockSafe));
+      if (W >= westW + eastW + gapHalf * 2 + 24) {
+        const minCenterX = 12 + westW + gapHalf;
+        const maxCenterX = Math.max(minCenterX, W - 12 - eastW - gapHalf);
+        const centerX = Math.round(clamp(meridianFront.sx, minCenterX, maxCenterX));
+        const ty = Math.round(
+          clamp(meridianFront.sy - th * 0.5, topSafe + 40, Math.max(topSafe + 40, bottomSafe - th - 4))
+        );
+        const westX = centerX - gapHalf - westW;
+        const eastX = centerX + gapHalf;
+
+        seaFloorPlan = {
+          westX,
+          westW,
+          eastX,
+          eastW,
+          centerX,
+          ty,
+          th,
+          seaPadX,
+          seaFontPx,
+          westSegs,
+          eastSegs,
+        };
+
+        seaFloorExports.push(
+          {
+            side: 'west',
+            x: westX,
+            y: ty,
+            w: westW,
+            h: th,
+            x0: westX,
+            y0: ty,
+            x1: westX + westW,
+            y1: ty + th,
+          },
+          {
+            side: 'east',
+            x: eastX,
+            y: ty,
+            w: eastW,
+            h: th,
+            x0: eastX,
+            y0: ty,
+            x1: eastX + eastW,
+            y1: ty + th,
+          }
+        );
+
+        // Register entire sea-floor horizon band span as a hard obstacle for peak nameplates
+        hardObstacles.push({ x0: westX, y0: ty, x1: eastX + eastW, y1: ty + th });
+      }
+    }
+
+    // PASS 2: 3-Tier Salience Nameplate Preparation + 16-Candidate 2-Ring + Relaxation Solver
+    type NameplateSalience = 'critical' | 'elevated' | 'calm';
+    interface PreparedNameplate {
+      item: DeferredLabel;
+      anchor: { sx: number; sy: number };
+      salience: NameplateSalience;
+      priority: 1 | 2 | 3;
+      isSelected: boolean;
+      isBeaconed: boolean;
+      isHovered: boolean;
+      isSacred: boolean;
+      isBuildup: boolean;
+      badgeText: string;
+      badgeFg: string;
+      badgeBg: string | null;
+      badgeUseMono: boolean;
+      namePx: number;
+      tagPx: number;
+      nameW: number;
+      badgeW: number;
+      pillW: number;
+      pillH: number;
+      leftPad: number;
+      rightPad: number;
+      gapX: number;
+      tagPadX: number;
+      tagPadY: number;
+      accentStripW: number;
+      zoneLabel: string;
+    }
+
+    const preparedPlates: PreparedNameplate[] = [];
+    const solverItems: LabelSolverItem[] = [];
+
+    const nameFontPx = Number(namePx.toFixed(2));
+    const tagFontPx = Number(tagPx.toFixed(2));
+    const basePadX = Math.round(7.5 * Math.max(1, eff * 0.9));
+    const baseGapX = Math.round(6 * Math.max(1, eff * 0.9));
+    const chipPadX = Math.round(5.5 * Math.max(1, eff * 0.9));
+    const chipPadY = Math.round(2.5 * Math.max(1, eff * 0.9));
+    const pillH = Math.round(nameFontPx + 10.5 * Math.max(1, eff * 0.88));
+
+    for (const item of deferredLabels) {
+      const { p, deckY } = item;
+      const repo = p.repo;
+      const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
+      const isBeaconed = p.beaconEnergy > 0.08;
+      const isHovered = this.hoveredHit?.repoId === repo.id;
+      const isSacred = isRepoSacred(repo);
+      const isOnto = repo.governanceSide === 'ontology';
+      const zone = getFactoryZone(repo);
+      const isBuildup =
+        !isSacred &&
+        (repo.dirtyFiles >= 5 ||
+          repo.branchCount > 3 ||
+          (drapeMode === 'entropy' && (repo.dirtyFiles > 0 || repo.worktreeCount > 0)));
+
+      const salience: NameplateSalience = isSacred
+        ? 'critical'
+        : isSelected || isHovered || isBeaconed || isBuildup
+        ? 'elevated'
+        : 'calm';
+      const priority: 1 | 2 | 3 = salience === 'critical' ? 3 : salience === 'elevated' ? 2 : 1;
+
+      const anchor = projectToScreen(p.x, deckY + 0.34, p.z, this.viewProjMat, W, H);
+      if (!anchor) continue;
+
+      const cluster = getClusterPalette(repo.resourceCluster, isOnto);
+      let badgeText = cluster.short;
+      let badgeFg = isLight ? '#0369a1' : '#7dd3fc';
+      let badgeBg: string | null = null;
+      let badgeUseMono = false;
+
+      if (repo.activeFaults.length > 0) {
+        badgeText = 'FAULT';
+        badgeFg = isLight ? '#b91c1c' : '#fda4af';
+        badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
+      } else if (repo.otel.errorCount > 0) {
+        badgeText = `${repo.otel.errorCount} ERR`;
+        badgeFg = isLight ? '#b91c1c' : '#fda4af';
+        badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
+        badgeUseMono = true;
+      } else if (repo.hasCriticalBreach) {
+        badgeText = 'BREACH';
+        badgeFg = isLight ? '#b91c1c' : '#fda4af';
+        badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
+      } else if (drapeMode === 'entropy' && (repo.dirtyFiles > 0 || repo.worktreeCount > 0)) {
+        badgeText = `${repo.dirtyFiles}D·${repo.worktreeCount}WT`;
+        badgeFg = isLight ? '#b45309' : '#f5c56b';
+        badgeBg = isLight ? 'rgba(253, 230, 138, 0.65)' : 'rgba(212, 148, 58, 0.24)';
+        badgeUseMono = true;
+      } else if (drapeMode === 'ontology') {
+        badgeText =
+          isOnto && repo.practices.length > 0
+            ? `${zone.shortLabel} · ${repo.practices.length}P`
+            : zone.shortLabel;
+        if (zone.id === 'product_offering') {
+          badgeFg = isLight ? '#047857' : '#6ee7b7';
+        } else if (zone.id === 'production_line') {
+          badgeFg = isLight ? '#0369a1' : '#7dd3fc';
+        } else if (zone.id === 'rnd_lab') {
+          badgeFg = isLight ? '#6d28d9' : '#c4b5fd';
+        } else {
+          badgeFg = isLight ? '#7c3aed' : '#ddd6fe';
+        }
+        badgeBg =
+          salience === 'elevated'
+            ? isLight
+              ? 'rgba(186, 230, 253, 0.55)'
+              : 'rgba(56, 163, 199, 0.22)'
+            : null;
+      } else if (drapeMode === 'drift' && (repo.dirtyFiles >= 5 || repo.branchCount > 3)) {
+        badgeText = 'BUILDUP';
+        badgeFg = isLight ? '#b45309' : '#f5c56b';
+        badgeBg = isLight ? 'rgba(253, 230, 138, 0.65)' : 'rgba(212, 148, 58, 0.24)';
+      } else if (drapeMode === 'drift') {
+        badgeText = isOnto ? cluster.short : zone.shortLabel;
+        if (isOnto) {
+          badgeFg =
+            cluster.short === 'BUILDUP'
+              ? isLight
+                ? '#b45309'
+                : '#e4b165'
+              : isLight
+              ? '#0369a1'
+              : '#7dd3fc';
+        } else {
+          badgeFg = isLight ? '#6d28d9' : '#c4b5fd';
+        }
+        badgeBg =
+          salience === 'elevated'
+            ? isLight
+              ? 'rgba(186, 230, 253, 0.62)'
+              : 'rgba(56, 163, 199, 0.22)'
+            : null;
+      } else {
+        // Similarity drape
+        badgeText = cluster.short;
+        badgeFg = isLight ? '#1e293b' : cluster.accent;
+        badgeBg =
+          salience === 'elevated'
+            ? isLight
+              ? 'rgba(226, 232, 240, 0.85)'
+              : 'rgba(30, 44, 68, 0.85)'
+            : null;
+      }
+
+      const nameWeight = salience === 'calm' ? 600 : 700;
+      const accentStripW = salience === 'critical' ? 2.5 : 0;
+      const leftPad = basePadX + (accentStripW > 0 ? Math.round(3.5 * Math.max(1, eff * 0.9)) : 0);
+      const rightPad = basePadX;
+      const effectiveTagPadX = badgeBg ? chipPadX : 0;
+
+      ctx.font = `${nameWeight} ${nameFontPx}px ${CANVAS_FONT_SANS}`;
+      const nameW = ctx.measureText(repo.name).width;
+      ctx.font = `700 ${tagFontPx}px ${badgeUseMono ? CANVAS_FONT_MONO : CANVAS_FONT_SANS}`;
+      const badgeW = ctx.measureText(badgeText).width + effectiveTagPadX * 2;
+      const pillW = Math.ceil(leftPad + nameW + baseGapX + badgeW + rightPad);
+
+      preparedPlates.push({
+        item,
+        anchor,
+        salience,
+        priority,
+        isSelected,
+        isBeaconed,
+        isHovered,
+        isSacred,
+        isBuildup,
+        badgeText,
+        badgeFg,
+        badgeBg,
+        badgeUseMono,
+        namePx: nameFontPx,
+        tagPx: tagFontPx,
+        nameW,
+        badgeW,
+        pillW,
+        pillH,
+        leftPad,
+        rightPad,
+        gapX: baseGapX,
+        tagPadX: effectiveTagPadX,
+        tagPadY: chipPadY,
+        accentStripW,
+        zoneLabel: zone.label,
+      });
+
+      solverItems.push({
+        id: repo.id,
+        anchorX: anchor.sx,
+        anchorY: anchor.sy,
+        w: pillW,
+        h: pillH,
+        priority,
+        depthZ: p.z,
+        plinthRect: item.plotRect,
+      });
+    }
+
+    const layoutResult = solveNameplateLayout(
+      solverItems,
+      W,
+      H,
+      topSafe,
+      bottomSafe,
+      hardObstacles,
+      eff
+    );
+
+    // Painter's z-order: render Calm first -> Elevated second -> Critical LAST (always on top!)
+    const drawOrder = [...preparedPlates].sort(
+      (a, b) => a.priority - b.priority || a.item.p.z - b.item.p.z
+    );
+
+    const placedLabelExports: Array<{
+      repoId: string;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      x0: number;
+      y0: number;
+      x1: number;
+      y1: number;
+      salience: NameplateSalience;
+    }> = [];
+
+    for (const plate of drawOrder) {
+      const { item, salience, isSelected, isBeaconed, isHovered, isSacred, isBuildup } = plate;
+      const { p, capTopCenter, capNdcZ, alpha } = item;
+      const repo = p.repo;
+      const solved = layoutResult.boxes.get(repo.id);
+      if (!solved) continue;
+
+      const lx = solved.x;
+      const ly = solved.y;
+      const { pillW: pw, pillH: ph } = plate;
+      const labelRect = solved.rect;
+      placedLabels.push(labelRect);
+      placedLabelExports.push({
+        repoId: repo.id,
+        x: lx,
+        y: ly,
+        w: pw,
+        h: ph,
+        x0: labelRect.x0,
+        y0: labelRect.y0,
+        x1: labelRect.x1,
+        y1: labelRect.y1,
+        salience,
+      });
+      const plotRect = mergeRect(item.plotRect, labelRect);
+
+      ctx.save();
+      ctx.globalAlpha = isBeaconed || salience === 'critical' ? 1.0 : alpha;
+
+      // Crisp 1px leader hairline from nearest nameplate edge to summit anchor + 2.5px summit dot
+      const edgeAttachX = clamp(capTopCenter.sx, lx + 10, lx + pw - 10);
+      const edgeAttachY = clamp(capTopCenter.sy, ly, ly + ph);
+      const leaderStroke = isBeaconed
+        ? 'rgba(103, 232, 249, 0.92)'
+        : isSacred
+        ? isLight
+          ? 'rgba(220, 38, 38, 0.72)'
+          : 'rgba(229, 72, 77, 0.72)'
+        : isSelected || isHovered
+        ? isLight
+          ? 'rgba(2, 132, 199, 0.80)'
+          : 'rgba(56, 189, 248, 0.78)'
+        : isBuildup
+        ? isLight
+          ? 'rgba(217, 119, 6, 0.62)'
+          : 'rgba(217, 155, 56, 0.56)'
+        : isLight
+        ? 'rgba(100, 116, 139, 0.45)'
+        : 'rgba(100, 124, 156, 0.38)';
+
+      ctx.beginPath();
+      ctx.moveTo(capTopCenter.sx, capTopCenter.sy);
+      ctx.lineTo(edgeAttachX, edgeAttachY);
+      ctx.strokeStyle = leaderStroke;
+      ctx.lineWidth = isBeaconed ? 1.5 : 1.0;
+      ctx.stroke();
+
+      if (solved.shiftedPx > 10 || salience === 'critical' || isBeaconed) {
+        ctx.beginPath();
+        ctx.arc(capTopCenter.sx, capTopCenter.sy, 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = isBeaconed
+          ? '#67e8f9'
+          : isSacred
+          ? isLight
+            ? '#dc2626'
+            : '#e5484d'
+          : isSelected || isHovered
+          ? '#38bdf8'
+          : isBuildup
+          ? '#d4943a'
+          : isLight
+          ? '#64748b'
+          : '#94a3b8';
+        ctx.fill();
+      }
+
+      // 3-Tier Status Salience Pill Surface
+      const pillRadius = Number((4.5 * Math.max(1, eff * 0.9)).toFixed(2));
+      drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
+      if (salience === 'critical') {
+        ctx.fillStyle = isLight ? 'rgba(255, 245, 246, 0.96)' : 'rgba(32, 10, 14, 0.96)';
+      } else if (salience === 'elevated') {
+        ctx.fillStyle = isLight
+          ? isBeaconed
+            ? 'rgba(236, 254, 255, 0.97)'
+            : isSelected
+            ? 'rgba(240, 249, 255, 0.96)'
+            : 'rgba(255, 251, 235, 0.95)'
+          : isBeaconed
+          ? 'rgba(10, 36, 54, 0.97)'
+          : isSelected
+          ? 'rgba(13, 30, 44, 0.96)'
+          : 'rgba(18, 24, 36, 0.93)';
+      } else {
+        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(7, 13, 23, 0.82)';
+      }
+      ctx.fill();
+
+      // 2.5px Sacred Red left accent strip on Critical pills
+      if (plate.accentStripW > 0) {
+        ctx.save();
+        drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
+        ctx.clip();
+        ctx.fillStyle = isLight ? '#dc2626' : '#e5484d';
+        ctx.fillRect(lx, ly, plate.accentStripW, ph);
+        ctx.restore();
+      }
+
+      // Border stroke by salience tier
+      drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
+      if (isBeaconed) {
+        ctx.strokeStyle = isLight ? '#0891b2' : '#67e8f9';
+        ctx.lineWidth = 1.8;
+      } else if (salience === 'critical') {
+        ctx.strokeStyle = isLight ? '#dc2626' : '#e5484d';
+        ctx.lineWidth = 1.6;
+      } else if (salience === 'elevated') {
+        ctx.strokeStyle =
+          isSelected || isHovered
+            ? isLight
+              ? '#0284c7'
+              : '#38bdf8'
+            : isLight
+            ? '#d97706'
+            : 'rgba(217, 155, 56, 0.85)';
+        ctx.lineWidth = 1.3;
+      } else {
+        ctx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.68)' : 'rgba(48, 70, 100, 0.62)';
+        ctx.lineWidth = 1.0;
+      }
+      ctx.stroke();
+
+      // Voice 1 Geometric Sans repo name
+      const nameWeight = salience === 'calm' ? 600 : 700;
+      ctx.font = `${nameWeight} ${plate.namePx}px ${CANVAS_FONT_SANS}`;
+      ctx.fillStyle =
+        salience === 'critical'
+          ? isLight
+            ? '#18181b'
+            : '#ffffff'
+          : salience === 'elevated'
+          ? isLight
+            ? '#0f172a'
+            : '#f8fafc'
+          : isLight
+          ? '#1e293b'
+          : '#dce7f5';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(repo.name, lx + plate.leftPad, ly + ph * 0.5 + 0.5);
+
+      // Status / Zone Tag (bordered chip for Critical/Elevated, borderless muted text for Calm)
+      const bx = lx + plate.leftPad + plate.nameW + plate.gapX;
+      if (plate.badgeBg) {
+        drawRoundedRect(
+          ctx,
+          bx,
+          ly + plate.tagPadY,
+          plate.badgeW,
+          Math.max(12, ph - plate.tagPadY * 2),
+          Number((3 * Math.max(1, eff * 0.85)).toFixed(2))
+        );
+        ctx.fillStyle = plate.badgeBg;
+        ctx.fill();
+      }
+      ctx.font = `700 ${plate.tagPx}px ${plate.badgeUseMono ? CANVAS_FONT_MONO : CANVAS_FONT_SANS}`;
+      ctx.fillStyle = plate.badgeFg;
+      ctx.fillText(plate.badgeText, bx + plate.tagPadX, ly + ph * 0.5 + 0.5);
+
+      // Zero-Truncation Hover Reticle Data (Zone moved to Row 1 so Row 2 stays concise & unclipped)
+      if (plotRect) {
+        const padded = padRect(plotRect, 4)!;
+        const statusStr =
+          repo.activeFaults.length > 0
+            ? `FAULT ${repo.activeFaults[0].faultType}`
+            : repo.otel.errorCount > 0
+            ? `${repo.otel.errorCount} OTel ERR`
+            : repo.hasCriticalBreach
+            ? `BREACH · Health ${repo.healthPct}%`
+            : `Health ${repo.healthPct}%`;
+
+        const row2Parts: string[] = [
+          `${repo.branchCount} br`,
+          `${repo.dirtyFiles} dirty`,
+          `${repo.worktreeCount} WT`,
+        ];
+        const activeRecentCrew = (repo.crew?.activeCount ?? 0) + (repo.crew?.recentCount ?? 0);
+        if (activeRecentCrew > 0 || (repo.crew?.agents?.length ?? 0) > 0) {
+          const blkSuffix =
+            (repo.crew?.blockedItems ?? 0) > 0 ? ` (${repo.crew.blockedItems} blk)` : '';
+          row2Parts.push(`${activeRecentCrew}/${repo.crew.agents.length} crew${blkSuffix}`);
+        }
+        if (repo.otel.spanCount > 0) {
+          const spanWord = repo.otel.spanCount === 1 ? 'span' : 'spans';
+          const errSuffix = repo.otel.errorCount > 0 ? ` (${repo.otel.errorCount} ERR)` : '';
+          row2Parts.push(`${repo.otel.spanCount} ${spanWord}${errSuffix}`);
+        }
+
+        nextHits.push({
+          kind: 'plot',
+          repoId: repo.id,
+          rect: padded,
+          ndcZ: capNdcZ,
+          reticleL1: `${repo.id} · ${plate.zoneLabel} · ${statusStr}`,
+          reticleL2: row2Parts.join(' · '),
+        });
+      }
+
+      ctx.restore();
+    }
+
+    // Expose exact placed label rects & collision count for automated G5 Playwright gate
+    const hudAny = this.hudCanvas as unknown as Record<string, unknown>;
+    hudAny.__holoLabelRects = placedLabelExports;
+    hudAny.__holoSeaFloorRects = seaFloorExports;
+    this.hudCanvas.dataset.labelCollisions = String(layoutResult.residualOverlapPairs);
+
+    // PASS 3: Trace Theatre & Ambient Multi-Hop Filament Choreography
+    if (traceTheatre.active || traceTheatre.ambientActive) {
+      this.renderTraceTheatreOverlay(ctx, W, H, nextHits, [...placedLabels, ...hardObstacles]);
+    }
+
+    // Draw pre-computed 4-Zone Sea-Floor Horizon Markers (Voice 1 Geometric Sans)
+    if (seaFloorPlan) {
+      const {
+        westX,
+        westW,
+        eastX,
+        eastW,
+        centerX,
+        ty,
+        th,
+        seaPadX,
+        seaFontPx,
+        westSegs,
+        eastSegs,
+      } = seaFloorPlan;
+
+      ctx.font = `700 ${seaFontPx}px ${CANVAS_FONT_SANS}`;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
 
       const drawZoneBand = (
         x: number,
@@ -2884,8 +3316,8 @@ export class HoloTerrainEngine {
         segs: Array<{ text: string; color: string }>,
         borderCol: string
       ) => {
-        drawRoundedRect(ctx, x, ty, w, th, Number((4 * ts).toFixed(2)));
-        ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.86)' : 'rgba(5, 9, 17, 0.78)';
+        drawRoundedRect(ctx, x, ty, w, th, Number((4.5 * Math.max(1, eff * 0.9)).toFixed(2)));
+        ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.88)' : 'rgba(5, 9, 17, 0.80)';
         ctx.fill();
         ctx.strokeStyle = borderCol;
         ctx.lineWidth = 0.95;
@@ -2900,29 +3332,27 @@ export class HoloTerrainEngine {
         }
       };
 
-      if (W >= westW + eastW + gapHalf * 2 + 24) {
-        drawZoneBand(
-          centerX - gapHalf - westW,
-          westW,
-          westSegs,
-          isLight ? 'rgba(103, 189, 217, 0.48)' : 'rgba(56, 163, 199, 0.36)'
-        );
+      drawZoneBand(
+        westX,
+        westW,
+        westSegs,
+        isLight ? 'rgba(103, 189, 217, 0.52)' : 'rgba(56, 163, 199, 0.38)'
+      );
 
-        // Subtle meridian vertical divider tick between West and East bands
-        ctx.beginPath();
-        ctx.moveTo(centerX, ty + 2);
-        ctx.lineTo(centerX, ty + th - 2);
-        ctx.strokeStyle = isLight ? 'rgba(203, 213, 225, 0.55)' : 'rgba(148, 163, 184, 0.42)';
-        ctx.lineWidth = 1.1;
-        ctx.stroke();
+      // Subtle meridian vertical divider tick between West and East bands
+      ctx.beginPath();
+      ctx.moveTo(centerX, ty + 2);
+      ctx.lineTo(centerX, ty + th - 2);
+      ctx.strokeStyle = isLight ? 'rgba(203, 213, 225, 0.58)' : 'rgba(148, 163, 184, 0.44)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
 
-        drawZoneBand(
-          centerX + gapHalf,
-          eastW,
-          eastSegs,
-          isLight ? 'rgba(167, 139, 250, 0.48)' : 'rgba(129, 104, 184, 0.36)'
-        );
-      }
+      drawZoneBand(
+        eastX,
+        eastW,
+        eastSegs,
+        isLight ? 'rgba(167, 139, 250, 0.52)' : 'rgba(129, 104, 184, 0.38)'
+      );
     }
 
     this.hitTargets = nextHits;

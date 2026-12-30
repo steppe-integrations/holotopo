@@ -254,3 +254,20 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`0` TS errors, rebuilt post-OG card refresh)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **21 / 21 PASS** (including live right-click pan + `contextmenu` suppression, `A+` `100% -> 130%` reload persistence + reset, and Apache 2.0 Footer check)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 12. HoloTopo v2.4 — Design Council Cockpit Ergonomics Rebuild: Two-Voice Typography, Continuous Viewport Optical Floor, `[Aa ▾]` Display Popover, Zero-Truncation Reticles & 3D Label Collision Solver (`45 / 45` Automated + Zero Leaks)
+
+- **Design Council Autopsy & Converged Ergonomics Architecture:**
+  - **Strict Two-Voice Typography (`cockpit.css`, `holoTerrainEngine.ts`):** Geometric Sans (`Inter` / system sans) across all UI controls, dropdowns, Command Dock verbs, Hover Reticle, cards, prose, and 3D map nameplates/tags; tabular Mono reserved strictly for `<kbd>`, KPI numbers, routes, SHAs, and code/OTLP snippets. Eliminated all 33 inline `style={{ fontSize }}` holdouts, replaced fixed `.info-glyph` (`13×13px`) with crisp vector SVG (`>=16–18px`), enforced unitless `line-height`, and switched inactive `[data-tooltip]::after` to `display: none`.
+  - **Continuous Viewport-Aware Optical Floor + 4 Honest User Tiers:** `--opt-px: clamp(13px, calc(10.6px + 0.125vw + 0.10vh), 16px)` (`13.0px` @ `1280` → `13.3px` @ `1440` → `14.1px` @ `1920` → **`15.2px`** @ `2560` out-of-the-box) × `S 90% / M 100% / L 115% / XL 130%` with zero `1.18` TopBar cap (`1920`/`2560` scale uncapped to `18.3px` / `19.8px`).
+  - **Meridian-Centered `56–64px` TopBar & `[Aa ▾]` Display Popover (`TopBar.tsx`):** `grid-template-columns: 1fr auto 1fr` gated to `>=1840px` (`>=2100px` @ `XL`), recessed Lens Rail (`1 Health · 2 Volume · 3 Zones · 4 Similar | 5 Links · 6 Trace`), intact `3 AM Lock` down to `1280×720 @ XL`, and clip-proof `[Aa ▾]` popover (stays open during live preview clicks; houses `S/M/L/XL`, single-border `[ − | % | + ]`, `Auto-fit` indicator, and `Graphite / Light` theme).
+  - **Zero-Truncation Edge-Measured Hover Reticle & `InfoPopover` (`HoloStage.tsx`, `InfoPopover.tsx`):** Moved Zone to Row 1, removed `text-overflow: ellipsis` from `.hud-reticle`, measured live `offsetWidth`/`offsetHeight` to auto-flip near edges (`0px` off-stage/off-viewport bleed across all 16 repos).
+  - **3-Tier 3D Nameplate Salience & 16-Candidate 2-Ring + Relaxation Solver (`terrainMath.ts`, `holoTerrainEngine.ts`):** Crimson alert salience + top z-order for `FAULT`/`BREACH`, subdued slate for calm repos, live DOM obstacle sync (`setUiObstacles`), 1px leader hairlines, and `0` colliding nameplate pairs across all 120 pairs × 16 viewport×scale states.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` errors, rebuilt post-media refresh)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full automated **G1–G5** matrix across `1280×720`, `1440×900`, `1920×1080`, `2560×1440` × `S/M/L/XL` + `1280×720 @ XL ?panels=all` rail squeeze)
+  - `scripts/capture_media.mjs --only hero,story-01,story-02,story-03`: **PASS** (`holotopo-hero.gif` `2.32 MiB <= 4.00 MiB`; all 3 story `.webm` clips `< 360 KiB`)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
