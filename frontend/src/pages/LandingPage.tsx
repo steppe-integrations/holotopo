@@ -9,30 +9,23 @@ export interface LandingPageProps {
   onNavigate: (view: AppView, query?: string) => void;
 }
 
-const QUICKSTART_AGENT_PROMPT = `Clone https://github.com/steppe-integrations/holotopo.git (zero-pip Python 3.10+ stdlib; prebuilt frontend/dist/ is included so Node.js is optional).
-Run \`python3 holotopo.py setup --yes --workspace <PATH_TO_MY_REPOS> --out holotopo.local.json\` without modifying tracked \`holotopo.manifest.json\`.
-Start \`python3 holotopo.py --manifest ./holotopo.local.json\`, verify \`GET http://127.0.0.1:8896/api/health\` returns 200 OK, confirm external repos stay Tier-A Read-Only (Observe mode), and verify \`git status\` stays clean.`;
-
 export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
   const [landingGrillMode, setLandingGrillMode] = useState<'recon' | 'coach'>('recon');
 
   return (
     <main className="site-main">
-      {/* HERO */}
+      {/* 1. TELL THEM WHAT YOU'RE GOING TO SHOW THEM (HERO) */}
       <section className="site-hero">
         <div className="site-container site-hero-grid">
           <div className="site-hero-copy">
-            <span className="site-eyebrow">
-              Zero-Pip Python 3 · Vanilla WebGL2 · MIT Open Source
-            </span>
+            <span className="site-eyebrow">Live 3D Map for Multi-Repo Workspaces</span>
             <h1 className="site-hero-title">
-              See your entire multi-repo workspace as live 3D topography.
+              See all your code repos and AI agents at a glance.
             </h1>
             <p className="site-lead">
-              HoloTopo turns local Git repositories, structural code similarity, and native
-              OpenTelemetry traces into a calm, read-only WebGL2 elevation map. Spot dirty
-              buildup, copy-forks, active faults, and agent traffic in seconds — then adopt
-              only the modules you want.
+              When a dozen repositories and agents are moving at once, terminal tabs and folder
+              lists turn into noise. HoloTopo turns your workspace into a calm 3D relief map — so
+              you spot what&rsquo;s calm, what&rsquo;s piling up, and what broke in seconds.
             </p>
 
             <div className="site-cta-row">
@@ -42,29 +35,31 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 onClick={() => onNavigate('demo')}
                 data-testid="cta-launch-demo"
               >
-                {runtimeMode === 'live' ? 'Open Live 3D Cockpit' : 'Launch Live 3D Demo'}
+                {runtimeMode === 'live' ? 'Open Live 3D Map' : 'Try Live 3D Map'}
               </button>
               <button
                 type="button"
                 className="site-btn site-btn-secondary site-btn-lg"
-                onClick={() => onNavigate('demo', 'briefing=1')}
-                data-testid="cta-start-briefing"
-              >
-                ▶ 60s Guided HUD Briefing
-              </button>
-              <button
-                type="button"
-                className="site-btn site-btn-ghost site-btn-lg"
                 onClick={() => onNavigate('builder')}
                 data-testid="cta-open-builder"
               >
-                Build Loadout
+                Set Up on Your Repos
+              </button>
+            </div>
+
+            <div className="site-hero-tour-row">
+              <button
+                type="button"
+                className="site-inline-link site-tour-link"
+                onClick={() => onNavigate('demo', 'briefing=1')}
+                data-testid="cta-start-briefing"
+              >
+                Take the 4-step live tour →
               </button>
             </div>
 
             <p className="site-spec-line">
-              Observe by default · <code>GIT_OPTIONAL_LOCKS=0</code> · Backend-enforced{' '}
-              <code>3 AM</code> lock (<code>HTTP 423</code>) · Zero Node.js required to run locally
+              Runs locally on your machine · Read-only by default · Never edits your repos.
             </p>
           </div>
 
@@ -72,257 +67,284 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             <MediaPreview
               videoSrc="./media/holotopo-hero.webm"
               posterSrc="./media/holotopo-hero-poster.png"
-              alt="HoloTopo 3D WebGL2 topography cycling drapes, structural similarity links, and Trace Theatre comet arcs across 16 repositories"
+              alt="HoloTopo 3D relief map showing 16 repositories, glowing red trouble peaks, and moving light arcs"
               autoPlay
               showReplay
-              durationLabel="Live capture · 16-repo replay"
+              durationLabel="16 repos · Live 3D replay"
               className="site-hero-preview"
             />
             <div className="site-media-caption">
               <span>
-                Real WebGL2 capture from the 14-day <strong>Acme Software Factory</strong> replay dataset.
+                Real 3D capture from the 14-day <strong>Acme Software Factory</strong> sample
+                workspace.
               </span>
               <button
                 type="button"
                 className="site-inline-link"
                 onClick={() => onNavigate('demo')}
               >
-                Interact with this 3D scene →
+                Interact with this 3D map →
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* WHY FIXED 3D TOPOGRAPHY BEATS WALLS OF TEXT (TOPOGRAPHICAL RELIEF / SATELLITE -> HOLO HUD) */}
-      <section className="site-section site-cognition-section" id="why-spatial" data-testid="landing-why-spatial">
+      {/* 2. TELL THEM AGAIN (THE ONLY 4 THINGS YOU NEED TO READ THE MAP) */}
+      <section
+        className="site-section site-section-alt site-cues-section"
+        id="four-cues"
+        data-testid="landing-why-spatial"
+      >
         <div className="site-container">
           <div className="site-section-head">
-            <span className="site-eyebrow">Topographical Maps · Satellite View · Live Holographic HUD</span>
-            <h2>Read Your Whole Multi-Repo Estate Like a Relief Map — Not a Wall of Text</h2>
+            <span className="site-eyebrow">Four Visual Cues</span>
+            <h2>The only 4 things you need to read the map</h2>
             <p className="site-section-lead">
-              You already know how to read terrain on a topographical map or satellite view in a
-              single glance. HoloTopo brings that same fixed geography and temporal motion to 10–30+
-              Git repos and AI agent swarms — eliminating context-shift fatigue so your brain stays
-              free for creative work.
+              Every repository keeps a permanent spot on the landscape. Learn these four signals
+              once and you can scan your whole workspace in two seconds.
             </p>
           </div>
 
-          <div className="site-cognition-grid">
-            <article className="site-cognition-beat">
-              <span className="site-cognition-num">01 · SPATIAL MEMORY</span>
-              <h3>Fixed 4-Zone Coordinates — Learn Where Each Repo Lives Once</h3>
+          <div className="site-cues-grid">
+            <article className="site-cue-card site-cue-height">
+              <div className="site-cue-head">
+                <span className="site-cue-dot" aria-hidden="true" />
+                <span className="site-cue-kicker">01 · HEIGHT</span>
+              </div>
+              <h3>Height = Work piling up</h3>
               <p>
-                Every repo keeps a permanent <code>(x, z)</code> position across four spatial zones
-                (<strong>Product Offering · Production Line</strong> West of the meridian;{' '}
-                <strong>R&amp;D Lab · Creative Space</strong> East). Once you know where a service
-                sits, you spot movement immediately without re-reading folder lists.
+                Calm, tidy repos stay low and flat. Uncommitted files, extra branches, and active
+                work raise a repo into a taller hill.
               </p>
             </article>
 
-            <article className="site-cognition-beat">
-              <span className="site-cognition-num">02 · &lt; 250 MS VISUAL POP-OUT</span>
-              <h3>Elevation, Plinth Shapes &amp; Earned Sacred Red</h3>
+            <article className="site-cue-card site-cue-red">
+              <div className="site-cue-head">
+                <span className="site-cue-dot" aria-hidden="true" />
+                <span className="site-cue-kicker">02 · RED</span>
+              </div>
+              <h3>Red = Actually broken</h3>
               <p>
-                Height, 3D artifact stacks, and a single strictly reserved{' '}
-                <strong>Sacred Red</strong> channel fire parallel visual processing — replacing slow,
-                serial lexical reading. Every visual cue is formally documented in{' '}
-                <a href="./visual-grammar.md" target="_blank" rel="noreferrer" className="site-inline-link">
-                  <code>visual-grammar.md</code>
-                </a>{' '}
-                so any agent can customize it for your team.
+                Red is never decoration. A hill only glows red when a real check fails, a lock
+                stalls, or an error span fires.
               </p>
             </article>
 
-            <article className="site-cognition-beat">
-              <span className="site-cognition-num">03 · TEMPORAL EXPOSURE &amp; SOFT UNFOLD</span>
-              <h3>Scrub Rhythm Across Days — Unfold Depth Only When Earned</h3>
+            <article className="site-cue-card site-cue-arcs">
+              <div className="site-cue-head">
+                <span className="site-cue-dot" aria-hidden="true" />
+                <span className="site-cue-kicker">03 · MOVING LIGHT</span>
+              </div>
+              <h3>Moving light = Work jumping repos</h3>
               <p>
-                Start on a full-bleed Tier 0 map with multi-hop ambient trace filaments, click any
-                peak or arc for Tier 1 floating glass, or drag the Physical Time-Machine Pulse
-                (with live hover-to-peak cyan beacon) across Days 01–14. Take the{' '}
-                <button
-                  type="button"
-                  className="site-inline-link"
-                  onClick={() => onNavigate('demo', 'briefing=1')}
-                >
-                  7-step interactive HUD briefing →
-                </button>{' '}
-                to see every layer unveiled live in 60 seconds.
+                Bright arcs travel from one hill to another whenever a commit, handoff, or trace
+                crosses between repositories.
+              </p>
+            </article>
+
+            <article className="site-cue-card site-cue-time">
+              <div className="site-cue-head">
+                <span className="site-cue-dot" aria-hidden="true" />
+                <span className="site-cue-kicker">04 · TIMELINE</span>
+              </div>
+              <h3>Timeline = Rewind any day</h3>
+              <p>
+                Hover a past spike to light a cyan beam on the owning repo, or drag backward to
+                watch how a problem started.
               </p>
             </article>
           </div>
         </div>
       </section>
 
-      {/* FLAGSHIP 1-URL AGENT SELF-GRILL + SYMBIOTIC STANDARDS TEXTBOOK */}
-      <section className="site-section site-section-alt" id="agent-self-grill" data-testid="landing-agent-grill">
-        <div className="site-container">
-          <div className="site-section-head">
-            <span className="site-eyebrow">1-URL Seamless Adoption · Human + Machine Readable</span>
-            <h2>Point Your AI Agent Here (Self-Grill Protocol)</h2>
-            <p className="site-section-lead">
-              Don&apos;t memorize bespoke jargon. Hand your agent{' '}
-              <a href="./llms.txt" target="_blank" rel="noreferrer" className="site-inline-link">
-                <code>llms.txt</code>
-              </a>{' '}
-              or{' '}
-              <a href="./agent-grill.md" target="_blank" rel="noreferrer" className="site-inline-link">
-                <code>agent-grill.md</code>
-              </a>{' '}
-              so it inspects your workspace silently first, grills you on only the 3–5 unresolved
-              intent questions, and configures HoloTopo strictly read-only.
-            </p>
-          </div>
-
-          <div className="site-grill-box">
-            <div className="site-grill-bar">
-              <div className="site-mode-tabs" role="tablist" aria-label="Agent self-grill mode">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={landingGrillMode === 'recon'}
-                  data-testid="landing-grill-mode-recon"
-                  className={`site-mode-tab ${landingGrillMode === 'recon' ? 'is-active' : ''}`}
-                  onClick={() => setLandingGrillMode('recon')}
-                >
-                  Mode A · Recon + Auto-Tap (Coding Agent)
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={landingGrillMode === 'coach'}
-                  data-testid="landing-grill-mode-coach"
-                  className={`site-mode-tab ${landingGrillMode === 'coach' ? 'is-active' : ''}`}
-                  onClick={() => setLandingGrillMode('coach')}
-                >
-                  Mode B · Prompt Coach (Chat Model)
-                </button>
-              </div>
-              <div className="site-grill-raw-links">
-                <a href="./llms.txt" target="_blank" rel="noreferrer">
-                  Raw <code>llms.txt</code>
-                </a>
-                <a href="./agent-grill.md" target="_blank" rel="noreferrer">
-                  Raw <code>agent-grill.md</code>
-                </a>
-                <a href="./visual-grammar.md" target="_blank" rel="noreferrer">
-                  Raw <code>visual-grammar.md</code>
-                </a>
-              </div>
+      {/* 3, 4, 5. SHOW THEM -> TELL WHAT YOU SHOWED -> SHOW AGAIN -> TELL -> SHOW AGAIN -> TELL */}
+      <section className="site-section site-stories-section" id="see-it-in-action">
+        <div className="site-container site-stories-stack">
+          {/* SHOW #1 + TELL WHAT YOU SHOWED */}
+          <article className="site-story-row" data-testid="story-spot-trouble">
+            <div className="site-story-media">
+              <MediaPreview
+                videoSrc="./media/story-01-spot-trouble.webm"
+                posterSrc="./media/story-01-spot-trouble.png"
+                alt="3D factory map contrasting calm flat repos with glowing red acme-qa-gate peak and quick summary card"
+                autoPlay
+                showReplay
+                durationLabel="Clip 1 · Spot trouble"
+              />
             </div>
+            <div className="site-story-copy">
+              <span className="site-story-kicker">01 · SPOT TROUBLE</span>
+              <h2>1. Spot trouble without reading a list</h2>
+              <p className="site-story-lead">
+                Instead of checking 16 folders one by one, scan the horizon. Flat cool ground is
+                healthy; tall glowing red peaks need attention right now.
+              </p>
+              <div className="site-story-saw-label">What you just saw</div>
+              <ul className="site-story-bullets">
+                <li>
+                  <strong>Instant contrast:</strong> Calm repos sit low and cool while{' '}
+                  <code>acme-qa-gate</code> rises and glows red beside 2 other active alerts.
+                </li>
+                <li>
+                  <strong>One click for context:</strong> Clicking the red peak glides the camera
+                  in and floats a compact summary card right beside the hill.
+                </li>
+                <li>
+                  <strong>Map stays open:</strong> You see the failing check and local counts
+                  without losing sight of the rest of the workspace.
+                </li>
+              </ul>
+              <button
+                type="button"
+                className="site-inline-link site-story-cta"
+                onClick={() => onNavigate('demo')}
+              >
+                Click a peak in the live map →
+              </button>
+            </div>
+          </article>
 
-            {landingGrillMode === 'recon' ? (
-              <CopyBlock
-                variant="block"
-                label="Mode A · Coding Agent Self-Grill (Claude Code / Codex / Cursor / Hermes / Antigravity)"
-                text={MODE_A_GRILL_PROMPT}
-                copyButtonLabel="Copy Mode A Trigger"
-                nextStepMessage="Copied — paste into your coding agent inside your repos folder. It inspects read-only first, then asks 3-5 focused questions."
-                testId="landing-copy-grill-recon"
+          {/* SHOW #2 + TELL WHAT YOU SHOWED */}
+          <article className="site-story-row is-reversed" data-testid="story-follow-motion">
+            <div className="site-story-media">
+              <MediaPreview
+                videoSrc="./media/story-02-follow-motion.webm"
+                posterSrc="./media/story-02-follow-motion.png"
+                alt="Glowing light arcs traveling between 3D repository peaks with a compact bottom explanation strip"
+                autoPlay
+                showReplay
+                durationLabel="Clip 2 · Follow motion"
               />
-            ) : (
-              <CopyBlock
-                variant="block"
-                label="Mode B · Chat Model Prompt Coach (Claude.ai / ChatGPT / Gemini Web)"
-                text={MODE_B_COACH_PROMPT}
-                copyButtonLabel="Copy Mode B Trigger"
-                nextStepMessage="Copied — paste into any web chat model. It will interview you 1 question at a time and emit a tailored manifest + coding prompt."
-                testId="landing-copy-grill-coach"
+            </div>
+            <div className="site-story-copy">
+              <span className="site-story-kicker">02 · FOLLOW MOTION</span>
+              <h2>2. Watch work move between repos</h2>
+              <p className="site-story-lead">
+                When agents or services pass work across repositories, glowing light arcs fly
+                directly from the starting peak to the destination.
+              </p>
+              <div className="site-story-saw-label">What you just saw</div>
+              <ul className="site-story-bullets">
+                <li>
+                  <strong>Live trails across the floor:</strong> Glowing arcs and soft fading
+                  trails show which repos are talking right now.
+                </li>
+                <li>
+                  <strong>Plain-English reason:</strong> Clicking an arc opens a compact strip at
+                  the bottom explaining why work hopped — no log hunting needed.
+                </li>
+                <li>
+                  <strong>Step at your own pace:</strong> Pause or step forward one hop at a time
+                  while keeping the full 3D landscape open above it.
+                </li>
+              </ul>
+              <button
+                type="button"
+                className="site-inline-link site-story-cta"
+                onClick={() => onNavigate('demo', 'trace=1')}
+              >
+                Follow a live arc yourself →
+              </button>
+            </div>
+          </article>
+
+          {/* SHOW #3 + TELL WHAT YOU SHOWED */}
+          <article className="site-story-row" data-testid="story-rewind-time">
+            <div className="site-story-media">
+              <MediaPreview
+                videoSrc="./media/story-03-rewind-time.webm"
+                posterSrc="./media/story-03-rewind-time.png"
+                alt="Hovering Day 06 shoots a vertical cyan beam onto rnd-drift-probe and dragging left reshapes all 16 hills"
+                autoPlay
+                showReplay
+                durationLabel="Clip 3 · Rewind time"
               />
-            )}
+            </div>
+            <div className="site-story-copy">
+              <span className="site-story-kicker">03 · REWIND TIME</span>
+              <h2>3. Rewind any day to see how it started</h2>
+              <p className="site-story-lead">
+                A single snapshot hides whether a repo is recovering or spiraling. Scrub the
+                timeline to watch every mountain rise, flare, and settle.
+              </p>
+              <div className="site-story-saw-label">What you just saw</div>
+              <ul className="site-story-bullets">
+                <li>
+                  <strong>Spotlight before you click:</strong> Hovering a past spike shoots a
+                  bright cyan beam straight up through <code>rnd-drift-probe</code>.
+                </li>
+                <li>
+                  <strong>Drag across 14 days:</strong> Dragging left reshapes all 16 hills back to
+                  Day 06 and shifts the red alert to where trouble first began.
+                </li>
+                <li>
+                  <strong>One-click return:</strong> A clear top banner keeps you oriented while
+                  rewound and jumps straight back to today in one click.
+                </li>
+              </ul>
+              <button
+                type="button"
+                className="site-inline-link site-story-cta"
+                onClick={() => onNavigate('demo', 'day=6&panels=all')}
+              >
+                Drag the 14-day timeline →
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
 
-            <div className="site-standards-strip">
-              <div className="site-standards-item">
-                <span className="site-standards-tag">B&amp;W TEXTBOOK</span>
-                <strong>Self-Service Technical Manual</strong>
-                <p>Glance in 30s, dive deep, print to PDF, or point a model at raw Markdown.</p>
-                <div className="site-standards-actions">
-                  <button
-                    type="button"
-                    className="site-inline-link"
-                    data-testid="landing-open-handbook"
-                    onClick={() => onNavigate('handbook')}
-                  >
-                    Open /handbook →
-                  </button>
-                  <a href="./handbook.md" target="_blank" rel="noreferrer" className="site-inline-link">
-                    handbook.md
-                  </a>
-                </div>
-              </div>
-
-              <div className="site-standards-item">
-                <span className="site-standards-tag">INDUSTRY STANDARD · /OTEL</span>
-                <strong>OpenTelemetry OTLP/HTTP JSON</strong>
-                <p>3 env vars, native <code>POST /v1/traces</code>, dual-lane audit vs. trace SVG.</p>
-                <div className="site-standards-actions">
-                  <button
-                    type="button"
-                    className="site-inline-link"
-                    data-testid="landing-open-otel"
-                    onClick={() => onNavigate('otel')}
-                  >
-                    Open /otel Spec →
-                  </button>
-                  <button
-                    type="button"
-                    className="site-inline-link"
-                    onClick={() => onNavigate('demo', 'trace=1&speed=2')}
-                  >
-                    3D Trace Theatre →
-                  </button>
-                </div>
-              </div>
-
-              <div className="site-standards-item">
-                <span className="site-standards-tag">INDUSTRY STANDARD · /ONTOLOGY</span>
-                <strong>W3C PROV-O · DDD · SemConv</strong>
-                <p>Collapse → Unfold stepper, 5 independent state machines, practice lookup.</p>
-                <div className="site-standards-actions">
-                  <button
-                    type="button"
-                    className="site-inline-link"
-                    data-testid="landing-open-ontology"
-                    onClick={() => onNavigate('ontology')}
-                  >
-                    Open /ontology Spec →
-                  </button>
-                  <button
-                    type="button"
-                    className="site-inline-link"
-                    onClick={() => onNavigate('demo', 'drape=3&tab=ontology')}
-                  >
-                    3D Drape 3 →
-                  </button>
-                </div>
-              </div>
+      {/* 6. FINAL RECAP STRIP ("TELL THEM AGAIN WHAT THEY SAW") */}
+      <section className="site-recap-section" data-testid="landing-recap-strip">
+        <div className="site-container">
+          <div className="site-recap-banner">
+            <p className="site-recap-text">
+              Four cues, whole workspace: <strong>Height</strong> shows buildup.{' '}
+              <strong>Red</strong> means broken. <strong>Arcs</strong> show work moving.{' '}
+              <strong>Drag</strong> rewinds time.
+            </p>
+            <div className="site-recap-actions">
+              <button
+                type="button"
+                className="site-btn site-btn-primary site-btn-lg"
+                onClick={() => onNavigate('demo')}
+              >
+                Try Live 3D Map →
+              </button>
+              <button
+                type="button"
+                className="site-btn site-btn-secondary site-btn-lg"
+                onClick={() => onNavigate('builder')}
+              >
+                Set Up on Your Repos →
+              </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* UNDER-60-SECOND SELF-TAP QUICKSTART */}
-      <section className="site-section" id="quickstart">
+      {/* 7. SIMPLE LOCAL SETUP & AGENT HANDOFF */}
+      <section className="site-section site-section-alt" id="quickstart">
         <div className="site-container">
           <div className="site-section-head">
-            <span className="site-eyebrow">Under 60 Seconds</span>
-            <h2>Self-Tap Quickstart (Zero Pip, Zero Node.js)</h2>
+            <span className="site-eyebrow">Run It Locally</span>
+            <h2>Set up on your own repos in under a minute</h2>
             <p className="site-section-lead">
-              HoloTopo runs strictly on Python 3.10+ standard library and ships with a prebuilt
-              browser bundle in <code>frontend/dist/</code>. Your external repositories stay
-              read-only in Tier-A Observe mode unless you explicitly clone one into isolated
-              Quarantine.
+              Runs locally with Python 3 — nothing to install via <code>pip</code>, no Node.js
+              required, and strictly read-only on your repositories by default.
             </p>
           </div>
 
           <div className="site-quickstart-grid">
             <div className="site-steps-list">
               <div className="site-step-item">
-                <div className="site-step-num" aria-hidden="true">1</div>
+                <div className="site-step-num" aria-hidden="true">
+                  1
+                </div>
                 <div className="site-step-body">
-                  <h3>Clone the repository</h3>
-                  <p>Pull the zero-dependency Python runtime and prebuilt WebGL2 cockpit.</p>
+                  <h3>Clone HoloTopo</h3>
+                  <p>Pull the local Python runner and prebuilt 3D map.</p>
                   <CopyBlock
                     variant="cmd"
                     text="git clone https://github.com/steppe-integrations/holotopo.git && cd holotopo"
@@ -334,13 +356,14 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               </div>
 
               <div className="site-step-item">
-                <div className="site-step-num" aria-hidden="true">2</div>
+                <div className="site-step-num" aria-hidden="true">
+                  2
+                </div>
                 <div className="site-step-body">
-                  <h3>Point at your repos (git-ignored config)</h3>
+                  <h3>Point at your repos folder</h3>
                   <p>
-                    The plain-English wizard writes <code>holotopo.local.json</code> without
-                    touching tracked files. Or skip straight to Step 3 to explore the seeded
-                    16-repo sandbox.
+                    Saves a local git-ignored config without touching your repositories. Skip this
+                    step to try the bundled 16-repo sample first.
                   </p>
                   <CopyBlock
                     variant="cmd"
@@ -353,12 +376,13 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               </div>
 
               <div className="site-step-item">
-                <div className="site-step-num" aria-hidden="true">3</div>
+                <div className="site-step-num" aria-hidden="true">
+                  3
+                </div>
                 <div className="site-step-body">
-                  <h3>Launch the local 3D cockpit</h3>
+                  <h3>Open the local 3D map</h3>
                   <p>
-                    Starts the local HTTP API, OTLP receiver, and WebGL2 cockpit on{' '}
-                    <code>http://127.0.0.1:8896/</code>.
+                    Starts your local map at <code>http://127.0.0.1:8896/</code>.
                   </p>
                   <CopyBlock
                     variant="cmd"
@@ -371,137 +395,112 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               </div>
             </div>
 
-            <div className="site-agent-quickstart">
-              <h3>Or hand it to your coding agent (60-Second Prompt)</h3>
+            <div className="site-agent-quickstart" id="agent-self-grill" data-testid="landing-agent-grill">
+              <h3>Or let your coding agent set it up</h3>
               <p className="site-muted-prose">
-                Prefer letting Claude Code, Codex, Cursor, Hermes, or Antigravity wire it up?
-                Review the full prompt below, copy it, and replace{' '}
-                <code>&lt;PATH_TO_MY_REPOS&gt;</code>. Need only a subset of features?{' '}
+                Paste this prompt into Claude Code, Codex, Cursor, Hermes, or Antigravity. Your
+                agent inspects your workspace read-only first, asks 3–5 quick questions, and wires
+                everything cleanly.
+              </p>
+
+              <div className="site-mode-tabs site-mode-tabs-compact" role="tablist" aria-label="Agent setup mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={landingGrillMode === 'recon'}
+                  data-testid="landing-grill-mode-recon"
+                  className={`site-mode-tab ${landingGrillMode === 'recon' ? 'is-active' : ''}`}
+                  onClick={() => setLandingGrillMode('recon')}
+                >
+                  Coding Agent
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={landingGrillMode === 'coach'}
+                  data-testid="landing-grill-mode-coach"
+                  className={`site-mode-tab ${landingGrillMode === 'coach' ? 'is-active' : ''}`}
+                  onClick={() => setLandingGrillMode('coach')}
+                >
+                  Web Chat Model
+                </button>
+              </div>
+
+              {landingGrillMode === 'recon' ? (
+                <CopyBlock
+                  variant="block"
+                  label="Coding Agent Prompt (Claude Code / Codex / Cursor / Hermes / Antigravity)"
+                  text={MODE_A_GRILL_PROMPT}
+                  copyButtonLabel="Copy Agent Prompt"
+                  nextStepMessage="Copied — paste into your coding agent inside your repos folder."
+                  testId="landing-copy-grill-recon"
+                />
+              ) : (
+                <CopyBlock
+                  variant="block"
+                  label="Web Chat Prompt (Claude.ai / ChatGPT / Gemini Web)"
+                  text={MODE_B_COACH_PROMPT}
+                  copyButtonLabel="Copy Chat Prompt"
+                  nextStepMessage="Copied — paste into any web chat model to build a tailored setup prompt."
+                  testId="landing-copy-grill-coach"
+                />
+              )}
+
+              <p className="site-muted-small" style={{ marginTop: 12, marginBottom: 0 }}>
+                Want to pick individual features first?{' '}
                 <button
                   type="button"
                   className="site-inline-link"
                   onClick={() => onNavigate('builder')}
                 >
-                  Generate a custom prompt in the Feature Builder →
+                  Customize your setup in the Builder →
                 </button>
               </p>
-              <CopyBlock
-                variant="block"
-                label="60-Second Agent Quickstart Prompt"
-                text={QUICKSTART_AGENT_PROMPT}
-                copyButtonLabel="Copy Prompt"
-                nextStepMessage="Copied — paste into Claude Code, Codex, Cursor, Hermes, or Antigravity."
-                testId="copy-qs-agent-prompt"
-              />
             </div>
           </div>
-        </div>
-      </section>
 
-      {/* 4-PILLAR CAPABILITIES */}
-      <section className="site-section" id="capabilities">
-        <div className="site-container">
-          <div className="site-section-head">
-            <span className="site-eyebrow">Calm Spatial Observability</span>
-            <h2>Built to orient you in seconds — without alert fatigue</h2>
-            <p className="site-section-lead">
-              Every visual encoding is earned. Sacred Red (<code>#e5484d</code>) is reserved
-              strictly for active faults, guardrail breaches, and span errors — never used as
-              decoration.
-            </p>
-          </div>
-
-          <div className="site-pillars-grid">
-            <article className="site-pillar">
-              <div className="site-pillar-meta">Hotkeys 1 · 2 · 3 · 4 · 5</div>
-              <h3>3D Holographic Drapes &amp; 4-Zone Kinship Arcs</h3>
-              <p>
-                Switch instantaneously between <strong>Weariness</strong>,{' '}
-                <strong>Build-Up</strong>, <strong>Factory Zones</strong> (Product Offering ·
-                Production Line ◀ | ▶ R&amp;D Lab · Creative Space), and{' '}
-                <strong>Similarity</strong> drapes on a vanilla WebGL2 terrain (with automatic
-                2.5D Canvas fallback). Press <code>5</code> to reveal pure-stdlib TF-IDF and
-                Jaccard similarity arcs plus copy-fork warnings.
-              </p>
-            </article>
-
-            <article className="site-pillar">
-              <div className="site-pillar-meta">Tier 0 Ghost Trails · Tier 1 Ribbon · Key 6</div>
-              <h3>Trace Theatre &amp; Native OTLP Receiver</h3>
-              <p>
-                Point any OpenTelemetry SDK at <code>http://127.0.0.1:8896/v1/traces</code>{' '}
-                (JSON/HTTP). HoloTopo stores spans in a SQLite WAL ring buffer, streams multi-hop
-                ambient ghost filaments over the map, unfolds into a compact Tier 1 Floating Trace
-                Ribbon on click, and opens full Key <code>6</code> Trace Theatre (<code>Space</code>{' '}
-                play/pause, <code>0.5×–4×</code> speed) on demand.
-              </p>
-            </article>
-
-            <article className="site-pillar">
-              <div className="site-pillar-meta">Tier-A 403 · 3 AM HTTP 423</div>
-              <h3>3-Tier Quarantine &amp; 3 AM Safety Lock</h3>
-              <p>
-                Default posture is strictly <strong>Observe</strong>. External workspace repos
-                reject direct mutations with <code>HTTP 403</code>. Toggle{' '}
-                <strong>3 AM Lock</strong> to dim glare and enforce <code>HTTP 423 Locked</code>{' '}
-                across every mutating backend endpoint. When you do want a fix, clone into
-                isolated Tier-B Quarantine and export a clean Tier-C git diff.
-              </p>
-            </article>
-
-            <article className="site-pillar">
-              <div className="site-pillar-meta">7 Modules · CLI + Web Parity</div>
-              <h3>Zero-Pip Local Runtime &amp; À La Carte Adoption</h3>
-              <p>
-                Keep everything local with Python 3 stdlib, <code>GIT_OPTIONAL_LOCKS=0</code>,
-                and optional generic read-only <code>progressFeed</code> JSON for multi-agent
-                crew flow. Adopt just the base 3D monitor or all 7 modules — generated via the
-                interactive Builder or <code>python3 holotopo.py builder</code>.
-              </p>
-            </article>
-          </div>
-        </div>
-      </section>
-
-      {/* ANONYMIZED 14-DAY DATASET DISCLOSURE */}
-      <section className="site-section site-section-alt" id="dataset">
-        <div className="site-container site-disclosure-box">
-          <div>
-            <span className="site-eyebrow">Transparency &amp; Privacy</span>
-            <h2>About the Live Browser Demo Dataset</h2>
-            <p className="site-prose">
-              The live 3D demo hosted on GitHub Pages runs 100% client-side in{' '}
-              <strong>Static Replay Mode</strong> with zero backend API calls (the public{' '}
-              <code>steppe-integrations.github.io</code> demo uses Microsoft Clarity UX analytics
-              only; local self-hosted instances run via <code>python3 holotopo.py</code> and{' '}
-              <code>?obs=1</code> overlays load zero third-party scripts or external telemetry).
-              Its 14-day interactive timeline is an{' '}
-              <strong>anonymized statistical topology replay</strong> projected onto a fictional
-              16-repository workspace (<strong>Acme Software Factory</strong>: 7 West repos across{' '}
-              <strong>Product Offering</strong> and <strong>Production Line</strong>, 9 East repos
-              across <strong>R&amp;D Lab</strong> and <strong>Creative Space</strong>, and 6
-              fictional Factory Crew members: <code>Forge-Bot</code>, <code>Sentinel</code>,{' '}
-              <code>Scout</code>, <code>Vesper</code>, <code>Kestrel</code>, and <code>Lyra</code>).
-              No real repository names, commit messages, authors, file paths, or source code exist
-              anywhere in the dataset.
-            </p>
-          </div>
-          <div className="site-disclosure-actions">
+          {/* QUIET SINGLE-LINE REFERENCE STRIP */}
+          <div className="site-ref-strip" aria-label="Technical reference">
+            <span className="site-ref-strip-label">Reference:</span>
             <button
               type="button"
-              className="site-btn site-btn-primary"
-              onClick={() => onNavigate('demo')}
+              className="site-inline-link"
+              data-testid="landing-open-handbook"
+              onClick={() => onNavigate('handbook')}
             >
-              Scrub the 14-Day Replay
+              Technical Manual
             </button>
+            <span className="site-ref-dot" aria-hidden="true">·</span>
             <button
               type="button"
-              className="site-btn site-btn-secondary"
-              onClick={() => onNavigate('builder')}
+              className="site-inline-link"
+              data-testid="landing-open-otel"
+              onClick={() => onNavigate('otel')}
             >
-              Configure Your Own Stack
+              OpenTelemetry Spec
             </button>
+            <span className="site-ref-dot" aria-hidden="true">·</span>
+            <button
+              type="button"
+              className="site-inline-link"
+              data-testid="landing-open-ontology"
+              onClick={() => onNavigate('ontology')}
+            >
+              Ontology Spec
+            </button>
+            <span className="site-ref-dot" aria-hidden="true">·</span>
+            <a href="./llms.txt" target="_blank" rel="noreferrer" className="site-inline-link">
+              <code>llms.txt</code>
+            </a>
           </div>
+
+          {/* CONCISE DATASET DISCLOSURE */}
+          <p className="site-dataset-note" id="dataset">
+            <strong>About the live demo:</strong> The browser demo runs 100% locally in your tab
+            with zero backend calls, replaying 14 days of anonymized rhythms on the fictional
+            16-repo <strong>Acme Software Factory</strong> workspace (no real repository names,
+            commits, or source code). Self-hosted local runs load zero external scripts.
+          </p>
         </div>
       </section>
     </main>

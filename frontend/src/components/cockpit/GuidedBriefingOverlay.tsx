@@ -12,61 +12,37 @@ export interface BriefingBeat {
 
 export const BRIEFING_BEATS: BriefingBeat[] = [
   {
-    id: 'relief',
+    id: 'height',
     step: 1,
-    eyebrow: '01 · FROM LISTS TO 4-ZONE TOPOGRAPHY',
-    title: 'Fixed Coordinates Across the Acme Software Factory',
-    body: 'Instead of scrolling flat repo lists, all 16 Acme Software Factory repositories own fixed (x, z) spots across 4 spatial zones: Product Offering and Production Line on the West ridge; R&D Lab and Creative Space on the East ridge. Once you learn where a zone lives, change jumps out instantly.',
-    legendCue: 'Scene: Day 01 calm baseline · Lens 3 Factory Zones',
+    eyebrow: '01 · HEIGHT = WORK PILING UP',
+    title: 'Calm repos stay flat. Busy repos rise into hills.',
+    body: 'Every repository owns a fixed spot on the map — production repos on the left, R&D and creative work on the right. Once you learn where a repo lives, you spot changes before reading a single name.',
+    legendCue: 'Showing: Day 14 overview · calm flat repos vs. rising hills',
   },
   {
-    id: 'shapes',
+    id: 'red',
     step: 2,
-    eyebrow: '02 · SHAPES & PHYSICAL BUILD-UP',
-    title: 'Every Peak Height & Plinth Stack Encodes Real Git Weight',
-    body: 'Mountain height rises with drift, dirty files, and branch sprawl. On every summit sit 4 clickable 3D stacks: titanium crates (worktrees & branches), ochre slabs (dirty files & leaks), teal discs (unpushed drift), and emerald pins (milestones), alongside standing Factory Crew pawns.',
-    legendCue: 'Scene: Day 14 · Lens 2 Build-Up (basalt -> brass -> alabaster)',
+    eyebrow: '02 · RED = ACTUALLY BROKEN',
+    title: 'Red never appears as decoration — only for real failures.',
+    body: 'Normal busy work warms to amber, never red. Red lights up strictly when something actually breaks (acme-qa-gate, acme-build-line, rnd-drift-probe). Click any glowing hill for a quick summary right beside the map.',
+    legendCue: 'Showing: Day 14 · quick summary card open on acme-qa-gate',
   },
   {
-    id: 'colors',
+    id: 'motion',
     step: 3,
-    eyebrow: '03 · EARNED COLOR & SACRED RED',
-    title: 'Sacred Red Only Fires on Real Faults or Breaches',
-    body: 'Calm slate and cyan mean healthy; warm ochre warns of buildup. Sacred Red (#e5484d) is strictly reserved for real breaches or faults — on Day 14, acme-build-line (branch cap), acme-qa-gate (policy_drift), and rnd-drift-probe (.venv leak + stale_lease). Single-clicking any peak opens a Tier 1 Glance Card without losing the map.',
-    legendCue: 'Scene: Day 14 · Lens 1 Weariness + Tier 1 Glance on acme-qa-gate',
+    eyebrow: '03 · ARCS = WORK JUMPING REPOS',
+    title: 'Glowing arcs trace live work moving between repos.',
+    body: 'When traffic, checks, or agents cross from one repository into another, a comet arcs across the valley. Click any arc (or press 6) to pause the motion and see why it jumped in one plain sentence.',
+    legendCue: 'Showing: Live trace ribbon open on a cross-repo jump',
   },
   {
-    id: 'links',
+    id: 'rewind',
     step: 4,
-    eyebrow: '04 · CONNECTED LINES & CODE KINSHIP',
-    title: '3D Arcs Reveal Lineage, Shared Code & Copy-Forks',
-    body: 'Glowing 3D arcs come from pure-stdlib TF-IDF + Jaccard analysis (0 GPU): cyan curves trace declared lineage, teal arcs show structural similarity (>= 0.14), and bright amber bridges flag copy-forks (>= 0.72), like rnd-telemetry-v2 <-> acme-telemetry-bus at 78% overlap across the meridian.',
-    legendCue: 'Scene: Lens 4 Similarity Clusters + Key 5 Links active',
-  },
-  {
-    id: 'temporal',
-    step: 5,
-    eyebrow: '05 · PHYSICAL TIME-MACHINE PULSE',
-    title: 'Hover to Light the Peak, Drag to Morph 14 Days',
-    body: 'Workspaces breathe across time. Hover any spike in the Time Pulse dock below to beam a live 3D cyan beacon onto its owning peak (Day 06 -> rnd-drift-probe, Day 09 -> acme-telemetry-bus, Day 14 -> acme-qa-gate), or drag the cyan fader handle to morph all 16 mountains smoothly.',
-    legendCue: 'Scene: Live 14-Day Temporal Playback active below',
-  },
-  {
-    id: 'trace',
-    step: 6,
-    eyebrow: '06 · SOFT UNFOLD TO TRACE THEATRE',
-    title: 'From Ambient Ghost Filaments to Full Hop-by-Hop Recap',
-    body: 'Ambient fading filaments flow softly across Tier 0. Clicking any arc opens the Tier 1 Floating Trace Ribbon; clicking Family-C ↗ or pressing 6 promotes to Tier 2 Trace Theatre with chronological OTLP spans, Git handoffs, and split Origin -> Destination inspection.',
-    legendCue: 'Scene: Tier 2 Trace Theatre playing at 2× speed',
-  },
-  {
-    id: 'customize',
-    step: 7,
-    eyebrow: '07 · MICROSCOPE, SAFETY & CUSTOMIZATION',
-    title: 'Drill In Only When Needed — Then Let Your Agent Tailor It',
-    body: 'Double-click any peak (or click ↗ on a Glance Card) to inspect guardrails, OTLP spans, and Tier-A/B/C Quarantine in the Plot Microscope. Every shape, color ramp, and rule is documented in the Field Guide and visual-grammar.md so any AI agent can tailor HoloTopo safely.',
-    legendCue: 'Scene: Focused rnd-drift-probe Close-Up · Ready for manual command',
-    ctaLabel: 'Finish & Explore Free',
+    eyebrow: '04 · DRAG TIME = REWIND ANY DAY',
+    title: 'Hover a spike to light its hill. Drag left to rewind.',
+    body: 'The timeline below lets you travel across 14 days without leaving the map. Hover any past spike to shine a cyan beam straight onto the owning repo, or drag left to watch how an issue started and settled.',
+    legendCue: 'Showing: Rewound to Day 06 (rnd-drift-probe) · drag or click any day',
+    ctaLabel: 'Explore Free',
   },
 ];
 
@@ -95,11 +71,11 @@ export function GuidedBriefingOverlay({
     <aside
       className="hud-briefing-card"
       data-testid="guided-briefing-overlay"
-      aria-label="Interactive HUD Guided Briefing"
+      aria-label="4-Step Live Tour"
     >
       <div className="hud-briefing-top">
         <span className="hud-briefing-eyebrow">{beat.eyebrow}</span>
-        <div className="hud-briefing-dots" role="tablist" aria-label="Briefing steps">
+        <div className="hud-briefing-dots" role="tablist" aria-label="Tour steps">
           {BRIEFING_BEATS.map((b, idx) => (
             <button
               key={b.id}
@@ -121,8 +97,8 @@ export function GuidedBriefingOverlay({
             className="ui-fam-c ui-fam-c-close"
             data-testid="briefing-close-btn"
             onClick={onClose}
-            title="Close guided briefing and explore freely"
-            aria-label="Close guided briefing"
+            title="Close tour and explore freely"
+            aria-label="Close tour"
           >
             ×
           </button>
@@ -138,14 +114,6 @@ export function GuidedBriefingOverlay({
 
       <div className="hud-briefing-footer">
         <div className="hud-briefing-links">
-          <a
-            href="./visual-grammar.md"
-            target="_blank"
-            rel="noreferrer"
-            className="hud-briefing-spec-link"
-          >
-            visual-grammar.md
-          </a>
           <button
             type="button"
             className="hud-briefing-spec-link"
@@ -154,7 +122,17 @@ export function GuidedBriefingOverlay({
               onNavigate('builder');
             }}
           >
-            Build Loadout →
+            Set Up on Your Repos →
+          </button>
+          <button
+            type="button"
+            className="hud-briefing-spec-link"
+            onClick={() => {
+              onClose();
+              onNavigate('handbook');
+            }}
+          >
+            Technical Manual
           </button>
         </div>
 

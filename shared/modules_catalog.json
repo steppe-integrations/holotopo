@@ -58,7 +58,7 @@
       "hotkey": "1 · 2 · 3 · 4",
       "required": true,
       "defaultEnabled": true,
-      "tagline": "Vanilla WebGL2 holographic terrain over local Git repos with Weariness, Build-Up, Ontology / R&D, and Similarity drapes plus automatic 2.5D fallback.",
+      "tagline": "Vanilla WebGL2 holographic terrain over local Git repos with Weariness, Build-Up, Factory Zones, and Similarity drapes plus automatic 2.5D fallback.",
       "whatItAdds": [
         "Zero-pip Python 3 stdlib collector scanning local git repositories with GIT_OPTIONAL_LOCKS=0",
         "WebGL2 (#version 300 es) elevation peaks, 3D artifact stacks, and damped orbit/focus camera",

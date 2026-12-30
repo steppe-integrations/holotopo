@@ -39,11 +39,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Motion perception — your eye tracks movement across space effortlessly without reading log timestamps.',
     glanceWhat:
-      'Live comets plus 2–3 fading ghost filaments arc from Origin peaks (amber) to Destination peaks (cyan, or Sacred Red on error).',
+      'Glowing arcs and fading trails jump from one repository to another in time order (red when an error happened).',
     glanceWhy:
-      'Shows live OTLP spans (POST /v1/traces) and Git/crew handoffs crossing Acme Software Factory repos in true time order.',
+      'Lets you follow work and traffic moving across your workspace without digging through log timestamps.',
     glanceTry:
-      'Click any glowing arc or Live Trace [Recap] for the Tier 1 Ribbon, then click ↗ or press 6 for full Trace Theatre.',
+      'Click any moving arc (or Live Trace below) to pause and read why it jumped in one sentence; press 6 for the full list.',
     whatYouSee:
       'A glowing gold-to-cyan (or Sacred Red on error) ballistic comet arches from an Origin peak to a Destination peak while 2–3 prior hops linger as fading ghost filaments across the factory floor.',
     whyItMatters:
@@ -88,11 +88,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       '3D silhouette & horizon scanning — tall peaks pop out of a calm terrain in under 250ms.',
     glanceWhat:
-      'Mountain height rises with dirty files, branch sprawl, weariness, and active faults; smooth contours trace elevation.',
+      'Calm, tidy repos stay flat; repos with uncommitted work, extra branches, or issues rise into taller hills.',
     glanceWhy:
-      'Calm repos stay low plateaus while pressured peaks (acme-build-line, acme-qa-gate, rnd-drift-probe) stand out immediately.',
+      'Lets you spot where work is piling up (like acme-build-line, acme-qa-gate, or rnd-drift-probe) in a single glance.',
     glanceTry:
-      'Single-click any mountain for a Tier 1 Peak Glance Card, double-click for full Microscope, or press 2 for pure Build-Up.',
+      'Click any hill for a quick summary beside the map, double-click to inspect details, or press 2 to focus on clutter.',
     whatYouSee:
       'Every repository sits atop a smooth Gaussian landform ringed by anti-aliased topographic contour lines. Calm, clean repos stay low plateaus; pressured repos swell into broad ridges.',
     whyItMatters:
@@ -131,11 +131,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Spatial landmark memory — once a repo owns a fixed spot on the map, you never have to re-read its name.',
     glanceWhat:
-      '4 fixed zones run left-to-right across the meridian: Product Offering · Production Line (West) | R&D Lab · Creative Space (East).',
+      'Four fixed zones run left to right: Product & Production on the left; R&D Lab & Creative Space on the right.',
     glanceWhy:
-      'Deterministic (x, z) coordinates never reshuffle, so peripheral vision spots which factory zone shifted before you read a label.',
+      'Every repo keeps the exact same spot on the map, so you recognize what moved before reading a single label.',
     glanceTry:
-      'Press 3 (Factory Zones) to illuminate all 4 zones, or filter via More ▾ -> Production / R&D without moving any peaks.',
+      'Press 3 (Factory Zones) to color each zone, or use More ▾ -> Filter to dim other areas without moving any hills.',
     whatYouSee:
       'A glowing glass meridian at X = 0 divides the Acme Software Factory into West Production (Product Offering outer ridge + Production Line inner spine) and East Exploration (R&D Lab inner frontier + Creative Space outer ridge), with subtle floor lines at X = ±3.0.',
     whyItMatters:
@@ -175,11 +175,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Pre-attentive color contrast — one glance separates normal churn from genuine emergencies.',
     glanceWhat:
-      'Keys 1–4 repaint the same 3D landscape instantaneously: 1 Weariness, 2 Build-Up, 3 Factory Zones, 4 Similarity.',
+      'Keys 1–4 repaint the same map instantly: 1 Weariness, 2 Build-Up, 3 Factory Zones, 4 Similarity.',
     glanceWhy:
-      'Sacred Red (#e5484d) fires ONLY on real breaches, active lease faults, or OTLP errors — dirty files alone stay warm amber.',
+      'Red only appears when something actually breaks — busy work stays warm amber so real alerts stand out immediately.',
     glanceTry:
-      'Tap keys 1, 2, 3, and 4 in sequence to cross-check weariness, Git clutter, 4-zone boundaries, and code kinship without moving the camera.',
+      'Tap keys 1, 2, 3, and 4 in order to compare health, clutter, zones, and shared code without moving the camera.',
     whatYouSee:
       'Keys 1–4 repaint the exact same 3D topography instantaneously without moving the camera: 1 Weariness, 2 Build-Up, 3 Factory Zones, and 4 Similarity Clusters.',
     whyItMatters:
@@ -219,11 +219,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Physical volume & grouping — stacked blocks feel heavier than a tiny number in a table cell.',
     glanceWhat:
-      'Each summit holds 4 3D stacks — Br/WT crates, Dirty slabs, Unpushed discs, Milestone pins — plus standing Crew pawns.',
+      'Four mini stacks sit on each hill — branches, dirty files, unpushed commits, and milestones — beside active crew pawns.',
     glanceWhy:
-      'Lets you spot branch cap breaches (acme-build-line), tracked .venv leaks (rnd-drift-probe), and active crew before opening a panel.',
+      'Shows local Git buildup (like branch sprawl on acme-build-line or a leaked .venv on rnd-drift-probe) before you click.',
     glanceTry:
-      'Click any stack for a Tier 1 Peak Glance Card, then click ↗ (or double-click the peak) to open the full Tier 2 Microscope.',
+      'Click any stack for a quick summary beside the map, then click ↗ (or double-click the hill) for the full inspector.',
     whatYouSee:
       'Atop every peak sits a translucent stepped glass plinth inside an outer parcel border (solid on West Production, dashed on East R&D/Creative) holding 4 miniature 3D stacks plus standing Factory Crew pawns (Forge-Bot, Sentinel, Scout, Vesper, Kestrel, Lyra).',
     whyItMatters:
@@ -264,11 +264,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Spatial webbing & proximity — curved bridges instantly reveal hidden forks and cross-repo coupling.',
     glanceWhat:
-      'Key 5 spans curved 3D ribbons across peaks: cyan lineage, teal code similarity (>= 0.14), and amber copy-forks (>= 0.72).',
+      'Key 5 draws curved bridges between related repos: cyan for lineage, teal for shared code, and amber for near-copies.',
     glanceWhy:
-      'Surfaces shadow forks like rnd-telemetry-v2 <-> acme-telemetry-bus (78% overlap) automatically using pure stdlib TF-IDF (0 GPU).',
+      'Catches overlapping forks automatically (like rnd-telemetry-v2 sharing 78% of its code with acme-telemetry-bus).',
     glanceTry:
-      'Press 4 (Similarity) + 5 (Links) together to audit cross-meridian code overlap across the Acme Software Factory.',
+      'Press 4 (Similarity) and 5 (Links) together to see which repositories share code across the workspace.',
     whatYouSee:
       'Pressing 5 (Links) — or selecting a repo — spans glowing 3D curved ribbons between related peaks across the landscape.',
     whyItMatters:
@@ -308,11 +308,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Pattern & rhythm recognition — spikes, bursts, and calm valleys read in one glance along a waveform.',
     glanceWhat:
-      'Emerald curve tracks churn, dashed cyan tracks OTLP spans, diamonds mark milestones, and Sacred Red needles mark faults.',
+      'The green curve tracks daily work, dashed cyan tracks live trace spans, diamonds mark milestones, and red spikes mark failures.',
     glanceWhy:
-      'Hovering any spike lights a live 3D cyan beacon on that day’s focal peak (Day 06 -> rnd-drift-probe, Day 09 -> acme-telemetry-bus).',
+      'Hovering any spike shines a cyan beam straight onto the owning hill (Day 06 -> rnd-drift-probe, Day 09 -> acme-telemetry-bus).',
     glanceTry:
-      'Click-and-drag the cyan fader handle across Days 01–14 to morph all 16 mountains in real time, then click Return to Live Day 14.',
+      'Click and drag the cyan handle left or right across 14 days to watch all 16 hills reshape in real time.',
     whatYouSee:
       'A smooth emerald spline traces estate churn/commits, a dashed cyan line tracks OTLP spans, emerald diamonds mark milestones, tall Sacred Red needles mark breach/fault intervals, and a hatched gutter previews the near horizon.',
     whyItMatters:
@@ -351,11 +351,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Calm trust under fatigue — you can inspect, click, and explore freely at 3 AM knowing nothing mutates by accident.',
     glanceWhat:
-      'Observe mode runs strictly read-only; 3 AM Lock dims glare and blocks every mutation with HTTP 423 Locked.',
+      'HoloTopo runs read-only by default; 3 AM mode dims screen glare and locks out every write action.',
     glanceWhy:
-      'External workspaces stay Tier-A read-only (HTTP 403); fixes run only inside isolated Tier-B Quarantine clones and export Tier-C diffs.',
+      'You can inspect and click freely knowing nothing edits your source repos — optional fixes run only in an isolated copy.',
     glanceTry:
-      'Toggle 3 AM in the top bar to preview low-glare read-only triage, or inspect Quarantine inside any repo’s Tier 2 Microscope.',
+      'Click 3 AM in the top bar for calm late-night viewing, or inspect isolated diff exports inside any repo’s full details.',
     whatYouSee:
       'Observe posture by default (0 writes on scans/clicks), a 1-click 3 AM Lock toggle that dims screen glare and rejects all mutations with HTTP 423 Locked, and Tier-A/B/C Quarantine in the Plot Microscope.',
     whyItMatters:

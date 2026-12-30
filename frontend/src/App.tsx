@@ -4,7 +4,6 @@ import { CockpitView } from './components/cockpit/CockpitView';
 import { SiteFooter } from './components/site/SiteFooter';
 import { SiteNav } from './components/site/SiteNav';
 import { BuilderPage } from './pages/BuilderPage';
-import { FieldGuidePage } from './pages/FieldGuidePage';
 import { GuidePage } from './pages/GuidePage';
 import { HandbookPage } from './pages/HandbookPage';
 import { LandingPage } from './pages/LandingPage';
@@ -22,9 +21,9 @@ const ROUTE_ALIASES: Record<string, AppView> = {
   home: 'landing',
   demo: 'demo',
   cockpit: 'demo',
-  'field-guide': 'field-guide',
-  fieldguide: 'field-guide',
-  overview: 'field-guide',
+  'field-guide': 'landing',
+  fieldguide: 'landing',
+  overview: 'landing',
   handbook: 'handbook',
   textbook: 'handbook',
   grill: 'handbook',
@@ -139,7 +138,8 @@ export function App() {
   }, [runtimeMode]);
 
   const handleNavigate = useCallback(
-    (nextView: AppView, query?: string) => {
+    (rawView: AppView, query?: string) => {
+      const nextView: AppView = rawView === 'field-guide' ? 'landing' : rawView;
       const url = new URL(window.location.href);
       // Clear stale ?view= override so navigation sticks cleanly
       if (url.searchParams.has('view')) {
@@ -195,7 +195,6 @@ export function App() {
       {view === 'landing' ? (
         <LandingPage runtimeMode={runtimeMode} onNavigate={handleNavigate} />
       ) : null}
-      {view === 'field-guide' ? <FieldGuidePage onNavigate={handleNavigate} /> : null}
       {view === 'handbook' ? (
         <HandbookPage runtimeMode={runtimeMode} onNavigate={handleNavigate} />
       ) : null}

@@ -35,6 +35,7 @@ const PUBLIC_OG_PATH = path.join(REPO_ROOT, 'frontend', 'public', 'social-previe
 const DOCS_OG_PATH = path.join(DOCS_MEDIA_DIR, 'social-preview-1200x630.png');
 
 const FEATURE_MAX_BYTES = 350 * 1024; // strictly < 350 KB per feature micro-video
+const STORY_MAX_BYTES = 450 * 1024; // strictly < 450 KB per focused 3D story micro-video (860x484)
 const HERO_GIF_MAX_BYTES = 4 * 1024 * 1024; // strictly <= 4 MB for GitHub README
 
 function parseCliArgs(argv) {
@@ -322,6 +323,37 @@ async function waitForCockpitSettled(page) {
   );
   await page.locator('canvas').first().waitFor({ state: 'visible', timeout: 15000 });
   await page.waitForTimeout(900);
+}
+
+/**
+ * Probes the live 2D HUD canvas reticle (before recording starts) to locate the
+ * exact screen coordinates of a named 3D peak so clicks hit the 3D summit directly.
+ */
+async function findPeakScreenPoint(page, repoId, xRange = [0.16, 0.36], yRange = [0.34, 0.56]) {
+  const box = await page.locator('canvas').first().boundingBox();
+  if (!box) throw new Error('Canvas boundingBox unavailable when probing 3D peak');
+  const needle = repoId.toLowerCase();
+  const cols = 9;
+  const rows = 8;
+  for (let r = 0; r <= rows; r += 1) {
+    const yf = yRange[0] + ((yRange[1] - yRange[0]) * r) / rows;
+    for (let c = 0; c <= cols; c += 1) {
+      const xf = xRange[0] + ((xRange[1] - xRange[0]) * c) / cols;
+      const px = box.x + box.width * xf;
+      const py = box.y + box.height * yf;
+      await page.mouse.move(px, py);
+      await page.waitForTimeout(35);
+      const hit = await page.evaluate((target) => {
+        const el = document.querySelector('[data-testid="hud-reticle"]');
+        if (!el) return false;
+        return el.textContent?.toLowerCase().includes(target) ?? false;
+      }, needle);
+      if (hit) {
+        return { x: px, y: py, box };
+      }
+    }
+  }
+  throw new Error(`Unable to locate 3D peak "${repoId}" on canvas via hud-reticle probe`);
 }
 
 async function smoothOrbitCanvas(page, dxTotal, dyTotal, steps = 18, stepMs = 45) {
@@ -1149,6 +1181,153 @@ async function main() {
     // 9. OpenGraph Social Preview Card (1200x630)
     if (shouldRun('og')) {
       await captureSocialPreviewCard(browser, preview.url);
+    }
+
+    // 10. story-01-spot-trouble: Calm Tier 0 3D factory floor -> click glowing red acme-qa-gate peak -> Peak Glance Card floats open
+    if (shouldRun('story-01') || shouldRun('stories')) {
+      await recordScenario({
+        browser,
+        ffmpegBin,
+        tmpDir,
+        name: 'story-01-spot-trouble',
+        viewport: { width: 1440, height: 810 },
+        outWidth: 860,
+        outHeight: 484,
+        webmPath: path.join(PUBLIC_MEDIA_DIR, 'story-01-spot-trouble.webm'),
+        posterPath: path.join(PUBLIC_MEDIA_DIR, 'story-01-spot-trouble.png'),
+        maxBytes: STORY_MAX_BYTES,
+        fps: 20,
+        crfLadder: [32, 36, 40, 44, 48],
+        runAction: async (page, { markStart, capturePoster }) => {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+
+          // Probe exact 3D summit coordinates for acme-qa-gate before recording starts
+          const hit = await findPeakScreenPoint(page, 'acme-qa-gate', [0.16, 0.36], [0.34, 0.58]);
+          // Park mouse neutrally off-peak so recording opens completely calm with zero reticle
+          await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
+          await page.waitForTimeout(400);
+
+          markStart();
+          // Hold 1.2s on full calm 3D factory floor so viewer contrasts cool flat plains vs 3 glowing red peaks
+          await page.waitForTimeout(1200);
+
+          // Smoothly glide cursor onto the glowing red acme-qa-gate peak and click directly on the 3D summit
+          await page.mouse.move(hit.x, hit.y, { steps: 10 });
+          await page.waitForTimeout(180);
+          await page.mouse.click(hit.x, hit.y);
+
+          // Wait for floating Peak Glance Card beside the red mountain while ~85% of map stays open
+          await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible', timeout: 5000 });
+          // Move cursor neutrally aside so reticle does not clutter the zoomed peak
+          await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
+          await page.waitForTimeout(1250);
+          await capturePoster();
+          await page.waitForTimeout(1450);
+          return { durationSec: 4.5 };
+        },
+      });
+    }
+
+    // 11. story-02-follow-motion: Glowing light arcs + ghost trails -> click Live Trace [Recap] -> Trace Ribbon unfolds + steps hop
+    if (shouldRun('story-02') || shouldRun('stories')) {
+      await recordScenario({
+        browser,
+        ffmpegBin,
+        tmpDir,
+        name: 'story-02-follow-motion',
+        viewport: { width: 1440, height: 810 },
+        outWidth: 860,
+        outHeight: 484,
+        webmPath: path.join(PUBLIC_MEDIA_DIR, 'story-02-follow-motion.webm'),
+        posterPath: path.join(PUBLIC_MEDIA_DIR, 'story-02-follow-motion.png'),
+        maxBytes: STORY_MAX_BYTES,
+        fps: 20,
+        crfLadder: [32, 36, 40, 44, 48],
+        runAction: async (page, { markStart, capturePoster }) => {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+
+          markStart();
+          // Let viewer watch glowing light arcs & fading ghost filaments cross the meridian (~1.3s)
+          await page.waitForTimeout(1300);
+
+          // Click Live Trace [Recap] to unfold the sleek bottom Floating Trace Ribbon over the open 3D map
+          const unpackBtn = page.locator('[data-testid="ambient-trace-unpack-btn"]');
+          await unpackBtn.waitFor({ state: 'visible', timeout: 5000 });
+          await unpackBtn.click();
+          await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(1150);
+
+          // Step one hop so the viewer watches the glowing arc jump between repos with 1-sentence reason
+          await page.locator('[data-testid="trace-ribbon-next"]').click();
+          await page.waitForTimeout(1150);
+          await capturePoster();
+          await page.waitForTimeout(900);
+          return { durationSec: 4.5 };
+        },
+      });
+    }
+
+    // 12. story-03-rewind-time: Pulse open -> hover Day 06 (3D cyan beacon on rnd-drift-probe) -> smooth drag Day 14 -> Day 06 morph
+    if (shouldRun('story-03') || shouldRun('stories')) {
+      await recordScenario({
+        browser,
+        ffmpegBin,
+        tmpDir,
+        name: 'story-03-rewind-time',
+        viewport: { width: 1440, height: 810 },
+        outWidth: 860,
+        outHeight: 484,
+        webmPath: path.join(PUBLIC_MEDIA_DIR, 'story-03-rewind-time.webm'),
+        posterPath: path.join(PUBLIC_MEDIA_DIR, 'story-03-rewind-time.png'),
+        maxBytes: STORY_MAX_BYTES,
+        fps: 20,
+        crfLadder: [32, 36, 40, 44, 48],
+        runAction: async (page, { markStart, capturePoster }) => {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+
+          // Open Pulse timeline before recording starts so full 5s focuses on beacon + drag-morph
+          await page.locator('[data-testid="float-open-pulse-btn"]').click();
+          await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(450);
+
+          const waveBox = await page.locator('[data-testid="pulse-waveform"] svg').first().boundingBox();
+          if (!waveBox) throw new Error('Pulse waveform SVG boundingBox missing');
+          const day06X = waveBox.x + waveBox.width * (((5 + 0.38) / 14) * 0.86);
+          const day14X = waveBox.x + waveBox.width * (((13 + 0.38) / 14) * 0.86);
+          const midY = waveBox.y + waveBox.height * 0.5;
+
+          markStart();
+          await page.waitForTimeout(350);
+
+          // Hover Day 06 spike (~1.25s) so the bright 3D vertical cyan beacon shoots up through rnd-drift-probe
+          await page.mouse.move(day06X, midY, { steps: 8 });
+          await page.waitForTimeout(1250);
+
+          // Glide to Day 14 playhead, press down, and smoothly pointer-drag left from Day 14 -> Day 06
+          await page.mouse.move(day14X, midY, { steps: 6 });
+          await page.waitForTimeout(120);
+          await page.mouse.down();
+          const dragSteps = 20;
+          for (let i = 1; i <= dragSteps; i += 1) {
+            const t = i / dragSteps;
+            const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            const curX = day14X + (day06X - day14X) * ease;
+            await page.mouse.move(curX, midY);
+            await page.waitForTimeout(48);
+          }
+          await page.mouse.up();
+
+          // Hold on morphed Day 06 landscape with REWOUND pill + 3D cyan beacon still illuminating rnd-drift-probe
+          await page.waitForSelector('[data-testid="timeshift-anchor"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(1050);
+          await capturePoster();
+          await page.waitForTimeout(1150);
+          return { durationSec: 5.0 };
+        },
+      });
     }
 
     // Optional full-window verification screenshots for Phase 2 inspection

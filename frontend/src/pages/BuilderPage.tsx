@@ -180,10 +180,10 @@ export function BuilderPage() {
         <div className="site-container">
           <div className="lb-header-top">
             <div>
-              <h1 className="lb-title">HoloTopo Loadout Bay</h1>
+              <h1 className="lb-title">Set Up HoloTopo on Your Repos</h1>
               <p className="lb-subtitle">
-                Start from your mission or toggle modules below — live WebGL2 preview left,
-                copy-ready output directly beside your cursor.
+                Pick what you want to see, preview each piece in 3D, and copy a ready-to-run
+                prompt or config.
               </p>
             </div>
             <div
@@ -581,6 +581,30 @@ export function BuilderPage() {
               ) : null}
             </div>
           </aside>
+        </div>
+
+        {/* COMPACT SAFE-BY-DEFAULT & 10-SECOND ROLLBACK CARD */}
+        <div className="site-container">
+          <div className="lb-safety-card" data-testid="builder-safety-card">
+            <div className="lb-safety-main">
+              <strong>Safe by default &amp; 10-second rollback:</strong>{' '}
+              <span>
+                Read-only on your external repositories by default, zero <code>pip</code> or Node.js
+                required locally (Python 3.10+ stdlib + prebuilt bundle).
+              </span>
+            </div>
+            <div className="lb-safety-actions">
+              <details className="lb-rollback-details">
+                <summary>Rollback commands</summary>
+                <pre className="lb-rollback-pre">{`rm -f holotopo.local.json
+rm -rf sandbox/state sandbox/quarantine
+unset OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`}</pre>
+              </details>
+              <a href="#/guide" className="site-inline-link lb-safety-guide-link">
+                Setup Checklist &amp; OBS →
+              </a>
+            </div>
+          </div>
         </div>
       </section>
     </main>

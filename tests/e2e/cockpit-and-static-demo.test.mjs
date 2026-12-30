@@ -210,15 +210,18 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         assert.ok(meta.tooltip.length > 15, `${name} must define a descriptive non-empty data-tooltip`);
       }
 
-      // Consolidated Menu ▾ (7 site links)
+      // Consolidated Menu ▾ (6 clean links mirroring 4-door nav; zero Field Guide)
       await page.locator('[data-testid="topbar-menu-btn"]').click();
       await page.waitForSelector('[data-testid="topbar-menu-dropdown"]', { state: 'visible' });
+      const menuItemCount = await page
+        .locator('[data-testid="topbar-menu-dropdown"] [role="menuitem"]')
+        .count();
+      assert.equal(menuItemCount, 6, `Menu dropdown must contain exactly 6 items, got ${menuItemCount}`);
       for (const navId of [
         'nav-home-btn',
-        'nav-field-guide-btn',
         'nav-builder-btn',
-        'nav-guide-btn',
         'nav-handbook-btn',
+        'nav-guide-btn',
         'nav-otel-btn',
         'nav-ontology-btn',
       ]) {
@@ -228,6 +231,11 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
           `Menu dropdown missing ${navId}`
         );
       }
+      assert.equal(
+        await page.locator('[data-testid="topbar-menu-dropdown"] [data-testid="nav-field-guide-btn"]').count(),
+        0,
+        'Field Guide must be retired from TopBar Menu dropdown'
+      );
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
       assert.equal(await page.locator('[data-testid="topbar-menu-dropdown"]').count(), 0);
@@ -276,7 +284,7 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
         'graphite'
       );
 
-      // Glance-First (i) card: <=340px wide, 0 scrollbar collapsed, <details> closed -> expands cleanly
+      // Glance-First (i) card: <=340px wide, 0 scrollbar collapsed, plain-English labels, <details> closed -> expands cleanly
       await page.locator('[data-testid="info-btn-elevation"]').click();
       await page.waitForSelector('[data-testid="info-panel-elevation"]', { state: 'visible' });
       const infoCollapsed = await page.locator('[data-testid="info-panel-elevation"]').evaluate((el) => {
@@ -286,6 +294,7 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
           width: rect.width,
           scrollHeight: el.scrollHeight,
           clientHeight: el.clientHeight,
+          text: el.innerText,
           foldoutExists: Boolean(details),
           foldoutOpen: Boolean(details && details.open),
         };
@@ -294,6 +303,14 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       assert.ok(
         infoCollapsed.scrollHeight <= infoCollapsed.clientHeight + 2,
         `Glance-First (i) must have 0 vertical scrollbar when collapsed: scrollHeight=${infoCollapsed.scrollHeight}, clientHeight=${infoCollapsed.clientHeight}`
+      );
+      assert.match(infoCollapsed.text, /WHAT IT SHOWS/i, 'InfoPopover must use plain-English WHAT IT SHOWS label');
+      assert.match(infoCollapsed.text, /WHY IT HELPS/i, 'InfoPopover must use plain-English WHY IT HELPS label');
+      assert.match(infoCollapsed.text, /TRY THIS/i, 'InfoPopover must use plain-English TRY THIS label');
+      assert.doesNotMatch(
+        infoCollapsed.text,
+        /\b(Tier\s*[0-2]|Family\s*[A-C]|Soft\s+Unfold)\b/i,
+        'Collapsed InfoPopover must avoid internal design jargon'
       );
       assert.equal(infoCollapsed.foldoutExists, true, 'Glance-First (i) must include info-foldout-elevation');
       assert.equal(infoCollapsed.foldoutOpen, false, 'Glance-First (i) foldout must start collapsed');
@@ -307,6 +324,7 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       );
       const expandedText = await page.locator('[data-testid="info-panel-elevation"]').innerText();
       assert.match(expandedText, /backend\/collector\.py/i, 'Expanded foldout must expose GitHub source links');
+      assert.match(expandedText, /Technical Manual/i, 'Expanded foldout must link to Technical Manual');
       assert.equal(await page.locator('[data-testid="info-copy-elevation"]').count(), 1);
       await page.keyboard.press('Escape');
       await page.waitForTimeout(150);

@@ -203,3 +203,22 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run test:e2e`: **21 / 21 PASS** (covering Tier 0/1/2 soft unfold, `<=14` Frame-0 buttons, `0px` TopBar overflow, Family-B borderless checks, Glance-First `(i)` zero-scrollbar + foldout, mouse-drag Pulse rewind, simplified River header, `3 AM` `HTTP 423`, Tier-A `403`, Tier-B/C Quarantine, OTLP ingest, Builder, Guide, B&W Textbook, and Field Guide)
   - `scripts/capture_media.mjs`: **PASS** (all 7 feature `.webm` clips `< 350 KiB`, hero `.gif` `3.60 MiB <= 4.00 MiB`, OG social preview `1200×630` refreshed)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across all tracked text files, `frontend/dist/`, `37` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist
+
+
+---
+
+## 9. HoloTopo v2.1 — Plain-English Front Door, 4-Door Navigation & 3D Video Story Clips (`44 / 44` Automated + Zero Leaks)
+
+- **Newcomer Clarity & Navigation Pruning (`SiteNav.tsx`, `SiteFooter.tsx`, `TopBar.tsx`, `App.tsx`):**
+  - Collapsed 8 top-level public nav items into **3 plain doors + 1 `Reference ▾` dropdown** (`Overview`, `Try It`, `Set It Up`, `Reference ▾` containing `Technical Manual`, `Setup Checklist & OBS`, `OpenTelemetry Spec`, `Ontology Spec`, and raw plain-text specs); retired `Field Guide` from primary navigation (`#/field-guide` gracefully routes to `Overview`).
+  - Simplified Cockpit `Menu ▾` to mirror the same hierarchy (`Overview`, `Set It Up (Builder)`, and `Reference` specs).
+- **3D Video Storytelling (`LandingPage.tsx`, `scripts/capture_media.mjs`):**
+  - Rebuilt `Overview` around the plain-English **Tell → Tell again → Show → Tell what you showed → Show again → Tell again what they saw** structure anchored on 4 visual cues (`Height = Work piling up`, `Red = Actually broken`, `Moving light = Work jumping repos`, `Timeline = Rewind any day`).
+  - Captured 3 focused 16:9 3D micro-videos (`860×484` VP9 `.webm` `< 300 KiB` each + metadata-stripped `.png` posters) directly from the live WebGL2 cockpit: `story-01-spot-trouble` (`244.1 KiB`), `story-02-follow-motion` (`280.7 KiB`), and `story-03-rewind-time` (`277.9 KiB`).
+  - Added compact `Safe by default & 10-second rollback` bar directly under `Set It Up` (`BuilderPage.tsx`), simplified the live cockpit tour to 4 plain-English steps (`GuidedBriefingOverlay.tsx`), and rewrote all 24 inline `(i)` glance lines (`WHAT IT SHOWS / WHY IT HELPS / TRY THIS`) with zero internal taxonomy jargon.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build` (`tsc --noEmit && vite build`): **PASS** (`0` errors; `story-01/02/03.{webm,png}` synced into `frontend/dist/media/`)
+  - `npm run test:backend`: **16 / 16 PASS**
+  - `npm run test:cli`: **7 / 7 PASS**
+  - `npm run test:e2e`: **21 / 21 PASS** (covering 4-door nav + `Reference ▾`, 4 plain cues + 3 story clips, `#/field-guide` redirect, 4-step tour, 6-item `Menu ▾`, plain-English zero-scroll `(i)`, and `builder-safety-card`)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `152` text files, `49` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist

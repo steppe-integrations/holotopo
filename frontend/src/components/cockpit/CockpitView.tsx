@@ -930,7 +930,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
 
   const showScrubber = isStaticDemo && !obsMode && online;
 
-  // Live 7-beat Guided HUD Briefing choreography — Acme Software Factory + Tier 0/1/2
+  // Live 4-step plain-English walkthrough matching the 4 cues on Overview
   const applyBriefingBeat = useCallback(
     (rawIdx: number) => {
       const idx = Math.max(0, Math.min(BRIEFING_BEATS.length - 1, rawIdx));
@@ -939,26 +939,19 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
 
       const lastDay = demoManifest ? demoManifest.days.length - 1 : DEFAULT_DEMO_DAY_INDEX;
       if (idx === 0) {
+        // 01 · HEIGHT = WORK PILING UP (Day 14 Weariness overview)
         setTimelinePlaying(false);
         setTraceTier('ambient');
         setInspectTier('none');
         setRadarOpen(false);
         setPulseOpen(false);
         setShowLinks(false);
-        setDrapeMode('ontology');
-        if (isStaticDemo && demoManifest) void selectDemoDay(0);
+        setDrapeMode('drift');
+        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        stageHandleRef.current?.setHoverBeaconRepoId(null);
         stageHandleRef.current?.resetCamera();
       } else if (idx === 1) {
-        setTimelinePlaying(false);
-        setTraceTier('ambient');
-        setInspectTier('none');
-        setRadarOpen(false);
-        setPulseOpen(false);
-        setShowLinks(false);
-        setDrapeMode('entropy');
-        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
-        stageHandleRef.current?.resetCamera();
-      } else if (idx === 2) {
+        // 02 · RED = ACTUALLY BROKEN (Day 14 + Peak Glance Card on acme-qa-gate)
         setTimelinePlaying(false);
         setTraceTier('ambient');
         setRadarOpen(false);
@@ -968,18 +961,29 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
         setSelectedRepoId('acme-qa-gate');
         setInspectTier('glance');
-        stageHandleRef.current?.resetCamera();
-      } else if (idx === 3) {
+        stageHandleRef.current?.setHoverBeaconRepoId(null);
+        stageHandleRef.current?.flyToRepo('acme-qa-gate', false);
+      } else if (idx === 2) {
+        // 03 · ARCS = WORK JUMPING REPOS (Floating Trace Ribbon active on cross-repo hop)
         setTimelinePlaying(false);
-        setTraceTier('ambient');
         setInspectTier('none');
         setRadarOpen(false);
         setPulseOpen(false);
-        setDrapeMode('similarity');
-        setShowLinks(true);
+        setShowLinks(false);
+        setDrapeMode('drift');
         if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
+        const crossIdx = traceTheatreHops.findIndex((h) => h.isCrossRepo && h.isOtel);
+        const fallbackCross = traceTheatreHops.findIndex((h) => h.isCrossRepo);
+        if (crossIdx >= 0) setTraceStepIndex(crossIdx);
+        else if (fallbackCross >= 0) setTraceStepIndex(fallbackCross);
+        setTraceSpeed(1);
+        setTracePaused(false);
+        setTraceTier('ribbon');
+        stageHandleRef.current?.setHoverBeaconRepoId(null);
         stageHandleRef.current?.resetCamera();
-      } else if (idx === 4) {
+      } else if (idx === 3) {
+        // 04 · DRAG TIME = REWIND ANY DAY (Pulse open + Day 06 rewound on rnd-drift-probe)
+        setTimelinePlaying(false);
         setTraceTier('ambient');
         setInspectTier('none');
         setRadarOpen(false);
@@ -988,32 +992,13 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         setRiverTab('river');
         setPulseOpen(true);
         if (isStaticDemo && demoManifest) {
-          void selectDemoDay(0);
-          setTimelinePlaying(true);
+          void selectDemoDay(Math.min(5, lastDay));
         }
+        stageHandleRef.current?.setHoverBeaconRepoId('rnd-drift-probe');
         stageHandleRef.current?.resetCamera();
-      } else if (idx === 5) {
-        setTimelinePlaying(false);
-        setInspectTier('none');
-        setShowLinks(false);
-        setDrapeMode('drift');
-        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
-        setTraceSpeed(2);
-        setTracePaused(false);
-        setTraceTier('theatre');
-      } else if (idx === 6) {
-        setTimelinePlaying(false);
-        setTraceTier('ambient');
-        setPulseOpen(false);
-        setShowLinks(false);
-        setDrapeMode('drift');
-        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
-        setSelectedRepoId('rnd-drift-probe');
-        setInspectTier('microscope');
-        stageHandleRef.current?.flyToRepo('rnd-drift-probe', true);
       }
     },
-    [demoManifest, isStaticDemo, selectDemoDay]
+    [demoManifest, isStaticDemo, selectDemoDay, traceTheatreHops]
   );
 
   useEffect(() => {
@@ -1046,6 +1031,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const handleCloseBriefing = useCallback(() => {
     setTimelinePlaying(false);
     setBriefingActive(false);
+    stageHandleRef.current?.setHoverBeaconRepoId(null);
     trackClarityEvent('briefing:closed');
   }, []);
 

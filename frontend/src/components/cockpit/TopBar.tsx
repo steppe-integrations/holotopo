@@ -230,7 +230,7 @@ export function TopBar({
               role="menu"
               aria-label="HoloTopo pages"
             >
-              <div className="ui-fam-a-drop-section mono">SITE &amp; GUIDES</div>
+              <div className="ui-fam-a-drop-section mono">EXPLORE</div>
               <button
                 type="button"
                 role="menuitem"
@@ -238,28 +238,31 @@ export function TopBar({
                 data-testid="nav-home-btn"
                 onClick={() => handleNavClick('landing')}
               >
-                <span>Home</span>
-                <span className="drop-meta">Landing Hub</span>
+                <span>Overview</span>
+                <span className="drop-meta">Start Here</span>
               </button>
               <button
                 type="button"
                 role="menuitem"
                 className="ui-fam-a-menuitem is-accent"
-                data-testid="nav-field-guide-btn"
-                onClick={() => handleNavClick('field-guide')}
+                data-testid="nav-builder-btn"
+                onClick={() => handleNavClick('builder')}
               >
-                <span>Field Guide</span>
-                <span className="drop-meta">Visual Grammar</span>
+                <span>Set It Up (Builder)</span>
+                <span className="drop-meta">Your Repos</span>
               </button>
+
+              <div className="ui-fam-a-drop-divider" />
+              <div className="ui-fam-a-drop-section mono">REFERENCE</div>
               <button
                 type="button"
                 role="menuitem"
                 className="ui-fam-a-menuitem"
-                data-testid="nav-builder-btn"
-                onClick={() => handleNavClick('builder')}
+                data-testid="nav-handbook-btn"
+                onClick={() => handleNavClick('handbook')}
               >
-                <span>À La Carte Builder</span>
-                <span className="drop-meta">Loadout Bay</span>
+                <span>Technical Manual</span>
+                <span className="drop-meta">Handbook</span>
               </button>
               <button
                 type="button"
@@ -268,21 +271,8 @@ export function TopBar({
                 data-testid="nav-guide-btn"
                 onClick={() => handleNavClick('guide')}
               >
-                <span>Setup Guide</span>
-                <span className="drop-meta">Self-Tap</span>
-              </button>
-
-              <div className="ui-fam-a-drop-divider" />
-              <div className="ui-fam-a-drop-section mono">TECHNICAL STANDARDS</div>
-              <button
-                type="button"
-                role="menuitem"
-                className="ui-fam-a-menuitem"
-                data-testid="nav-handbook-btn"
-                onClick={() => handleNavClick('handbook')}
-              >
-                <span>B&amp;W Textbook</span>
-                <span className="drop-meta">Handbook</span>
+                <span>Setup Checklist &amp; OBS</span>
+                <span className="drop-meta">Power Users</span>
               </button>
               <button
                 type="button"
@@ -291,7 +281,7 @@ export function TopBar({
                 data-testid="nav-otel-btn"
                 onClick={() => handleNavClick('otel')}
               >
-                <span>OTel Spec</span>
+                <span>OpenTelemetry Spec</span>
                 <span className="drop-meta">POST /v1/traces</span>
               </button>
               <button
@@ -352,7 +342,7 @@ export function TopBar({
             aria-pressed={isTraceTheatre}
             className={`ui-fam-a overlay-btn ${isTraceTheatre ? 'active is-active' : ''}`}
             onClick={onToggleTrace}
-            title="Hotkey 6 · Toggle Tier 2 Full Trace Theatre (Playlist + Split Deck)"
+            title="Hotkey 6 · Toggle full Trace timeline & origin-to-destination view"
           >
             <kbd>6</kbd>
             <span>Trace</span>
@@ -541,8 +531,8 @@ export function TopBar({
                     setOpenDropdown(null);
                   }}
                 >
-                  <span>{briefingActive ? 'Exit 60s Briefing' : '▶ 60s Briefing'}</span>
-                  <span className="drop-meta">7-Beat Tour</span>
+                  <span>{briefingActive ? 'Exit 4-Step Tour' : '▶ 4-Step Tour'}</span>
+                  <span className="drop-meta">Quick Guide</span>
                 </button>
 
                 <button
@@ -556,9 +546,9 @@ export function TopBar({
                   }}
                 >
                   <span>
-                    {fullCockpitOpen ? 'Return to Full-Bleed Map' : 'Full 3-Pane Cockpit'}
+                    {fullCockpitOpen ? 'Return to Full Map' : 'Full 3-Pane Cockpit'}
                   </span>
-                  <span className="drop-meta">{fullCockpitOpen ? 'Tier 0' : 'Radar + Pulse'}</span>
+                  <span className="drop-meta">{fullCockpitOpen ? 'Open Map' : 'Radar + Pulse'}</span>
                 </button>
 
                 {!isStaticDemo && (

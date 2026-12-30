@@ -1,25 +1,25 @@
 # HoloTopo
 
-> Open-source 3D holographic topography, native OpenTelemetry Trace Theatre, and Practice-to-Ontology control surface for multi-repository engineering and AI-agent workspaces. HoloTopo v2.0 features a single-horizon 48px TopBar, 3-Family zero-word affordances, 3-Tier Soft Unfold (Tier 0 war-table -> Tier 1 floating glass -> Tier 2 analytical cockpit), 4-Zone Acme Software Factory demo topography, and a Physical Time-Machine Pulse with hover-to-peak 3D cyan beacons. Zero-pip Python 3.10+ stdlib backend + prebuilt vanilla WebGL2 frontend (MIT License).
+> Open-source 3D relief map for multi-repo workspaces and AI agents. Four visual cues orient you in seconds: **Height** shows work piling up, **Red** marks real failures only, **Moving light** traces work jumping between repos (Git + native OpenTelemetry `POST /v1/traces`), and **Timeline drag** rewinds across 14 days with a live cyan peak beacon. Runs locally on zero-pip Python 3.10+ stdlib + prebuilt vanilla WebGL2 (MIT License).
 
 ## Canonical Public URLs
 
-- Live Interactive 3D Demo (14-day Acme Software Factory replay, zero install): https://steppe-integrations.github.io/holotopo/#/demo
-- Field Guide — v2.0 3-Tier Soft Unfold, 3-Family Affordance Grammar & Base Configs: https://steppe-integrations.github.io/holotopo/#/field-guide
-- Black-and-White Textbook Index (human view): https://steppe-integrations.github.io/holotopo/#/handbook
+- Overview (plain-English walkthrough & 3D story clips): https://steppe-integrations.github.io/holotopo/#/
+- Try It — Live Interactive 3D Map (14-day Acme Software Factory replay, zero install): https://steppe-integrations.github.io/holotopo/#/demo
+- Set It Up — Interactive Feature Builder & Rollback: https://steppe-integrations.github.io/holotopo/#/builder
+- Technical Manual (B&W textbook index, human view): https://steppe-integrations.github.io/holotopo/#/handbook
+- Setup Checklist & OBS Overlay Recipes: https://steppe-integrations.github.io/holotopo/#/guide
 - OpenTelemetry 1-Screen Spec (human view): https://steppe-integrations.github.io/holotopo/#/otel
 - Practice -> Ontology 1-Screen Spec (human view): https://steppe-integrations.github.io/holotopo/#/ontology
-- À La Carte Feature Builder (interactive): https://steppe-integrations.github.io/holotopo/#/builder
 - GitHub Repository: https://github.com/steppe-integrations/holotopo
 
 ## Machine-Readable Plain-Text Specifications (Zero JS Required)
 
-- Field Guide, v2.0 3-Tier Soft Unfold & Base Configuration Map: https://steppe-integrations.github.io/holotopo/field-guide.md
 - Agent Self-Grill Protocol (Recon + Auto-Tap & Prompt Coach): https://steppe-integrations.github.io/holotopo/agent-grill.md
-- Visual Grammar & Agent Customization Dictionary (4 zones, 3 families, shapes, colors, arcs, pulse): https://steppe-integrations.github.io/holotopo/visual-grammar.md
+- Visual Grammar & Agent Customization Dictionary (4 zones, shapes, colors, arcs, timeline): https://steppe-integrations.github.io/holotopo/visual-grammar.md
 - OpenTelemetry OTLP/HTTP JSON Spec: https://steppe-integrations.github.io/holotopo/otel.md
 - Practice -> Ontology Axes & State Machine Spec: https://steppe-integrations.github.io/holotopo/ontology.md
-- 1-Screen Textbook Walkthrough & Hotkeys: https://steppe-integrations.github.io/holotopo/handbook.md
+- 1-Screen Technical Manual & Hotkeys: https://steppe-integrations.github.io/holotopo/handbook.md
 
 ## Hard Safety Invariants (Never Violate During Self-Tap)
 

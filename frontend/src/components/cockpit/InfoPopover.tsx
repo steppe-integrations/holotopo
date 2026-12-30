@@ -175,15 +175,15 @@ export function InfoPopover({
 
         <dl className="info-pop-glance-list">
           <div className="info-pop-glance-row">
-            <dt className="mono">What it encodes</dt>
+            <dt className="mono">WHAT IT SHOWS</dt>
             <dd>{topic.glanceWhat}</dd>
           </div>
           <div className="info-pop-glance-row">
-            <dt className="mono">Why it matters</dt>
+            <dt className="mono">WHY IT HELPS</dt>
             <dd>{topic.glanceWhy}</dd>
           </div>
           <div className="info-pop-glance-row">
-            <dt className="mono">Try this</dt>
+            <dt className="mono">TRY THIS</dt>
             <dd>{topic.glanceTry}</dd>
           </div>
         </dl>
@@ -253,10 +253,10 @@ export function InfoPopover({
                   className="ui-fam-a info-pop-guide-btn mono"
                   onClick={() => {
                     setOpen(false);
-                    onOpenFieldGuide('field-guide', `topic=${topicId}`);
+                    onOpenFieldGuide('handbook');
                   }}
                 >
-                  Open Full Field Guide →
+                  Technical Manual →
                 </button>
               )}
             </div>

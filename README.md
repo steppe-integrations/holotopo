@@ -7,12 +7,11 @@
 [![WebGL2 + 2.5D Fallback](https://img.shields.io/badge/Renderer-Vanilla%20WebGL2%20%2B%202.5D-1d4ed8.svg)](docs/ARCHITECTURE.md)
 [![Live 3D Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0f766e.svg)](https://steppe-integrations.github.io/holotopo/#/demo)
 
-**[Launch Live Interactive 3D Demo](https://steppe-integrations.github.io/holotopo/#/demo)** ·
-**[Field Guide &amp; v2.0 Grammar](https://steppe-integrations.github.io/holotopo/#/field-guide)** ·
-**[B&W Textbook & Agent Self-Grill](https://steppe-integrations.github.io/holotopo/#/handbook)** ·
+**[Try Live 3D Map](https://steppe-integrations.github.io/holotopo/#/demo)** ·
+**[Set It Up (Builder)](https://steppe-integrations.github.io/holotopo/#/builder)** ·
+**[Technical Manual](https://steppe-integrations.github.io/holotopo/#/handbook)** ·
 **[OTel Spec (`/otel`)](https://steppe-integrations.github.io/holotopo/#/otel)** ·
 **[Ontology Spec (`/ontology`)](https://steppe-integrations.github.io/holotopo/#/ontology)** ·
-**[À La Carte Builder](https://steppe-integrations.github.io/holotopo/#/builder)** ·
 **[Raw `llms.txt`](https://steppe-integrations.github.io/holotopo/llms.txt)**
 
 ![HoloTopo 3D Holographic Topography Showcase](docs/media/holotopo-hero.gif)
@@ -28,24 +27,23 @@ Skip explaining bespoke concepts from scratch. Point any coding agent (or chat m
   - **Mode A · Recon + Auto-Tap (Coding Agents):** Inspects your local repos & OTel SDKs silently first, asks 3–5 focused questions, writes git-ignored `holotopo.local.json`, launches read-only, and returns a Form/Setup/Substance table.
   - **Mode B · Prompt Coach (Chat Models):** Interviews you 1 question at a time and synthesizes a tailored manifest + copy-paste setup prompt.
 - **Symbiotic 1-Screen Standard Specs (Zero-JS Raw Markdown + Print-Grade B&W Web Views):**
-  - Interactive 7-Step HUD Briefing: [`#/demo?briefing=1`](https://steppe-integrations.github.io/holotopo/#/demo?briefing=1) · Field Guide: [`#/field-guide`](https://steppe-integrations.github.io/holotopo/#/field-guide) · [`field-guide.md`](https://steppe-integrations.github.io/holotopo/field-guide.md) · Visual Grammar: [`visual-grammar.md`](https://steppe-integrations.github.io/holotopo/visual-grammar.md)
+  - Interactive 4-Step Live Tour: [`#/demo?briefing=1`](https://steppe-integrations.github.io/holotopo/#/demo?briefing=1) · Visual Grammar & Customization Spec: [`visual-grammar.md`](https://steppe-integrations.github.io/holotopo/visual-grammar.md)
   - OpenTelemetry (`POST /v1/traces` OTLP/HTTP JSON): [`#/otel`](https://steppe-integrations.github.io/holotopo/#/otel) · [`otel.md`](https://steppe-integrations.github.io/holotopo/otel.md)
   - Applied Systems Ontology (W3C PROV-O · DDD · OTel SemConv): [`#/ontology`](https://steppe-integrations.github.io/holotopo/#/ontology) · [`ontology.md`](https://steppe-integrations.github.io/holotopo/ontology.md)
   - 1-Screen Textbook Index: [`#/handbook`](https://steppe-integrations.github.io/holotopo/#/handbook) · [`handbook.md`](https://steppe-integrations.github.io/holotopo/handbook.md)
 
 ---
 
-## Why HoloTopo?
+## Why HoloTopo? (4 Visual Cues for Your Whole Workspace)
 
-When you maintain 10–30+ repositories alongside AI coding agents, flat folder lists hide structural drift until something breaks. HoloTopo renders your local Git workspace as a calm, vanilla WebGL2 holographic terrain so you can immediately see:
+When a dozen repositories and AI coding agents are moving at once, terminal tabs and folder lists turn into noise. HoloTopo renders your local Git workspace as a calm 3D relief map built around four plain visual cues:
 
-- **Weariness & Faults (`1`)** — dirty files, stale branches, hygiene leaks, and active faults (Sacred Red `#e5484d` is reserved strictly for real faults, breaches, and span errors).
-- **Build-Up (`2`)** — untracked work, worktrees, and commit velocity peaks.
-- **Factory Zones & Ontology (`3`)** — 4-zone spatial spectrum across the `X = 0` meridian (`PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&D LAB · CREATIVE SPACE`), architectural markers (`DECISIONS.md`, `CHARTER.md`, `SPEC.md`, contracts), and practice-rule coverage.
-- **Code Similarity & Links (`4`, `5`)** — pure-stdlib TF-IDF + Jaccard similarity clustering and 3D curved arcs highlighting copy-forks (e.g., `rnd-telemetry-v2 <-> acme-telemetry-bus`).
-- **3-Tier Soft Unfold & Trace Theatre (`6`)** — native OpenTelemetry OTLP/HTTP JSON receiver (`POST /v1/traces`) streaming multi-hop ambient fading ghost filaments on the Tier 0 full-bleed map, unfolding into a Tier 1 Floating Trace Ribbon / Floating Peak Glance Card (~85% open map), and promoting via uniform Family-C `↗` / `↙` / `×` controls to full Key `6` Trace Theatre & Plot Microscope.
-- **Physical Time-Machine Pulse** — hover any Pulse waveform bin or Day `01..14` to illuminate a live 3D cyan beacon on the owning peak; click-and-drag across Days `01..14` to morph terrain smoothly with a top-center Rewind Anchor.
-- **3-Tier Safety & `3 AM` Lock** — Observe by default, Tier-A read-only protection (`HTTP 403`) for external workspaces, backend-enforced `3 AM` mutation lock (`HTTP 423`), and isolated Tier-B quarantine clones with Tier-C git diff export.
+- **Height = Work piling up** — calm repos stay flat; dirty files, extra branches, and worktrees raise a repo into a taller hill.
+- **Red = Actually broken** — Sacred Red (`#e5484d`) never appears as decoration, firing only on real guardrail breaches, active faults, or error spans.
+- **Moving light = Work jumping repos** — glowing arcs trace commits, handoffs, and native OpenTelemetry (`POST /v1/traces`) spans from origin peak to destination; click any arc for a 1-sentence reason or press `6` for full Trace Theatre.
+- **Timeline = Rewind any day** — hover a past spike to shine a live cyan beacon onto the owning repo, or drag backward across 14 days to watch how a problem started.
+
+Under the hood: 4-zone spatial layout (`Product Offering · Production Line ◀ | ▶ R&D Lab · Creative Space`), pure-stdlib TF-IDF + Jaccard similarity & copy-fork detection (`4`, `5`), Observe-by-default (`GIT_OPTIONAL_LOCKS=0`), Tier-A external read-only protection (`HTTP 403`), backend-enforced `3 AM` lock (`HTTP 423`), and isolated Tier-B quarantine clones with Tier-C git diff export.
 
 ---
 

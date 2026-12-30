@@ -93,7 +93,7 @@ async function verifyVisibleMediaLoaded(page, label) {
   return mediaAudit;
 }
 
-describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guide, Textbook & Offline GUIDE.html', () => {
+describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Set It Up Builder, Textbook & Offline GUIDE.html', () => {
   let browser = null;
   let preview = null;
 
@@ -107,7 +107,7 @@ describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guid
     await preview?.stop();
   });
 
-  test('Landing (/): hero media, primary CTAs, Acme Software Factory copy, SiteFooter Field Guide links & Copy feedback', async () => {
+  test('Overview (/): 4-door SiteNav, plain-English hero + 4 cues, 3 story clips, zero jargon & SiteFooter', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -117,29 +117,88 @@ describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guid
 
     try {
       await page.goto(`${preview.url}/`, { waitUntil: 'networkidle' });
-      await page.waitForTimeout(300);
+      await page.waitForTimeout(350);
 
       const surface = await page.evaluate(() => document.documentElement.getAttribute('data-surface'));
-      assert.equal(surface, 'site', 'Landing page must set data-surface="site"');
+      assert.equal(surface, 'site', 'Overview page must set data-surface="site"');
 
+      // 1. Verify clean 4-door SiteNav (Overview, Try It, Set It Up, Reference ▾; no Field Guide)
+      const navText = await page.locator('header.site-nav').innerText();
+      assert.match(navText, /Overview/i);
+      assert.match(navText, /Try It/i);
+      assert.match(navText, /Set It Up/i);
+      assert.match(navText, /Reference/i);
+      assert.doesNotMatch(navText, /Field Guide/i, 'Field Guide must be removed from SiteNav');
+
+      await page.locator('[data-testid="site-ref-btn"]').click();
+      await page.waitForSelector('[data-testid="site-ref-menu"]', { state: 'visible' });
+      const refMenuText = await page.locator('[data-testid="site-ref-menu"]').innerText();
+      assert.match(refMenuText, /Technical Manual/i);
+      assert.match(refMenuText, /Setup Checklist & OBS/i);
+      assert.match(refMenuText, /OpenTelemetry Spec/i);
+      assert.match(refMenuText, /Ontology Spec/i);
+      assert.match(refMenuText, /llms\.txt/i);
+      assert.match(refMenuText, /agent-grill\.md/i);
+      assert.match(refMenuText, /visual-grammar\.md/i);
+      assert.doesNotMatch(refMenuText, /Field Guide/i, 'Field Guide must not appear in Reference dropdown');
+      await page.keyboard.press('Escape');
+      await page.waitForTimeout(120);
+      assert.equal(await page.locator('[data-testid="site-ref-menu"]').count(), 0);
+
+      // 2. Verify plain-English Hero + 4 visual cues + 3 story clips + zero internal jargon in opening story
       const bodyText = await page.locator('body').innerText();
-      assert.match(bodyText, /HoloTopo/i);
-      assert.match(bodyText, /Launch Live 3D Demo|Live 3D Demo/i);
-      assert.match(bodyText, /Build Your Stack|À La Carte|Builder/i);
+      assert.match(bodyText, /See all your code repos and AI agents at a glance/i);
+      assert.match(bodyText, /Try Live 3D Map/i);
+      assert.match(bodyText, /Set Up on Your Repos/i);
+      assert.match(bodyText, /Height = Work piling up/i);
+      assert.match(bodyText, /Red = Actually broken/i);
+      assert.match(bodyText, /Moving light = Work jumping repos/i);
+      assert.match(bodyText, /Timeline = Rewind any day/i);
       assert.match(bodyText, /holotopo\.py/i);
-      assertNoLegacyBrand(bodyText, 'Landing Page');
+      assertNoLegacyBrand(bodyText, 'Overview Page');
 
-      // Verify SiteFooter exposes Field Guide links
-      const footerText = await page.locator('footer').innerText();
-      assert.match(footerText, /Field Guide/i, 'SiteFooter must link to Field Guide');
-      assert.match(footerText, /field-guide\.md/i, 'SiteFooter must link to field-guide.md');
-
-      const media = await verifyVisibleMediaLoaded(page, 'Landing');
-      assert.ok(media.videoCount >= 1, 'Landing hero must include showcase <video>');
-      assert.ok(
-        media.checkedPosters.some((p) => p.ok && p.w > 0),
-        'Landing hero poster must load with naturalWidth > 0'
+      // Assert zero internal design taxonomy jargon in the opening story sections
+      const openingStoryText = await page.evaluate(() => {
+        const parts = [
+          document.querySelector('.site-hero'),
+          document.querySelector('[data-testid="landing-why-spatial"]'),
+          document.querySelector('[data-testid="story-spot-trouble"]'),
+          document.querySelector('[data-testid="story-follow-motion"]'),
+          document.querySelector('[data-testid="story-rewind-time"]'),
+        ];
+        return parts.map((el) => el?.textContent || '').join('\n');
+      });
+      assert.doesNotMatch(
+        openingStoryText,
+        /\b(Tier\s*[0-2]|Family\s*[A-C]|Soft\s+Unfold)\b/i,
+        'Opening Overview story must contain zero internal taxonomy jargon (Tier 0/1/2, Family A/B/C, Soft Unfold)'
       );
+
+      // Verify all 3 focused 3D story rows + hero video/posters load cleanly
+      for (const storyId of ['story-spot-trouble', 'story-follow-motion', 'story-rewind-time']) {
+        assert.equal(
+          await page.locator(`[data-testid="${storyId}"] video`).count(),
+          1,
+          `Overview missing <video> inside ${storyId}`
+        );
+      }
+      const media = await verifyVisibleMediaLoaded(page, 'Overview');
+      assert.ok(media.videoCount >= 4, `Expected hero + 3 story <video> elements, got ${media.videoCount}`);
+      for (const storySlug of ['story-01-spot-trouble', 'story-02-follow-motion', 'story-03-rewind-time']) {
+        assert.ok(
+          media.checkedPosters.some((p) => p.poster.includes(storySlug) && p.ok && p.w > 0),
+          `Overview missing loaded poster for ${storySlug}`
+        );
+      }
+
+      // Verify SiteFooter mirrors 4-door structure and removes Field Guide
+      const footerText = await page.locator('footer').innerText();
+      assert.match(footerText, /Overview/i);
+      assert.match(footerText, /Try It/i);
+      assert.match(footerText, /Set It Up/i);
+      assert.match(footerText, /Technical Manual/i);
+      assert.match(footerText, /llms\.txt/i);
+      assert.doesNotMatch(footerText, /Field Guide/i, 'SiteFooter must not link to retired Field Guide');
 
       // Click first Copy button and verify explicit post-copy next-step feedback
       const copyBtn = page.locator('button', { hasText: /^Copy|Copy /i }).first();
@@ -151,11 +210,16 @@ describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guid
       assert.match(
         afterCopyText,
         /Copied/i,
-        'Clicking a Copy button on Landing must display visible post-copy feedback'
+        'Clicking a Copy button on Overview must display visible post-copy feedback'
       );
 
-      assert.deepEqual(collectors.apiRequests, [], 'Landing must make zero /api/* calls');
-      assertZeroErrors(collectors, 'Landing Page');
+      // Verify legacy #/field-guide bookmark gracefully routes to Overview without error
+      await page.goto(`${preview.url}/#/field-guide`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="landing-why-spatial"]', { state: 'visible', timeout: 10000 });
+      assert.equal(await page.locator('[data-testid="cta-launch-demo"]').count(), 1);
+
+      assert.deepEqual(collectors.apiRequests, [], 'Overview must make zero /api/* calls');
+      assertZeroErrors(collectors, 'Overview Page');
     } finally {
       await context.close();
     }
@@ -194,7 +258,12 @@ describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guid
       assert.ok(geo.bodyH < 1500, `Loadout Bay must eliminate the 4000px scroll wall (got ${geo.bodyH}px)`);
 
       const bodyText = await page.locator('body').innerText();
+      assert.match(bodyText, /Set Up HoloTopo on Your Repos/i, 'Builder must display plain-English Set Up heading');
       assertNoLegacyBrand(bodyText, 'Builder Page');
+      await page.locator('[data-testid="builder-safety-card"]').waitFor({ state: 'visible', timeout: 5000 });
+      const safetyText = await page.locator('[data-testid="builder-safety-card"]').innerText();
+      assert.match(safetyText, /Safe by default/i);
+      assert.match(safetyText, /rollback/i);
       for (const mod of CATALOG.modules) {
         assert.ok(
           bodyText.includes(mod.shortName) || bodyText.includes(mod.title),
@@ -500,51 +569,27 @@ describe('HoloTopo v2.0 Public Site — Landing, À La Carte Builder, Field Guid
         'Deep link from /ontology must land directly on Drape 3 (Factory Zones)'
       );
 
-      // 6. Test 7-beat interactive Guided HUD Briefing (#/demo?briefing=1)
+      // 6. Test 4-step plain-English Live Tour (#/demo?briefing=1)
       await page.goto(`${preview.url}/#/demo?briefing=1`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="guided-briefing-overlay"]', { timeout: 15000 });
+      assert.equal(await page.locator('[data-testid^="briefing-dot-"]').count(), 4, 'Live tour must have exactly 4 steps');
       const b1Title = await page.locator('[data-testid="briefing-step-title"]').innerText();
-      assert.match(b1Title, /Topographical|Factory|Landscape/i);
-      // Jump to Beat 4 (Similarity + 5 Links) and verify live 3D choreography activates Drape 4 + Links
+      assert.match(b1Title, /Calm repos stay flat|Busy repos rise/i);
+      // Step 2: Red = Actually broken -> Peak Glance Card opens on acme-qa-gate
+      await page.locator('[data-testid="briefing-dot-2"]').click();
+      await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible', timeout: 5000 });
+      // Step 3: Arcs = Work jumping repos -> Floating Trace Ribbon opens
+      await page.locator('[data-testid="briefing-dot-3"]').click();
+      await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
+      // Step 4: Drag time = Rewind any day -> Pulse opens rewound to Day 06, finish cleanly
       await page.locator('[data-testid="briefing-dot-4"]').click();
-      await page.waitForTimeout(250);
-      assert.equal(await page.locator('[data-testid="drape-btn-4"]').getAttribute('aria-pressed'), 'true');
-      assert.equal(await page.locator('[data-testid="toggle-links-btn"]').getAttribute('aria-pressed'), 'true');
-      // Jump to Beat 6 (Trace Theatre) and verify Key 6 Trace activates
-      await page.locator('[data-testid="briefing-dot-6"]').click();
-      await page.waitForTimeout(250);
-      assert.equal(await page.locator('[data-testid="toggle-trace-btn"]').getAttribute('aria-pressed'), 'true');
-      // Jump to Beat 7 and Finish cleanly
-      await page.locator('[data-testid="briefing-dot-7"]').click();
-      await page.waitForTimeout(200);
+      await page.waitForSelector('[data-testid="timeshift-anchor"]', { state: 'visible', timeout: 5000 });
       await page.locator('[data-testid="briefing-finish-btn"]').click();
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(200);
       assert.equal(await page.locator('[data-testid="guided-briefing-overlay"]').count(), 0);
 
-      // 7. Test Field Guide Meta Overview (#/field-guide) + v2.0 3-Tier Soft Unfold copy
-      const fgRes = await page.request.get(`${preview.url}/field-guide.md`);
-      assert.equal(fgRes.status(), 200, 'field-guide.md must be served statically');
-      assert.match(await fgRes.text(), /Use What Humans Are Strong At/i);
-
-      await page.goto(`${preview.url}/#/field-guide`, { waitUntil: 'networkidle' });
-      await page.waitForSelector('[data-testid="field-guide-page"]', { timeout: 10000 });
-      const fgText = await page.locator('[data-testid="field-guide-page"]').innerText();
-      assert.match(fgText, /3-Tier Soft Unfold/i, 'Field Guide must document v2.0 3-Tier Soft Unfold');
-      assert.match(fgText, /Acme Software Factory/i, 'Field Guide must reference Acme Software Factory');
-      assertNoLegacyBrand(fgText, 'Field Guide Page');
-      for (const topic of ['trace', 'elevation', 'geography', 'drapes', 'plinths', 'links', 'pulse', 'safety']) {
-        assert.equal(
-          await page.locator(`[data-testid="fg-topic-${topic}"]`).count(),
-          1,
-          `Field Guide must render canonical visual topic ${topic}`
-        );
-      }
-      await page.locator('[data-testid="fg-copy-trace"]').click();
-      await page.waitForTimeout(150);
-      assert.match(await page.locator('[data-testid="fg-topic-trace"]').innerText(), /Copied/i);
-
       assert.deepEqual(collectors.apiRequests, [], 'Static textbook & deep links must make zero /api/* calls');
-      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology /field-guide & Self-Grill');
+      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology, 4-Step Tour & Self-Grill');
     } finally {
       await context.close();
     }
