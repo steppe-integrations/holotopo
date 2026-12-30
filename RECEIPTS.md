@@ -271,3 +271,16 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full automated **G1–G5** matrix across `1280×720`, `1440×900`, `1920×1080`, `2560×1440` × `S/M/L/XL` + `1280×720 @ XL ?panels=all` rail squeeze)
   - `scripts/capture_media.mjs --only hero,story-01,story-02,story-03`: **PASS** (`holotopo-hero.gif` `2.32 MiB <= 4.00 MiB`; all 3 story `.webm` clips `< 360 KiB`)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 13. HoloTopo v2.5 — Half-Screen (`½`) Bottom Panel Detent & Tactile Drag-Resize Splitter (`45 / 45` Automated + Zero Leaks)
+
+- **Half-Screen Detent & Draggable Splitter (`types.ts`, `CockpitView.tsx`, `ActivityRiver.tsx`, `cockpit.css`):**
+  - Added 4th uniform Family-C height detent **`½`** (`detent-half`, `clamp(340px, 50vh, calc(100vh - 280px))`) right beside `S · M · L`, bringing the bottom panel to 50% viewport height (`450px` @ `1440×900`, `720px` @ `2560×1440`) so `Crew Flow`, `OTel`, `Ontology`, `Laps`, and `Workstreams` display fully while keeping all 16 3D peaks alive above.
+  - Added a tactile top-edge splitter (`river-resize-handle`, `cursor: ns-resize`, centered hover grabber) supporting continuous vertical drag (`90px`..`min(72vh, vh - 280)`) and double-click `M ↔ ½` toggle, plus roomier `.river-ontology-grid` spacing.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`498ms`, `0` errors)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (incl. `detent-half`, drag-resize, double-click toggle, and full 16-cell `G1–G5` matrix)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

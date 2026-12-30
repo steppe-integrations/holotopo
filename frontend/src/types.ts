@@ -33,7 +33,7 @@ export type RiverTab =
   | 'ontology'
   | 'laps'
   | 'otel';
-export type RiverDetent = 'compact' | 'std' | 'tall';
+export type RiverDetent = 'compact' | 'std' | 'tall' | 'half';
 export type TraceSourceFilter = 'all' | 'otel' | 'git_ms' | 'errors';
 
 export interface WorkspaceInfo {

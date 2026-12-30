@@ -999,14 +999,76 @@ describe('HoloTopo v2.0 3D Cockpit — Static Preview Mode & Live Local Mode', (
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
 
-      // Verify Family-C S / M / L / × detents
+      // Verify Family-C S / M / L / ½ detents + draggable top splitter handle
       assert.equal((await page.locator('[data-testid="detent-compact"]').innerText()).trim(), 'S');
       assert.equal((await page.locator('[data-testid="detent-std"]').innerText()).trim(), 'M');
       assert.equal((await page.locator('[data-testid="detent-tall"]').innerText()).trim(), 'L');
+      assert.equal((await page.locator('[data-testid="detent-half"]').innerText()).trim(), '½');
+
+      const stdBox = await page.locator('[data-testid="activity-river"]').boundingBox();
+      assert.ok(stdBox && stdBox.height >= 170, `Expected std river dock height >= 170px, got ${stdBox?.height}`);
+
+      // Click ½ Half-Screen -> ~50% viewport height (>= 420px at 1440x900), 0px header overflow, 0 label collisions
+      await page.locator('[data-testid="detent-half"]').click();
+      await page.waitForTimeout(300);
+      const halfAudit = await page.evaluate(() => {
+        const dock = document.querySelector('[data-testid="activity-river"]').getBoundingClientRect();
+        const hdr = document.querySelector('.river-header');
+        const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+        return {
+          dockH: dock.height,
+          hdrOverflow: hdr.scrollWidth - hdr.clientWidth,
+          labelCollisions: Number(hud.dataset.labelCollisions ?? '-1'),
+        };
+      });
+      assert.ok(
+        halfAudit.dockH >= 420,
+        `Expected ½ Half-Screen river height >= 420px at 1440x900, got ${halfAudit.dockH}px`
+      );
+      assert.ok(halfAudit.hdrOverflow <= 1, `River Header overflow at ½ Half-Screen: ${halfAudit.hdrOverflow}px`);
+      assert.equal(halfAudit.labelCollisions, 0, '3D nameplates must have 0 collisions at ½ Half-Screen');
+
+      // Double-click draggable top splitter handle toggles ½ <-> M cleanly
+      const handle = page.locator('[data-testid="river-resize-handle"]');
+      await handle.waitFor({ state: 'visible', timeout: 5000 });
+      await handle.dblclick();
+      await page.waitForTimeout(250);
+      const afterDblToStd = await page.locator('[data-testid="activity-river"]').boundingBox();
+      assert.ok(
+        afterDblToStd && afterDblToStd.height <= 300,
+        `Double-clicking river-resize-handle from ½ must toggle back to M, got ${afterDblToStd?.height}px`
+      );
+
+      // Drag river-resize-handle upward by 140px -> smoothly increases river-dock height
+      const handleBox = await handle.boundingBox();
+      assert.ok(handleBox, 'river-resize-handle boundingBox required');
+      const dragX = handleBox.x + handleBox.width * 0.5;
+      const dragY = handleBox.y + handleBox.height * 0.5;
+      await page.mouse.move(dragX, dragY);
+      await page.mouse.down();
+      await page.mouse.move(dragX, dragY - 140, { steps: 10 });
+      await page.mouse.up();
+      await page.waitForTimeout(200);
+      const afterDragBox = await page.locator('[data-testid="activity-river"]').boundingBox();
+      assert.ok(
+        afterDragBox && afterDragBox.height > afterDblToStd.height + 90,
+        `Dragging river-resize-handle up must expand dock height (before=${afterDblToStd.height}px, after=${afterDragBox?.height}px)`
+      );
+
+      // Reset to M, double-click toggles M -> ½, then restore M for pulse scrub test
+      await page.locator('[data-testid="detent-std"]').click();
+      await page.waitForTimeout(180);
+      await handle.dblclick();
+      await page.waitForTimeout(220);
+      const afterDblToHalf = await page.locator('[data-testid="activity-river"]').boundingBox();
+      assert.ok(
+        afterDblToHalf && afterDblToHalf.height >= 420,
+        `Double-clicking river-resize-handle from M must toggle to ½ (>=420px), got ${afterDblToHalf?.height}px`
+      );
       await page.locator('[data-testid="detent-tall"]').click();
       await page.waitForTimeout(150);
       await page.locator('[data-testid="detent-std"]').click();
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(200);
 
       // Verify Day 14 default
       assert.match(await page.locator('[data-testid="timeline-date-label"]').innerText(), /Day\s*14/i);

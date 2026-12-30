@@ -32,6 +32,8 @@ interface ActivityRiverProps {
   onHoverRepo?: (repoId: string | null) => void;
   onSetTab: (tab: RiverTab) => void;
   onSetDetent: (detent: RiverDetent) => void;
+  customHeightPx?: number | null;
+  onCustomResizeHeight?: (heightPx: number) => void;
   onFocusRepo: (repoId: string, focusRuleId?: string) => void;
   onInspectFromTrace: (repoId: string) => void;
   onCollapseTraceToRibbon?: () => void;
@@ -53,9 +55,14 @@ const MORE_TABS: Array<{ id: RiverTab; label: string; moduleKey?: string }> = [
 ];
 
 const DETENTS: Array<{ id: RiverDetent; glyph: string; title: string }> = [
-  { id: 'compact', glyph: 'S', title: 'Small dock height (72px)' },
-  { id: 'std', glyph: 'M', title: 'Medium dock height (164px)' },
-  { id: 'tall', glyph: 'L', title: 'Large dock height (264px)' },
+  { id: 'compact', glyph: 'S', title: 'Small dock strip' },
+  { id: 'std', glyph: 'M', title: 'Medium dock height' },
+  { id: 'tall', glyph: 'L', title: 'Large dock height' },
+  {
+    id: 'half',
+    glyph: '½',
+    title: 'Half screen (50%) — full view for Crew Flow, OTel & Ontology',
+  },
 ];
 
 const OTLP_QUICKWIRE = 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8896/v1/traces';
@@ -88,6 +95,8 @@ export function ActivityRiver({
   onHoverRepo,
   onSetTab,
   onSetDetent,
+  customHeightPx = null,
+  onCustomResizeHeight,
   onFocusRepo,
   onInspectFromTrace,
   onCollapseTraceToRibbon,
@@ -98,7 +107,10 @@ export function ActivityRiver({
   const [scrubReadout, setScrubReadout] = useState<PulseScrubReadout | null>(null);
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
   const [moreOpen, setMoreOpen] = useState<boolean>(false);
+  const [resizing, setResizing] = useState<boolean>(false);
   const moreWrapRef = useRef<HTMLDivElement | null>(null);
+  const dockRef = useRef<HTMLElement | null>(null);
+  const resizeDragRef = useRef<{ startY: number; startH: number } | null>(null);
 
   useEffect(() => {
     if (!moreOpen) return;
@@ -149,13 +161,32 @@ export function ActivityRiver({
     traceHops.length > 0 ? Math.max(0, Math.min(traceHops.length - 1, traceStepIndex)) : 0;
   const activeTraceHop = traceHops[safeTraceIdx] ?? null;
 
+  const isCustomHeight = customHeightPx !== null;
+  const effectiveDetent: RiverDetent =
+    customHeightPx === null
+      ? detent
+      : customHeightPx < 145
+      ? 'compact'
+      : customHeightPx >= 400
+      ? 'half'
+      : customHeightPx >= 290
+      ? 'tall'
+      : 'std';
+
   const renderSnapshotsSvg = () => {
     const chartW = 760;
-    const chartH = detent === 'tall' ? 210 : detent === 'compact' ? 36 : 126;
+    const chartH =
+      effectiveDetent === 'half'
+        ? 260
+        : effectiveDetent === 'tall'
+        ? 210
+        : effectiveDetent === 'compact'
+        ? 36
+        : 126;
     const padL = 42;
     const padR = 24;
     const padT = 16;
-    const padB = detent === 'compact' ? 6 : 24;
+    const padB = effectiveDetent === 'compact' ? 6 : 24;
     const plotW = chartW - padL - padR;
     const plotH = Math.max(20, chartH - padT - padB);
 
@@ -192,7 +223,7 @@ export function ActivityRiver({
                 stroke="var(--line-0)"
                 strokeDasharray={tick === 0 ? undefined : '3 3'}
               />
-              {detent !== 'compact' && (
+              {effectiveDetent !== 'compact' && (
                 <text
                   x={padL - 6}
                   y={y + 3}
@@ -233,7 +264,7 @@ export function ActivityRiver({
                 #{pt.s.id} {pt.s.label}: {pt.pct}% ({pt.s.passingGuardrails}/{pt.s.totalGuardrails})
               </title>
             </circle>
-            {detent !== 'compact' && (
+            {effectiveDetent !== 'compact' && (
               <>
                 <text
                   x={pt.x}
@@ -311,7 +342,9 @@ export function ActivityRiver({
           </div>
         ) : (
           <div className="otel-span-list">
-            {spans.slice(0, detent === 'compact' ? 3 : 24).map((span) => {
+            {spans
+              .slice(0, effectiveDetent === 'compact' ? 3 : effectiveDetent === 'half' ? 48 : 24)
+              .map((span) => {
               const isErr = span.statusCode === 'ERROR';
               const barPct = Math.max(4, Math.min(100, (span.durationMs / maxDur) * 100));
               const isClickable = Boolean(span.repoId);
@@ -387,10 +420,57 @@ export function ActivityRiver({
 
   return (
     <section
-      className="river-dock"
+      ref={dockRef}
+      className={`river-dock ${resizing ? 'is-resizing' : ''}`}
       data-testid="activity-river"
       aria-label={traceActive ? 'Trace Deck' : 'Physical Time-Machine Pulse Dock'}
     >
+      {/* Tactile draggable top splitter handle (double-click toggles M <-> Half Screen) */}
+      <div
+        className={`river-resize-handle ${resizing ? 'is-resizing' : ''}`}
+        data-testid="river-resize-handle"
+        role="separator"
+        aria-orientation="horizontal"
+        aria-label="Drag to resize bottom panel (double-click for half screen)"
+        title="Drag up/down to resize · Double-click for half screen"
+        onPointerDown={(e) => {
+          if (e.button !== 0 || !onCustomResizeHeight || !dockRef.current) return;
+          e.preventDefault();
+          try {
+            e.currentTarget.setPointerCapture(e.pointerId);
+          } catch {
+            // Ignore synthetic events without active pointer
+          }
+          resizeDragRef.current = {
+            startY: e.clientY,
+            startH: dockRef.current.getBoundingClientRect().height,
+          };
+          setResizing(true);
+        }}
+        onPointerMove={(e) => {
+          if (!resizeDragRef.current || !onCustomResizeHeight) return;
+          const deltaY = resizeDragRef.current.startY - e.clientY;
+          onCustomResizeHeight(resizeDragRef.current.startH + deltaY);
+        }}
+        onPointerUp={(e) => {
+          if (!resizeDragRef.current) return;
+          resizeDragRef.current = null;
+          setResizing(false);
+          if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+            e.currentTarget.releasePointerCapture(e.pointerId);
+          }
+        }}
+        onPointerCancel={() => {
+          resizeDragRef.current = null;
+          setResizing(false);
+        }}
+        onDoubleClick={() => {
+          onSetDetent(detent === 'half' && !isCustomHeight ? 'std' : 'half');
+        }}
+      >
+        <span className="river-resize-grip" aria-hidden="true" />
+      </div>
+
       <div className="river-header">
         <div className="river-header-left">
           {traceActive ? (
@@ -525,10 +605,13 @@ export function ActivityRiver({
               key={d.id}
               type="button"
               data-testid={`detent-${d.id}`}
-              className={`ui-fam-c ui-fam-c-detent ${detent === d.id ? 'active is-active' : ''}`}
+              className={`ui-fam-c ui-fam-c-detent ${
+                !isCustomHeight && detent === d.id ? 'active is-active' : ''
+              }`}
               onClick={() => onSetDetent(d.id)}
               title={d.title}
               aria-label={d.title}
+              aria-pressed={!isCustomHeight && detent === d.id}
             >
               {d.glyph}
             </button>
@@ -579,7 +662,7 @@ export function ActivityRiver({
                 demoManifest={showScrubber ? demoManifest : null}
                 demoDayIndex={demoDayIndex}
                 hoveredDayIndex={hoveredDayIndex}
-                detent={detent}
+                detent={effectiveDetent}
                 selectedRepoId={selectedRepoId}
                 onSelectDay={onSelectDay}
                 onHoverDay={setHoveredDayIndex}
@@ -591,14 +674,14 @@ export function ActivityRiver({
               <TripartiteFlow
                 progressFeed={pf}
                 online={online}
-                detent={detent}
+                detent={effectiveDetent === 'half' ? 'tall' : effectiveDetent}
                 onFocusRepo={(repoId) => onFocusRepo(repoId)}
               />
             ) : activeTab === 'workstreams' ? (
               <WorkstreamsPanel
                 progressFeed={pf}
                 online={online}
-                detent={detent}
+                detent={effectiveDetent === 'half' ? 'tall' : effectiveDetent}
                 onFocusRepo={(repoId) => onFocusRepo(repoId)}
               />
             ) : activeTab === 'otel' ? (

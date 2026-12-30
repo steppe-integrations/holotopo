@@ -217,6 +217,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
 
   const [riverTab, setRiverTab] = useState<RiverTab>(initialOpts.riverTab);
   const [riverDetent, setRiverDetent] = useState<RiverDetent>('std');
+  const [customRiverHeightPx, setCustomRiverHeightPx] = useState<number | null>(null);
 
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
   const [focusedPile, setFocusedPile] = useState<PileKind | null>(null);
@@ -262,6 +263,18 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
 
   const handleResetTextScale = useCallback(() => {
     setTextScale(1.0);
+  }, []);
+
+  const handleSetRiverDetent = useCallback((next: RiverDetent) => {
+    setCustomRiverHeightPx(null);
+    setRiverDetent(next);
+  }, []);
+
+  const handleCustomRiverResize = useCallback((rawHeightPx: number) => {
+    const vh = typeof window !== 'undefined' ? window.innerHeight : 900;
+    const maxH = Math.max(220, Math.min(Math.round(vh * 0.72), vh - 280));
+    const clamped = Math.max(90, Math.min(maxH, Math.round(rawHeightPx)));
+    setCustomRiverHeightPx(clamped);
   }, []);
 
   const isTraceTheatre = traceTier === 'theatre';
@@ -1270,6 +1283,13 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         <section
           className={`instrument-column ${effectiveShowPulse ? 'has-pulse' : 'is-map-only'}`}
           data-detent={riverDetent}
+          style={
+            effectiveShowPulse && customRiverHeightPx !== null
+              ? ({
+                  '--river-h': `clamp(90px, ${customRiverHeightPx}px, calc(100vh - 280px))`,
+                } as React.CSSProperties)
+              : undefined
+          }
         >
           <HoloStage
             state={state}
@@ -1347,7 +1367,9 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
               onToggleTimelinePlay={handleToggleTimelinePlay}
               onHoverRepo={handleHoverBeaconRepo}
               onSetTab={setRiverTab}
-              onSetDetent={setRiverDetent}
+              onSetDetent={handleSetRiverDetent}
+              customHeightPx={customRiverHeightPx}
+              onCustomResizeHeight={handleCustomRiverResize}
               onFocusRepo={handleInspectRepoTier2}
               onInspectFromTrace={handleInspectRepoTier2}
               onCollapseTraceToRibbon={handleCollapseTraceToRibbon}

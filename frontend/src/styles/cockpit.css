@@ -648,7 +648,7 @@ html[data-surface='cockpit'] #root {
   border-right: 1px solid var(--line-0);
 }
 .cockpit-shell .instrument-column.has-pulse {
-  grid-template-rows: minmax(280px, 1fr) var(--river-h);
+  grid-template-rows: minmax(220px, 1fr) var(--river-h);
 }
 .cockpit-shell .instrument-column[data-detent='compact'] {
   --river-h: 72px;
@@ -2152,6 +2152,9 @@ html[data-surface='cockpit'] #root {
 .cockpit-shell .instrument-column[data-detent='tall'] .trace-pane-body {
   -webkit-line-clamp: 5;
 }
+.cockpit-shell .instrument-column[data-detent='half'] .trace-pane-body {
+  -webkit-line-clamp: 8;
+}
 
 .cockpit-shell .trace-pane-foot {
   margin-top: auto;
@@ -2951,7 +2954,8 @@ html[data-surface='cockpit'] #root {
   grid-template-rows: 1fr 122px !important;
 }
 
-.cockpit-shell[data-obs='true'][data-obs-trace='true'] .river-header .river-tabs {
+.cockpit-shell[data-obs='true'][data-obs-trace='true'] .river-header .river-tabs,
+.cockpit-shell[data-obs='true'] .river-resize-handle {
   display: none !important;
 }
 
@@ -5197,13 +5201,70 @@ html[data-surface='cockpit'] #root {
 
 /* Bottom Dock: ActivityRiver, PulseWaveform, TimelineScrubber, TraceDeck, TripartiteFlow */
 .cockpit-shell .instrument-column[data-detent='compact'] {
-  --river-h: 6em;
+  --river-h: clamp(90px, 6.2em, 130px);
 }
 .cockpit-shell .instrument-column[data-detent='std'] {
-  --river-h: 14em;
+  --river-h: clamp(200px, 14.5em, 280px);
 }
 .cockpit-shell .instrument-column[data-detent='tall'] {
-  --river-h: 21.5em;
+  --river-h: clamp(310px, 24em, 440px);
+}
+.cockpit-shell .instrument-column[data-detent='half'] {
+  --river-h: clamp(340px, 50vh, calc(100vh - 280px));
+}
+
+/* Tactile draggable top splitter handle on bottom panel */
+.cockpit-shell .river-resize-handle {
+  height: 9px;
+  margin-top: -4px;
+  position: relative;
+  z-index: 18;
+  cursor: ns-resize;
+  touch-action: none;
+  user-select: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cockpit-shell .river-resize-handle::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 1px;
+  background: transparent;
+  transition: background 120ms ease;
+}
+.cockpit-shell .river-resize-handle:hover::before,
+.cockpit-shell .river-resize-handle.is-resizing::before {
+  background: rgba(56, 163, 199, 0.55);
+}
+.cockpit-shell .river-resize-grip {
+  width: 36px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--line-2);
+  opacity: 0.72;
+  position: relative;
+  z-index: 1;
+  transition: background 120ms ease, width 120ms ease, opacity 120ms ease, box-shadow 120ms ease;
+}
+.cockpit-shell .river-resize-handle:hover .river-resize-grip,
+.cockpit-shell .river-resize-handle.is-resizing .river-resize-grip {
+  width: 52px;
+  background: var(--cyan);
+  opacity: 1;
+  box-shadow: 0 0 8px rgba(56, 163, 199, 0.55);
+}
+.cockpit-shell .river-ontology-grid {
+  grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+  gap: 10px;
+}
+.cockpit-shell .river-ont-card {
+  padding: 10px 12px;
+  gap: 6px;
 }
 .cockpit-shell .river-header {
   height: auto;
