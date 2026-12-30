@@ -8,11 +8,28 @@
 [![Live 3D Demo](https://img.shields.io/badge/Live%20Demo-GitHub%20Pages-0f766e.svg)](https://steppe-integrations.github.io/holotopo/#/demo)
 
 **[Launch Live Interactive 3D Demo](https://steppe-integrations.github.io/holotopo/#/demo)** ·
-**[À La Carte Feature Builder](https://steppe-integrations.github.io/holotopo/#/builder)** ·
-**[Interactive Cutover Guide](https://steppe-integrations.github.io/holotopo/#/guide)** ·
-**[Offline GUIDE.html](docs/GUIDE.html)**
+**[B&W Textbook & Agent Self-Grill](https://steppe-integrations.github.io/holotopo/#/handbook)** ·
+**[OTel Spec (`/otel`)](https://steppe-integrations.github.io/holotopo/#/otel)** ·
+**[Ontology Spec (`/ontology`)](https://steppe-integrations.github.io/holotopo/#/ontology)** ·
+**[À La Carte Builder](https://steppe-integrations.github.io/holotopo/#/builder)** ·
+**[Raw `llms.txt`](https://steppe-integrations.github.io/holotopo/llms.txt)**
 
 ![HoloTopo 3D Holographic Topography Showcase](docs/media/holotopo-hero.gif)
+
+---
+
+## Point Your AI Agent Here (1-URL Self-Grill Protocol)
+
+Skip explaining bespoke concepts from scratch. Point any coding agent (or chat model) at **`llms.txt`** and **`agent-grill.md`** — it runs silent read-only recon on your workspace (`GIT_OPTIONAL_LOCKS=0`), grills you on only the 3–5 unresolved intent questions, and generates a tailored, safe `holotopo.local.json`:
+
+- **Machine-Readable Entry (`llms.txt`):** `https://steppe-integrations.github.io/holotopo/llms.txt`
+- **Dual-Mode Agent Self-Grill (`agent-grill.md`):** `https://steppe-integrations.github.io/holotopo/agent-grill.md`
+  - **Mode A · Recon + Auto-Tap (Coding Agents):** Inspects your local repos & OTel SDKs silently first, asks 3–5 focused questions, writes git-ignored `holotopo.local.json`, launches read-only, and returns a Form/Setup/Substance table.
+  - **Mode B · Prompt Coach (Chat Models):** Interviews you 1 question at a time and synthesizes a tailored manifest + copy-paste setup prompt.
+- **Symbiotic 1-Screen Standard Specs (Zero-JS Raw Markdown + Print-Grade B&W Web Views):**
+  - OpenTelemetry (`POST /v1/traces` OTLP/HTTP JSON): [`#/otel`](https://steppe-integrations.github.io/holotopo/#/otel) · [`otel.md`](https://steppe-integrations.github.io/holotopo/otel.md)
+  - Applied Systems Ontology (W3C PROV-O · DDD · OTel SemConv): [`#/ontology`](https://steppe-integrations.github.io/holotopo/#/ontology) · [`ontology.md`](https://steppe-integrations.github.io/holotopo/ontology.md)
+  - 1-Screen Textbook Index: [`#/handbook`](https://steppe-integrations.github.io/holotopo/#/handbook) · [`handbook.md`](https://steppe-integrations.github.io/holotopo/handbook.md)
 
 ---
 

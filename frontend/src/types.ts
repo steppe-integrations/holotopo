@@ -1,9 +1,16 @@
-export type AppView = 'landing' | 'demo' | 'builder' | 'guide';
+export type AppView =
+  | 'landing'
+  | 'demo'
+  | 'handbook'
+  | 'otel'
+  | 'ontology'
+  | 'builder'
+  | 'guide';
 export type RuntimeMode = 'live' | 'static-demo';
 
 export interface CockpitViewProps {
   runtimeMode: RuntimeMode;
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, query?: string) => void;
 }
 
 export type AppMode = 'observe' | '3am';

@@ -51,7 +51,18 @@ STATIC_DIST_DIR: Path = (REPO_ROOT / "frontend" / "dist").resolve()
 OFFLINE_GUIDE_PATH: Path = (REPO_ROOT / "docs" / "GUIDE.html").resolve()
 
 SPA_KNOWN_ROUTES: frozenset[str] = frozenset(
-    {"/", "/demo", "/cockpit", "/builder", "/guide", "/landing"}
+    {
+        "/",
+        "/demo",
+        "/cockpit",
+        "/handbook",
+        "/otel",
+        "/ontology",
+        "/grill",
+        "/builder",
+        "/guide",
+        "/landing",
+    }
 )
 
 LIVE_RUNTIME_META_RE = re.compile(
@@ -74,6 +85,7 @@ STATIC_MIME_TYPES: dict[str, str] = {
     ".mp4": "video/mp4",
     ".ico": "image/x-icon",
     ".json": "application/json; charset=utf-8",
+    ".md": "text/markdown; charset=utf-8",
     ".txt": "text/plain; charset=utf-8",
     ".map": "application/json; charset=utf-8",
     ".woff": "font/woff",

@@ -1378,3 +1378,92 @@ html[data-surface="site"] body {
     columns: 1;
   }
 }
+
+/* ==========================================================================
+   Landing Agent Self-Grill & B&W Standards Companion Strip (v1.1)
+   ========================================================================== */
+
+.site-grill-box {
+  background: var(--site-surface);
+  border: 1px solid var(--site-border-strong);
+  border-radius: var(--site-radius);
+  padding: 20px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-shadow: var(--site-shadow-sm);
+}
+
+.site-grill-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.site-grill-raw-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.site-grill-raw-links a {
+  color: var(--site-ink);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.site-standards-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid var(--site-border);
+}
+
+@media (max-width: 900px) {
+  .site-standards-strip {
+    grid-template-columns: 1fr;
+  }
+}
+
+.site-standards-item {
+  border: 1px solid var(--site-border-strong);
+  border-radius: 6px;
+  padding: 14px 16px;
+  background: var(--site-bg);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.site-standards-tag {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--site-muted);
+}
+
+.site-standards-item strong {
+  font-size: 15px;
+  color: var(--site-ink);
+}
+
+.site-standards-item p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--site-muted);
+  line-height: 1.45;
+}
+
+.site-standards-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 4px;
+  font-size: 13px;
+}

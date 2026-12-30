@@ -5,7 +5,10 @@ import { SiteFooter } from './components/site/SiteFooter';
 import { SiteNav } from './components/site/SiteNav';
 import { BuilderPage } from './pages/BuilderPage';
 import { GuidePage } from './pages/GuidePage';
+import { HandbookPage } from './pages/HandbookPage';
 import { LandingPage } from './pages/LandingPage';
+import { OntologySpecPage } from './pages/OntologySpecPage';
+import { OtelSpecPage } from './pages/OtelSpecPage';
 import type { AppView } from './types';
 
 export type { AppView };
@@ -17,6 +20,11 @@ const ROUTE_ALIASES: Record<string, AppView> = {
   home: 'landing',
   demo: 'demo',
   cockpit: 'demo',
+  handbook: 'handbook',
+  textbook: 'handbook',
+  grill: 'handbook',
+  otel: 'otel',
+  ontology: 'ontology',
   builder: 'builder',
   guide: 'guide',
 };
@@ -124,9 +132,7 @@ export function App() {
   }, [runtimeMode]);
 
   const handleNavigate = useCallback(
-    (nextView: AppView) => {
-      setView(nextView);
-
+    (nextView: AppView, query?: string) => {
       const url = new URL(window.location.href);
       // Clear stale ?view= override so navigation sticks cleanly
       if (url.searchParams.has('view')) {
@@ -134,16 +140,21 @@ export function App() {
         window.history.replaceState(null, '', url.pathname + url.search + url.hash);
       }
 
-      const targetHash =
+      const baseHash =
         nextView === 'landing'
           ? runtimeMode === 'live'
             ? '#/landing'
             : '#/'
           : `#/${nextView}`;
+      const cleanQuery = query ? query.replace(/^\?/, '') : '';
+      const targetHash = cleanQuery ? `${baseHash}?${cleanQuery}` : baseHash;
 
+      // Update hash BEFORE setView so CockpitView reads deep-link query params on initial mount
       if (window.location.hash !== targetHash) {
         window.location.hash = targetHash;
       }
+
+      setView(nextView);
 
       if (nextView !== 'demo') {
         window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
@@ -173,6 +184,11 @@ export function App() {
       {view === 'landing' ? (
         <LandingPage runtimeMode={runtimeMode} onNavigate={handleNavigate} />
       ) : null}
+      {view === 'handbook' ? (
+        <HandbookPage runtimeMode={runtimeMode} onNavigate={handleNavigate} />
+      ) : null}
+      {view === 'otel' ? <OtelSpecPage onNavigate={handleNavigate} /> : null}
+      {view === 'ontology' ? <OntologySpecPage onNavigate={handleNavigate} /> : null}
       {view === 'builder' ? <BuilderPage /> : null}
       {view === 'guide' ? (
         <GuidePage runtimeMode={runtimeMode} onNavigate={handleNavigate} />

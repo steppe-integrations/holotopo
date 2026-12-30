@@ -1,7 +1,7 @@
 import type { AppView } from '../../App';
 
 export interface SiteFooterProps {
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, query?: string) => void;
 }
 
 export function SiteFooter({ onNavigate }: SiteFooterProps) {
@@ -49,6 +49,21 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                 </a>
               </li>
               <li>
+                <a href="#/handbook" onClick={(e) => go(e, 'handbook')}>
+                  B&amp;W Textbook &amp; Agent Self-Grill
+                </a>
+              </li>
+              <li>
+                <a href="#/otel" onClick={(e) => go(e, 'otel')}>
+                  OpenTelemetry Spec (/otel)
+                </a>
+              </li>
+              <li>
+                <a href="#/ontology" onClick={(e) => go(e, 'ontology')}>
+                  Applied Ontology Spec (/ontology)
+                </a>
+              </li>
+              <li>
                 <a href="#/builder" onClick={(e) => go(e, 'builder')}>
                   À La Carte Feature Builder
                 </a>
@@ -62,8 +77,28 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
           </div>
 
           <div className="site-footer-col">
-            <h3>Repository &amp; Docs</h3>
+            <h3>Machine-Readable &amp; Repo</h3>
             <ul>
+              <li>
+                <a href="./llms.txt" target="_blank" rel="noreferrer">
+                  llms.txt (Agent Index)
+                </a>
+              </li>
+              <li>
+                <a href="./agent-grill.md" target="_blank" rel="noreferrer">
+                  agent-grill.md (Self-Grill Protocol)
+                </a>
+              </li>
+              <li>
+                <a href="./otel.md" target="_blank" rel="noreferrer">
+                  otel.md · Raw OTLP Spec
+                </a>
+              </li>
+              <li>
+                <a href="./ontology.md" target="_blank" rel="noreferrer">
+                  ontology.md · Raw Ontology Spec
+                </a>
+              </li>
               <li>
                 <a
                   href="https://github.com/steppe-integrations/holotopo"
@@ -71,24 +106,6 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
                   rel="noreferrer"
                 >
                   GitHub Repository
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://github.com/steppe-integrations/holotopo/blob/main/docs/ARCHITECTURE.md"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Architecture &amp; Contracts
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://github.com/steppe-integrations/holotopo/blob/main/docs/EXTENDING.md"
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  OTLP &amp; Progress Feed Contracts
                 </a>
               </li>
               <li>

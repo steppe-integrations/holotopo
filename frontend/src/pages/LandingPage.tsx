@@ -1,10 +1,12 @@
+import { useState } from 'react';
 import type { AppView } from '../App';
 import { CopyBlock } from '../components/site/CopyBlock';
 import { MediaPreview } from '../components/site/MediaPreview';
+import { MODE_A_GRILL_PROMPT, MODE_B_COACH_PROMPT } from './HandbookPage';
 
 export interface LandingPageProps {
   runtimeMode: 'live' | 'static-demo';
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, query?: string) => void;
 }
 
 const QUICKSTART_AGENT_PROMPT = `Clone https://github.com/steppe-integrations/holotopo.git (zero-pip Python 3.10+ stdlib; prebuilt frontend/dist/ is included so Node.js is optional).
@@ -12,6 +14,8 @@ Run \`python3 holotopo.py setup --yes --workspace <PATH_TO_MY_REPOS> --out holot
 Start \`python3 holotopo.py --manifest ./holotopo.local.json\`, verify \`GET http://127.0.0.1:8896/api/health\` returns 200 OK, confirm external repos stay Tier-A Read-Only (Observe mode), and verify \`git status\` stays clean.`;
 
 export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
+  const [landingGrillMode, setLandingGrillMode] = useState<'recon' | 'coach'>('recon');
+
   return (
     <main className="site-main">
       {/* HERO */}
@@ -90,8 +94,152 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
         </div>
       </section>
 
+      {/* FLAGSHIP 1-URL AGENT SELF-GRILL + SYMBIOTIC STANDARDS TEXTBOOK */}
+      <section className="site-section site-section-alt" id="agent-self-grill" data-testid="landing-agent-grill">
+        <div className="site-container">
+          <div className="site-section-head">
+            <span className="site-eyebrow">1-URL Seamless Adoption · Human + Machine Readable</span>
+            <h2>Point Your AI Agent Here (Self-Grill Protocol)</h2>
+            <p className="site-section-lead">
+              Don&apos;t memorize bespoke jargon. Hand your agent{' '}
+              <a href="./llms.txt" target="_blank" rel="noreferrer" className="site-inline-link">
+                <code>llms.txt</code>
+              </a>{' '}
+              or{' '}
+              <a href="./agent-grill.md" target="_blank" rel="noreferrer" className="site-inline-link">
+                <code>agent-grill.md</code>
+              </a>{' '}
+              so it inspects your workspace silently first, grills you on only the 3–5 unresolved
+              intent questions, and configures HoloTopo strictly read-only.
+            </p>
+          </div>
+
+          <div className="site-grill-box">
+            <div className="site-grill-bar">
+              <div className="site-mode-tabs" role="tablist" aria-label="Agent self-grill mode">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={landingGrillMode === 'recon'}
+                  data-testid="landing-grill-mode-recon"
+                  className={`site-mode-tab ${landingGrillMode === 'recon' ? 'is-active' : ''}`}
+                  onClick={() => setLandingGrillMode('recon')}
+                >
+                  Mode A · Recon + Auto-Tap (Coding Agent)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={landingGrillMode === 'coach'}
+                  data-testid="landing-grill-mode-coach"
+                  className={`site-mode-tab ${landingGrillMode === 'coach' ? 'is-active' : ''}`}
+                  onClick={() => setLandingGrillMode('coach')}
+                >
+                  Mode B · Prompt Coach (Chat Model)
+                </button>
+              </div>
+              <div className="site-grill-raw-links">
+                <a href="./llms.txt" target="_blank" rel="noreferrer">
+                  Raw <code>llms.txt</code>
+                </a>
+                <a href="./agent-grill.md" target="_blank" rel="noreferrer">
+                  Raw <code>agent-grill.md</code>
+                </a>
+              </div>
+            </div>
+
+            {landingGrillMode === 'recon' ? (
+              <CopyBlock
+                variant="block"
+                label="Mode A · Coding Agent Self-Grill (Claude Code / Codex / Cursor / Hermes / Antigravity)"
+                text={MODE_A_GRILL_PROMPT}
+                copyButtonLabel="Copy Mode A Trigger"
+                nextStepMessage="Copied — paste into your coding agent inside your repos folder. It inspects read-only first, then asks 3-5 focused questions."
+                testId="landing-copy-grill-recon"
+              />
+            ) : (
+              <CopyBlock
+                variant="block"
+                label="Mode B · Chat Model Prompt Coach (Claude.ai / ChatGPT / Gemini Web)"
+                text={MODE_B_COACH_PROMPT}
+                copyButtonLabel="Copy Mode B Trigger"
+                nextStepMessage="Copied — paste into any web chat model. It will interview you 1 question at a time and emit a tailored manifest + coding prompt."
+                testId="landing-copy-grill-coach"
+              />
+            )}
+
+            <div className="site-standards-strip">
+              <div className="site-standards-item">
+                <span className="site-standards-tag">B&amp;W TEXTBOOK</span>
+                <strong>Self-Service Technical Manual</strong>
+                <p>Glance in 30s, dive deep, print to PDF, or point a model at raw Markdown.</p>
+                <div className="site-standards-actions">
+                  <button
+                    type="button"
+                    className="site-inline-link"
+                    data-testid="landing-open-handbook"
+                    onClick={() => onNavigate('handbook')}
+                  >
+                    Open /handbook →
+                  </button>
+                  <a href="./handbook.md" target="_blank" rel="noreferrer" className="site-inline-link">
+                    handbook.md
+                  </a>
+                </div>
+              </div>
+
+              <div className="site-standards-item">
+                <span className="site-standards-tag">INDUSTRY STANDARD · /OTEL</span>
+                <strong>OpenTelemetry OTLP/HTTP JSON</strong>
+                <p>3 env vars, native <code>POST /v1/traces</code>, dual-lane audit vs. trace SVG.</p>
+                <div className="site-standards-actions">
+                  <button
+                    type="button"
+                    className="site-inline-link"
+                    data-testid="landing-open-otel"
+                    onClick={() => onNavigate('otel')}
+                  >
+                    Open /otel Spec →
+                  </button>
+                  <button
+                    type="button"
+                    className="site-inline-link"
+                    onClick={() => onNavigate('demo', 'trace=1&speed=2')}
+                  >
+                    3D Trace Theatre →
+                  </button>
+                </div>
+              </div>
+
+              <div className="site-standards-item">
+                <span className="site-standards-tag">INDUSTRY STANDARD · /ONTOLOGY</span>
+                <strong>W3C PROV-O · DDD · SemConv</strong>
+                <p>Collapse → Unfold stepper, 5 independent state machines, practice lookup.</p>
+                <div className="site-standards-actions">
+                  <button
+                    type="button"
+                    className="site-inline-link"
+                    data-testid="landing-open-ontology"
+                    onClick={() => onNavigate('ontology')}
+                  >
+                    Open /ontology Spec →
+                  </button>
+                  <button
+                    type="button"
+                    className="site-inline-link"
+                    onClick={() => onNavigate('demo', 'drape=3&tab=ontology')}
+                  >
+                    3D Drape 3 →
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* UNDER-60-SECOND SELF-TAP QUICKSTART */}
-      <section className="site-section site-section-alt" id="quickstart">
+      <section className="site-section" id="quickstart">
         <div className="site-container">
           <div className="site-section-head">
             <span className="site-eyebrow">Under 60 Seconds</span>

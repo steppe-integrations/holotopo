@@ -125,3 +125,17 @@ All assets below were captured from the live built `frontend/dist/` running over
   7. Interactive Guide loaded (`7` persisted checklist items) — **PASS**
   8. Live Pages `?obs=1&trace=1&speed=2` overlay (`obsShellVisible=true`, `topbarVisible=false`) — **PASS**
   9. Network & Console Hygiene across full live session (`consoleErrors=0`, `pageErrors=0`, `failedRequests=0`, `badResponses=0`) — **PASS**
+
+
+---
+
+## 5. HoloTopo v1.1 — Print-Grade B&W Textbook, Symbiotic `/otel` & `/ontology`, and Agent Self-Grill (`42 / 42` Automated + Live Pages)
+
+- **Machine-Readable Plain-Text Endpoints (Zero JS Required):** `llms.txt`, `agent-grill.md` (Mode A `Recon + Auto-Tap` + Mode B `Prompt Coach`), `otel.md`, `ontology.md` (W3C PROV-O · DDD · OTel GenAI SemConv), `handbook.md`
+- **Print-Grade Zero-Chroma Web Views:** `#/handbook`, `#/otel` (native dual-lane SVG + deep link to Key 6 Trace Theatre), `#/ontology` (1-page reference glossary + 4-step Collapse → Unfold stepper + deep link to Drape 3), and Landing Self-Grill Hub
+- **Automated Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` TS errors, `57` modules)
+  - `npm run test:backend`: **16 / 16 PASS**
+  - `npm run test:cli`: **7 / 7 PASS**
+  - `npm run test:e2e`: **19 / 19 PASS** (including new B&W `/handbook`, `/otel`, `/ontology`, stepper, deep-links, and raw `llms.txt` / `.md` E2E test)
+  - `scripts/audit_zero_leak.py`: **PASS (`0` leaks)** across `135` text files, `37` media files, git history, `229` sibling workspace dirs, and external private denylist

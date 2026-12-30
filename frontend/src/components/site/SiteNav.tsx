@@ -5,7 +5,7 @@ export interface SiteNavProps {
   runtimeMode: 'live' | 'static-demo';
   theme: 'light' | 'dark';
   onToggleTheme: () => void;
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, query?: string) => void;
 }
 
 export function SiteNav({
@@ -65,12 +65,36 @@ export function SiteNav({
             {runtimeMode === 'live' ? 'Live 3D Cockpit' : 'Live 3D Demo'}
           </a>
           <a
+            href="#/handbook"
+            className={`site-nav-link ${currentView === 'handbook' ? 'is-active' : ''}`}
+            aria-current={currentView === 'handbook' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'handbook')}
+          >
+            Textbook
+          </a>
+          <a
+            href="#/otel"
+            className={`site-nav-link ${currentView === 'otel' ? 'is-active' : ''}`}
+            aria-current={currentView === 'otel' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'otel')}
+          >
+            OTel
+          </a>
+          <a
+            href="#/ontology"
+            className={`site-nav-link ${currentView === 'ontology' ? 'is-active' : ''}`}
+            aria-current={currentView === 'ontology' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'ontology')}
+          >
+            Ontology
+          </a>
+          <a
             href="#/builder"
             className={`site-nav-link ${currentView === 'builder' ? 'is-active' : ''}`}
             aria-current={currentView === 'builder' ? 'page' : undefined}
             onClick={(e) => handleNavClick(e, 'builder')}
           >
-            Feature Builder
+            Builder
           </a>
           <a
             href="#/guide"
@@ -78,7 +102,7 @@ export function SiteNav({
             aria-current={currentView === 'guide' ? 'page' : undefined}
             onClick={(e) => handleNavClick(e, 'guide')}
           >
-            Interactive Guide
+            Guide
           </a>
         </nav>
 

@@ -397,4 +397,78 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       await context.close();
     }
   });
+
+  test('B&W Textbook (/handbook), /otel, /ontology, Agent Self-Grill & raw llms.txt endpoints', async () => {
+    const context = await browser.newContext({
+      viewport: { width: 1440, height: 900 },
+      permissions: ['clipboard-read', 'clipboard-write'],
+    });
+    const page = await context.newPage();
+    const collectors = attachPageCollectors(page);
+
+    try {
+      // 1. Verify raw machine-readable plain-text endpoints return 200 with zero JS required
+      for (const rel of ['/llms.txt', '/agent-grill.md', '/otel.md', '/ontology.md', '/handbook.md']) {
+        const res = await fetch(`${preview.url}${rel}`);
+        assert.equal(res.status, 200, `Expected 200 OK for ${rel}, got ${res.status}`);
+        const text = await res.text();
+        assert.ok(text.length > 400, `Expected substantial plain-text content in ${rel}`);
+      }
+
+      // 2. Landing Agent Self-Grill Mode A / B toggle & Copy feedback
+      await page.goto(`${preview.url}/`, { waitUntil: 'networkidle' });
+      await page.locator('[data-testid="landing-grill-mode-coach"]').click();
+      await page.waitForTimeout(150);
+      await page.locator('[data-testid="landing-copy-grill-coach"]').click();
+      await page.waitForTimeout(150);
+      assert.match(await page.locator('[data-testid="landing-agent-grill"]').innerText(), /Copied/i);
+
+      // 3. Navigate into B&W /handbook and switch chapters
+      await page.locator('[data-testid="landing-open-handbook"]').click();
+      await page.waitForSelector('[data-testid="handbook-page"]', { timeout: 10000 });
+      await page.locator('[data-testid="handbook-tab-architecture"]').click();
+      await page.waitForTimeout(150);
+      assert.ok((await page.locator('[data-testid="handbook-page"] svg').count()) >= 1);
+
+      // 4. Open /otel B&W walkthrough, switch tabs, and verify deep link into 3D Trace Theatre
+      await page.goto(`${preview.url}/#/otel`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="otel-spec-page"]', { timeout: 10000 });
+      await page.locator('[data-testid="otel-tab-smoke"]').click();
+      await page.waitForTimeout(150);
+      await page.locator('[data-testid="otel-copy-smoke"]').click();
+      await page.waitForTimeout(150);
+      assert.match(await page.locator('[data-testid="otel-spec-page"]').innerText(), /Copied/i);
+      await page.locator('[data-testid="otel-deep-link-demo"]').click();
+      await page.waitForSelector('[data-testid="toggle-trace-btn"]', { timeout: 15000 });
+      assert.equal(
+        await page.locator('[data-testid="toggle-trace-btn"]').getAttribute('aria-pressed'),
+        'true',
+        'Deep link from /otel must land directly in Key 6 Trace Theatre'
+      );
+
+      // 5. Open /ontology B&W walkthrough, verify Collapse -> Unfold stepper & deep link to Drape 3
+      await page.goto(`${preview.url}/#/ontology`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="ontology-spec-page"]', { timeout: 10000 });
+      await page.locator('[data-testid="ontology-tab-stepper"]').click();
+      await page.waitForTimeout(150);
+      const step1Text = await page.locator('[data-testid="ontology-step-summary"]').innerText();
+      await page.locator('[data-testid="ontology-stepper-next"]').click();
+      await page.waitForTimeout(150);
+      const step2Text = await page.locator('[data-testid="ontology-step-summary"]').innerText();
+      assert.notEqual(step1Text, step2Text, 'Collapse -> Unfold stepper must advance cleanly');
+
+      await page.locator('[data-testid="ontology-deep-link-demo"]').click();
+      await page.waitForSelector('[data-testid="drape-btn-3"]', { timeout: 15000 });
+      assert.equal(
+        await page.locator('[data-testid="drape-btn-3"]').getAttribute('aria-pressed'),
+        'true',
+        'Deep link from /ontology must land directly on Drape 3 (Ontology / R&D)'
+      );
+
+      assert.deepEqual(collectors.apiRequests, [], 'Static textbook & deep links must make zero /api/* calls');
+      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology & Self-Grill');
+    } finally {
+      await context.close();
+    }
+  });
 });
