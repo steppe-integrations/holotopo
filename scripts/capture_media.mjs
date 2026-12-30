@@ -326,12 +326,25 @@ async function waitForCockpitSettled(page) {
 }
 
 /**
- * Probes the live 2D HUD canvas reticle (before recording starts) to locate the
- * exact screen coordinates of a named 3D peak so clicks hit the 3D summit directly.
+ * Locates the exact screen coordinates of a named 3D peak using the live 2D HUD
+ * label rects first (fast, exact on any docked viewport), falling back to a
+ * hud-reticle mouse sweep if needed.
  */
-async function findPeakScreenPoint(page, repoId, xRange = [0.16, 0.36], yRange = [0.34, 0.56]) {
-  const box = await page.locator('canvas').first().boundingBox();
+async function findPeakScreenPoint(page, repoId, xRange = [0.14, 0.45], yRange = [0.28, 0.62]) {
+  const box = await page.locator('[data-testid="holo-hud-canvas"]').boundingBox();
   if (!box) throw new Error('Canvas boundingBox unavailable when probing 3D peak');
+
+  const direct = await page.evaluate((id) => {
+    const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+    const rect = hud?.getBoundingClientRect();
+    const lr = (hud?.__holoLabelRects || []).find((x) => x.repoId === id);
+    if (!rect || !lr) return null;
+    return { x: rect.left + lr.x + lr.w * 0.5, y: rect.top + lr.y + lr.h * 0.5 };
+  }, repoId);
+  if (direct) {
+    return { ...direct, box };
+  }
+
   const needle = repoId.toLowerCase();
   const cols = 9;
   const rows = 8;
@@ -738,13 +751,15 @@ async function captureVerifyScreenshots(browser, baseUrl, verifyDir) {
       },
     },
     {
-      file: 'verify-cockpit-tier1-ribbon.png',
+      file: 'verify-cockpit-multilens.png',
       url: `${baseUrl}/#/demo`,
       viewport: { width: 1440, height: 900 },
       prep: async (page) => {
         await waitForCockpitSettled(page);
-        await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
-        await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible' });
+        await page.locator('[data-testid="river-lens-crew"]').click();
+        await page.locator('[data-testid="river-lens-zones"]').click();
+        await page.locator('[data-testid="repo-card-acme-qa-gate"]').click();
+        await page.waitForSelector('[data-testid="pulse-spotlight-pill"]', { state: 'visible' });
         await page.waitForTimeout(600);
       },
     },
@@ -852,7 +867,7 @@ async function main() {
       });
     }
 
-    // 2. feat-02-similarity-links: Drape 4 + Key 5 Links + rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) Tier 1 Peak Glance Card
+    // 2. feat-02-similarity-links: Drape 4 + Key 5 Links + rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) in docked Microscope
     if (shouldRun('feat-02')) {
       await recordScenario({
         browser,
@@ -877,18 +892,12 @@ async function main() {
           await page.keyboard.press('5');
           await page.waitForTimeout(850);
 
-          // Open Radar -> focus rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) -> demote to Tier 1 Peak Glance Card
-          const radarBtn = page.locator('[data-testid="float-open-radar-btn"]');
-          if ((await radarBtn.count()) > 0 && (await radarBtn.isVisible())) {
-            await radarBtn.click();
-            await page.waitForSelector('[data-testid="repo-card-rnd-telemetry-v2"]', { state: 'visible', timeout: 5000 });
-            await page.locator('[data-testid="repo-card-rnd-telemetry-v2"]').click();
-            await page.waitForTimeout(550);
-            const collapseBtn = page.locator('[data-testid="rail-collapse-btn"]');
-            if ((await collapseBtn.count()) > 0 && (await collapseBtn.isVisible())) {
-              await collapseBtn.click();
-              await page.waitForTimeout(550);
-            }
+          // Click rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) in the docked Watchlist -> Peak Microscope + Spotlight curve
+          const forkCard = page.locator('[data-testid="repo-card-rnd-telemetry-v2"]');
+          if ((await forkCard.count()) > 0 && (await forkCard.isVisible())) {
+            await forkCard.click();
+            await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
+            await page.waitForTimeout(650);
           }
           await smoothOrbitCanvas(page, -95, -12, 14, 40);
           await capturePoster();
@@ -898,7 +907,7 @@ async function main() {
       });
     }
 
-    // 3. feat-03-trace-theatre: Tier 0 -> Tier 1 Trace Ribbon -> Family-C ↗ Tier 2 Trace Theatre comet replay
+    // 3. feat-03-trace-theatre: Key 6 Trace Theatre -> Right Trace Playlist + Bottom Origin->Destination TraceDeck + comet replay
     if (shouldRun('feat-03')) {
       await recordScenario({
         browser,
@@ -917,20 +926,15 @@ async function main() {
           await waitForCockpitSettled(page);
 
           markStart();
-          await page.waitForTimeout(450);
-          // Tier 0 -> Tier 1 Floating Trace Ribbon
-          await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
-          await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
-          await page.waitForTimeout(900);
-          await page.locator('[data-testid="trace-ribbon-next"]').click();
-          await page.waitForTimeout(750);
-
-          // Promote Tier 1 -> Tier 2 Trace Theatre via Family-C ↗
-          await page.locator('[data-testid="trace-ribbon-expand"]').click();
+          await page.waitForTimeout(550);
+          await page.locator('[data-testid="toggle-trace-btn"]').click();
           await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
-          await page.waitForTimeout(950);
+          await page.waitForSelector('[data-testid="trace-playlist"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(1050);
           await capturePoster();
-          await page.keyboard.press('ArrowRight');
+          await page.locator('[data-testid="trace-next-btn"]').click();
+          await page.waitForTimeout(950);
+          await page.locator('[data-testid="trace-next-btn"]').click();
           await page.waitForTimeout(950);
           await smoothOrbitCanvas(page, 70, -10, 10, 38);
           return { durationSec: 4.8 };
@@ -981,7 +985,7 @@ async function main() {
       });
     }
 
-    // 5. feat-05-crew-flow: Physical Time-Machine Pulse hover beacon (rnd-drift-probe) -> Crew Flow Tripartite SVG + 3D Crew Pawns
+    // 5. feat-05-crew-flow: 4-Lens Multi-Toggle River (Pulse + Crew) + Docked Radar Crew tab + Day 06 hover beacon
     if (shouldRun('feat-05')) {
       await recordScenario({
         browser,
@@ -1000,17 +1004,17 @@ async function main() {
           await waitForCockpitSettled(page);
 
           markStart();
-          await page.locator('[data-testid="float-open-pulse-btn"]').click();
-          await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
           await page.waitForTimeout(350);
+
+          // Overlay Crew multi-line curves onto Activity River + switch Right Radar to Crew tab (6 Acme Crew + Workstreams)
+          await page.locator('[data-testid="river-lens-crew"]').click();
+          await page.locator('[data-testid="radar-tab-crew"]').click();
+          await page.waitForSelector('[data-testid="pilot-watchlist"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(700);
 
           // Hover Day 06 pill to illuminate the 3D cyan hover beacon on rnd-drift-probe
           await page.locator('[data-testid="timeline-day-6"]').hover();
           await page.waitForTimeout(950);
-
-          // Switch simplified River Header to Crew Flow (6 Acme Factory Crew)
-          await page.locator('[data-testid="river-tab-flow"]').click();
-          await page.waitForTimeout(850);
           await capturePoster();
           await smoothOrbitCanvas(page, 95, -14, 14, 42);
           await page.waitForTimeout(1050);
@@ -1048,7 +1052,7 @@ async function main() {
       });
     }
 
-    // 8. Calm, full-bleed Hero showcase loop (~10s, 960x540 crisp) + README GIF (<= 4 MB) + posters
+    // 8. Cohesive v3.0 2-Column Cockpit Hero showcase loop (~10s, 960x540 crisp) + README GIF (<= 4 MB) + posters
     if (shouldRun('hero')) {
       const heroWebmPath = path.join(PUBLIC_MEDIA_DIR, 'holotopo-hero.webm');
       const heroPosterPublic = path.join(PUBLIC_MEDIA_DIR, 'holotopo-hero-poster.png');
@@ -1074,28 +1078,28 @@ async function main() {
           await page.keyboard.press('1');
           await page.waitForTimeout(350);
 
-          // Probe acme-qa-gate 3D summit coordinates before recording starts so Frame 0 stays 100% calm
-          const hit = await findPeakScreenPoint(page, 'acme-qa-gate', [0.16, 0.36], [0.34, 0.58]);
+          const hit = await findPeakScreenPoint(page, 'acme-qa-gate');
           await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
           await page.waitForTimeout(450);
 
           markStart();
-          // Beat 1 (~2.5s): Calm full-bleed 1 Health overview with moving light arcs + ghost trails
+          // Beat 1 (~2.5s): Cohesive v3.0 2-column cockpit (3D peaks + always-open Activity River + docked Watchlist Radar)
           await page.waitForTimeout(900);
-          // Capture poster right on the calm, clean full-bleed Tier 0 frame (comet arc in flight + aligned TopBar)
           await capturePoster();
           await page.waitForTimeout(1600);
 
-          // Beat 2 (~1.8s): Lens 3 Factory Zones 4-band spectrum across the meridian
+          // Beat 2 (~1.8s): Multi-toggle Crew + Prod/R&D splines in Bottom River + 3 Zones drape across the meridian
+          await page.locator('[data-testid="river-lens-crew"]').click();
+          await page.locator('[data-testid="river-lens-zones"]').click();
           await page.keyboard.press('3');
           await page.waitForTimeout(1800);
 
-          // Beat 3 (~2.2s): Return to 1 Health & click red acme-qa-gate summit -> floating Peak Glance Card (~85% map open)
+          // Beat 3 (~2.2s): Return to 1 Health & click glowing red acme-qa-gate -> Peak Microscope + white dashed Spotlight curve
           await page.keyboard.press('1');
           await page.waitForTimeout(250);
           await page.mouse.move(hit.x, hit.y, { steps: 10 });
           await page.mouse.click(hit.x, hit.y);
-          await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible', timeout: 5000 });
+          await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
           await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
           await page.waitForTimeout(1950);
 
@@ -1103,9 +1107,10 @@ async function main() {
           await page.keyboard.press('5');
           await page.waitForTimeout(1800);
 
-          // Beat 5 (~1.8s): Turn off Links, close floating card & glide back to calm full-bleed overview
+          // Beat 5 (~1.8s): Turn off Links, return to Watchlist Radar, solo Pulse & glide back to overview
           await page.keyboard.press('5');
-          await page.locator('[data-testid="peak-glance-close"]').click();
+          await page.locator('[data-testid="back-to-radar-btn"]').click();
+          await page.locator('[data-testid="river-lens-pulse"]').dblclick();
           await page.keyboard.press('0');
           await page.waitForTimeout(1800);
 
@@ -1189,7 +1194,7 @@ async function main() {
       await captureSocialPreviewCard(browser, preview.url);
     }
 
-    // 10. story-01-spot-trouble: Calm Tier 0 3D factory floor -> click glowing red acme-qa-gate peak -> Peak Glance Card floats open
+    // 10. story-01-spot-trouble: Docked 2-column factory floor -> click glowing red acme-qa-gate peak -> Plot Microscope + Spotlight curve
     if (shouldRun('story-01') || shouldRun('stories')) {
       await recordScenario({
         browser,
@@ -1209,13 +1214,12 @@ async function main() {
           await waitForCockpitSettled(page);
 
           // Probe exact 3D summit coordinates for acme-qa-gate before recording starts
-          const hit = await findPeakScreenPoint(page, 'acme-qa-gate', [0.16, 0.36], [0.34, 0.58]);
-          // Park mouse neutrally off-peak so recording opens completely calm with zero reticle
+          const hit = await findPeakScreenPoint(page, 'acme-qa-gate');
           await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
           await page.waitForTimeout(400);
 
           markStart();
-          // Hold 1.2s on full calm 3D factory floor so viewer contrasts cool flat plains vs 3 glowing red peaks
+          // Hold 1.2s on calm docked 3D factory floor so viewer contrasts cool flat plains vs 3 glowing red peaks
           await page.waitForTimeout(1200);
 
           // Smoothly glide cursor onto the glowing red acme-qa-gate peak and click directly on the 3D summit
@@ -1223,9 +1227,8 @@ async function main() {
           await page.waitForTimeout(180);
           await page.mouse.click(hit.x, hit.y);
 
-          // Wait for floating Peak Glance Card beside the red mountain while ~85% of map stays open
-          await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible', timeout: 5000 });
-          // Move cursor neutrally aside so reticle does not clutter the zoomed peak
+          // Right Rail drills into Plot Microscope + white dashed Spotlight curve appears in Bottom River
+          await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
           await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
           await page.waitForTimeout(1250);
           await capturePoster();
@@ -1235,7 +1238,7 @@ async function main() {
       });
     }
 
-    // 11. story-02-follow-motion: Glowing light arcs + ghost trails -> click Live Trace [Recap] -> Trace Ribbon unfolds + steps hop
+    // 11. story-02-follow-motion: Glowing light arcs -> click 6 Trace -> Right Trace Playlist + Bottom Origin->Destination TraceDeck
     if (shouldRun('story-02') || shouldRun('stories')) {
       await recordScenario({
         browser,
@@ -1258,15 +1261,14 @@ async function main() {
           // Let viewer watch glowing light arcs & fading ghost filaments cross the meridian (~1.3s)
           await page.waitForTimeout(1300);
 
-          // Click Live Trace [Recap] to unfold the sleek bottom Floating Trace Ribbon over the open 3D map
-          const unpackBtn = page.locator('[data-testid="ambient-trace-unpack-btn"]');
-          await unpackBtn.waitFor({ state: 'visible', timeout: 5000 });
-          await unpackBtn.click();
-          await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
+          // Click 6 Trace to open Right Trace Playlist + Bottom Origin->Destination TraceDeck
+          await page.locator('[data-testid="toggle-trace-btn"]').click();
+          await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
+          await page.waitForSelector('[data-testid="trace-playlist"]', { state: 'visible', timeout: 5000 });
           await page.waitForTimeout(1150);
 
-          // Step one hop so the viewer watches the glowing arc jump between repos with 1-sentence reason
-          await page.locator('[data-testid="trace-ribbon-next"]').click();
+          // Step one hop so the viewer watches the glowing comet arc jump between repos
+          await page.locator('[data-testid="trace-next-btn"]').click();
           await page.waitForTimeout(1150);
           await capturePoster();
           await page.waitForTimeout(900);
@@ -1275,7 +1277,7 @@ async function main() {
       });
     }
 
-    // 12. story-03-rewind-time: Pulse open -> hover Day 06 (3D cyan beacon on rnd-drift-probe) -> smooth drag Day 14 -> Day 06 morph
+    // 12. story-03-rewind-time: Always-open multi-line River -> hover Day 06 (3D cyan beacon on rnd-drift-probe) -> drag Day 14 -> Day 06 morph
     if (shouldRun('story-03') || shouldRun('stories')) {
       await recordScenario({
         browser,
@@ -1294,12 +1296,12 @@ async function main() {
           await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
-          // Open Pulse timeline before recording starts so full 5s focuses on beacon + drag-morph
-          await page.locator('[data-testid="float-open-pulse-btn"]').click();
-          await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
-          await page.waitForTimeout(450);
+          // Overlay Health curve on the already-open Activity River so red/amber peaks stand out clearly
+          await page.waitForSelector('[data-testid="river-timeline-svg"]', { state: 'visible', timeout: 5000 });
+          await page.locator('[data-testid="river-lens-health"]').click();
+          await page.waitForTimeout(350);
 
-          const waveBox = await page.locator('[data-testid="pulse-waveform"] svg').first().boundingBox();
+          const waveBox = await page.locator('[data-testid="river-timeline-svg"]').boundingBox();
           if (!waveBox) throw new Error('Pulse waveform SVG boundingBox missing');
           const day06X = waveBox.x + waveBox.width * (((5 + 0.38) / 14) * 0.86);
           const day14X = waveBox.x + waveBox.width * (((13 + 0.38) / 14) * 0.86);

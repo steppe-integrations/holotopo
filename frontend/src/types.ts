@@ -25,6 +25,8 @@ export type FactoryZoneId =
   | 'creative_space';
 export type TraceTier = 'ambient' | 'ribbon' | 'theatre';
 export type InspectTier = 'none' | 'glance' | 'microscope';
+export type RiverLens = 'pulse' | 'crew' | 'zones' | 'health';
+export type RadarTab = 'watchlist' | 'crew' | 'otel';
 export type RiverTab =
   | 'river'
   | 'flow'

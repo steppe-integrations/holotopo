@@ -491,16 +491,16 @@ export interface CameraTarget {
   dist: number;
 }
 
-// Architectural 3/4 widescreen framing tuned so all 16 4-zone plinths (x in [-4.25, +4.25],
-// z in [-2.15, +2.30]) and their translucent glass tags fit symmetrically across 1280x720,
-// 1440x900, 1920x1080, and 2560x1440 with zero edge clipping and crisp sea-floor clearance.
+// Architectural 3/4 widescreen framing tuned for both docked 2-column cockpit stages
+// (Bottom River + Right Radar open) and full-width collapsed views across 1280x720..2560x1440,
+// giving tall summit peaks generous top breathing room and symmetric left/right margins.
 export const DEFAULT_CAMERA: CameraTarget = {
   tx: 0.14,
-  ty: 0.08,
-  tz: 0.22,
-  yaw: 0.06,
-  pitch: 0.61,
-  dist: 10.65,
+  ty: 0.26,
+  tz: 0.16,
+  yaw: 0.055,
+  pitch: 0.6,
+  dist: 10.55,
 };
 
 export const CAMERA_FOV_RAD = (37 * Math.PI) / 180;
@@ -706,7 +706,7 @@ export function solveNameplateLayout(
 ): NameplateLayoutResult {
   const edgePad = 8;
   const labelPad = 3;
-  const obsPad = 4;
+  const obsPad = 6;
   const eff = Math.max(0.85, effScale);
   const clampedBottom = Math.max(topSafe + 40, Math.min(bottomSafe, H - edgePad));
 
@@ -809,7 +809,7 @@ export function solveNameplateLayout(
       const dist = Math.hypot(cx + w * 0.5 - idealCx, cy + h * 0.5 - idealCy);
       const cost =
         labelOverlap * 1200 +
-        obstacleOverlap * 900 +
+        obstacleOverlap * 1800 +
         edgeOut * 1500 +
         plinthOverlap * 90 +
         dist * 0.5;
@@ -920,7 +920,70 @@ export function solveNameplateLayout(
     if (!anyOverlap && pass >= 3) break;
   }
 
-  // Phase 3: Deterministic zero-collision fallback slot search for any cramped-viewport residual pair
+  // Phase 3a: Deterministically relocate any label still overlapping a hard UI obstacle
+  // (such as the top-left inline filter bar .stage-overlay-tl or sea-floor horizon markers)
+  if (hardObstacles.length > 0) {
+    for (let idx = 0; idx < placed.length; idx++) {
+      const mover = placed[idx];
+      const hitsObs = hardObstacles.some((o) => rectsOverlap(mover.rect, o, obsPad));
+      if (!hitsObs) continue;
+
+      const maxX = Math.max(edgePad, W - edgePad - mover.w);
+      const maxY = Math.max(topSafe, clampedBottom - mover.h);
+      const stepX = Math.max(18, Math.round(mover.w * 0.22));
+      const stepY = Math.max(16, Math.round(mover.h * 0.85));
+      let foundX = mover.x;
+      let foundY = mover.y;
+      let bestDist = Infinity;
+
+      for (let ring = 1; ring <= 12; ring++) {
+        for (let dy = -ring; dy <= ring; dy++) {
+          for (let dx = -ring; dx <= ring; dx++) {
+            if (Math.abs(dx) !== ring && Math.abs(dy) !== ring) continue;
+            const cx = clamp(mover.item.anchorX - mover.w * 0.5 + dx * stepX, edgePad, maxX);
+            const cy = clamp(mover.item.anchorY - mover.h - gapY + dy * stepY, topSafe, maxY);
+            const cand: ScreenRect = { x0: cx, y0: cy, x1: cx + mover.w, y1: cy + mover.h };
+
+            let blocked = false;
+            for (let k = 0; k < hardObstacles.length; k++) {
+              if (rectsOverlap(cand, hardObstacles[k], obsPad)) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) continue;
+            for (let k = 0; k < placed.length; k++) {
+              if (k === idx) continue;
+              if (rectsOverlap(cand, placed[k].rect, labelPad)) {
+                blocked = true;
+                break;
+              }
+            }
+            if (blocked) continue;
+
+            const d = Math.hypot(
+              cx + mover.w * 0.5 - mover.item.anchorX,
+              cy + mover.h * 0.5 - mover.item.anchorY
+            );
+            if (d < bestDist) {
+              bestDist = d;
+              foundX = cx;
+              foundY = cy;
+            }
+          }
+        }
+        if (bestDist < Infinity) break;
+      }
+
+      if (bestDist < Infinity) {
+        mover.x = foundX;
+        mover.y = foundY;
+        syncBox(mover);
+      }
+    }
+  }
+
+  // Phase 3b: Deterministic zero-collision fallback slot search for any cramped-viewport residual pair
   for (let sweep = 0; sweep < 3; sweep++) {
     let fixedAny = false;
     for (let i = 0; i < placed.length; i++) {

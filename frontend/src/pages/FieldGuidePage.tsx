@@ -118,136 +118,142 @@ export function FieldGuidePage({ onNavigate }: FieldGuidePageProps) {
           </div>
         </header>
 
-        {/* 3-Tier Soft Unfold, 3-Family Affordance Grammar & 4-Zone Factory Spectrum */}
-        <section className="fg-section" aria-label="v2.0 3-tier soft unfold and operator jobs">
-          <h2 className="fg-h2">v2.0 Screen Real Estate — 3-Tier Soft Unfold</h2>
+        {/* Docked 2-Column Cockpit Architecture & Multi-Line Activity River */}
+        <section className="fg-section" aria-label="v3.0 docked 2-column cockpit and operator jobs">
+          <h2 className="fg-h2">v3.0 Docked 2-Column Cockpit — Zero Hidden Panels</h2>
           <p className="fg-prose">
-            Showing every panel at once forces you to parse chrome instead of watching the factory
-            breathe. HoloTopo v2.0 opens to a single-horizon <code>48px</code> TopBar, a full-bleed
-            3D war-table, and one bottom Command Dock — unfolding smoothly from Tier 0 to Tier 1
-            floating glass (~85% open map) to Tier 2 full analytical panes via uniform Family-C{' '}
-            <code>↗</code> / <code>↙</code> / <code>×</code> controls:
+            HoloTopo opens straight into a crisp 2-column instrument layout: a single{' '}
+            <code>48px</code> TopBar (<code>Site ▾</code> on the far left, <code>1–6</code> lenses
+            centered, direct <code>3 AM</code> + <code>0</code> Reset Camera + single{' '}
+            <code>View ▾</code> display settings on the far right), an uncluttered 3D stage with
+            inline top-left <code>TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]</code> filters, an
+            always-open 4-lens multi-toggle <strong>Activity River</strong> along the bottom, and a
+            docked 3-tab <strong>Radar</strong> rail on the right:
           </p>
 
           <div className="fg-layers-grid">
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">TIER 0 · FULL-BLEED WAR-TABLE (~95% MAP)</span>
-              <h3>Single-Horizon TopBar + Ambient Ghost Filaments</h3>
+              <span className="fg-layer-num mono">TOPBAR · 3-PART AVIONICS RHYTHM</span>
+              <h3>Site ▾ · Lenses 1–6 · Direct 3 AM, 0 &amp; View ▾</h3>
               <p>
-                See all 16 Acme Software Factory peaks across 4 zones immediately, with 3–4 fading
-                multi-hop ambient trace filaments streaming across the meridian, 0 duplicate
-                triggers, and a single bottom-center Command Dock (<code>Live Trace [Recap]</code>,{' '}
-                <code>« Time Scrub</code>, <code>Radar · 3!</code>, <code>(i)</code>).
+                Far left holds <code>HOLOTOPO</code> + <code>Site ▾</code>; center holds{' '}
+                <code>1 Health</code>, <code>2 Volume</code>, <code>3 Zones</code>,{' '}
+                <code>4 Similar</code>, <code>5 Links</code>, and <code>6 Trace</code>; far right
+                shows flat <code>HLTH</code>, <code>DIRTY</code>, <code>OTEL</code> readouts,
+                Sacred Red <code>3 ALERTS</code>, direct <code>3 AM</code> &amp; <code>0</code>{' '}
+                reset buttons, and one unified <code>View ▾</code> menu (Text Size{' '}
+                <code>S/M/L/XL</code>, Theme, Panel toggles, Share View, 4-Step Tour).
               </p>
               <button
                 type="button"
                 className="fg-inline-link mono"
                 onClick={() => onNavigate('demo')}
               >
-                Try Tier 0 clean map →
+                Open 2-column cockpit →
               </button>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">TIER 1 · SOFT UNFOLD FLOATING GLASS (~85% MAP)</span>
-              <h3>Floating Trace Ribbon &amp; Peak Glance Card</h3>
+              <span className="fg-layer-num mono">BOTTOM · ALWAYS-OPEN ACTIVITY RIVER</span>
+              <h3>4-Lens Multi-Toggle Curves + Time Machine</h3>
               <p>
-                Click any glowing arc or <code>Live Trace [Recap]</code> for the compact{' '}
-                <strong>Floating Trace Ribbon</strong> (scrubber, <code>⏮ ⏸ ⏭</code>, 1-line why).
-                Single-click any peak or stack for the <strong>Floating Peak Glance Card</strong>{' '}
-                (zone, health/wear, 4-stack counts) — zero canvas resize, zero grid slam.
+                Stack any combination of <code>Pulse</code>, <code>Crew</code>,{' '}
+                <code>Prod / R&amp;D</code>, and <code>Health</code> splines (click to overlay,
+                double-click to solo). Hovering beams a live 3D cyan locator onto the owning hill;
+                dragging across Days 01–14 morphs terrain in real time; resize via{' '}
+                <code>S · M · L · ½</code>, drag the top splitter, or fold to a slim bar.
+              </p>
+              <button
+                type="button"
+                className="fg-inline-link mono"
+                onClick={() => onNavigate('demo', 'day=6')}
+              >
+                Scrub 14-day Activity River →
+              </button>
+            </article>
+
+            <article className="fg-layer-card">
+              <span className="fg-layer-num mono">RIGHT RAIL · 3-TAB RADAR ⇄ MICROSCOPE</span>
+              <h3>Watchlist · Crew · OTel + Peak Microscope</h3>
+              <p>
+                Browse severity-sorted repos (<code>Watchlist</code>), 6-agent workstreams (
+                <code>Crew</code>), and live OTLP spans / ontology / laps (<code>OTel</code>)
+                right beside the map. Click any hill or Watchlist card to drill straight into{' '}
+                <strong>Peak Microscope</strong> (adding a white dashed Spotlight curve in the
+                River); click <code>← Radar</code> to return or <code>»</code> to collapse.
               </p>
               <button
                 type="button"
                 className="fg-inline-link mono"
                 onClick={() => onNavigate('demo', 'drape=1&day=14')}
               >
-                Explore Tier 1 glance view →
+                Inspect Radar &amp; Microscope →
               </button>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">TIER 2 · FULL ANALYTICAL COCKPIT (↗ / KEY 6)</span>
-              <h3>Trace Theatre, Plot Microscope &amp; Time-Machine Pulse</h3>
+              <span className="fg-layer-num mono">TRACE THEATRE · KEY 6 OR ARC CLICK</span>
+              <h3>Synchronized Playlist Rail + Bottom Trace Deck</h3>
               <p>
-                Click Family-C <code>↗</code> (or press <code>6</code> / open <code>Radar</code>)
-                for full chronological Trace Theatre, Plot Microscope, OTLP waterfall, and Tier-A/B/C
-                Quarantine. Hover the <strong>Pulse</strong> spline to light a live 3D cyan beacon
-                on the owning peak; click-and-drag across Days 01–14 to morph terrain in real time
-                with a top-center Rewind Anchor.
+                Click any glowing cross-repo comet arc or press <code>6</code> to swap the right
+                rail to the chronological <strong>Trace Playlist</strong> and the bottom strip to
+                the split Origin → Destination <strong>Trace Deck</strong> (<code>Space</code>{' '}
+                play/pause, <code>←/→</code> step, <code>0.5×–4×</code> speed). Press{' '}
+                <code>Esc</code> to return cleanly to Radar and the Activity River.
               </p>
               <button
                 type="button"
                 className="fg-inline-link mono"
-                onClick={() => onNavigate('demo', 'day=6&panels=all')}
+                onClick={() => onNavigate('demo', 'trace=1')}
               >
-                Try Time-Machine Pulse →
-              </button>
-            </article>
-
-            <article className="fg-layer-card">
-              <span className="fg-layer-num mono">GLANCE-FIRST (i) · ZERO-SCROLL DECODER</span>
-              <h3>3 Crisp Lines + Collapsed Customize Foldout</h3>
-              <p>
-                Every inline <code>(i)</code> card opens at <code>340px</code> width with zero
-                vertical scrollbar: <strong>What it encodes</strong>, <strong>Why it matters</strong>,
-                and <strong>Try this</strong> — with config defaults, GitHub source links, and AI
-                customization prompts tucked inside a single collapsed{' '}
-                <code>▸ Customize &amp; Source Code</code> foldout.
-              </p>
-              <button
-                type="button"
-                className="fg-inline-link mono"
-                onClick={() => onNavigate('demo', 'panels=all')}
-              >
-                Open Full 3-Pane Cockpit →
+                Open Trace Theatre →
               </button>
             </article>
           </div>
         </section>
 
-        {/* 3-Family Zero-Word Affordance Grammar & 4-Zone Factory Spectrum */}
-        <section className="fg-section" aria-label="3-family zero-word affordance grammar and 4-zone factory spectrum">
-          <h2 className="fg-h2">3-Family Zero-Word Affordance Grammar &amp; 4-Zone Spectrum</h2>
+        {/* Visual Affordances & 4-Zone Factory Spectrum */}
+        <section className="fg-section" aria-label="Visual affordances and 4-zone factory spectrum">
+          <h2 className="fg-h2">Visual Affordances &amp; 4-Zone Factory Spectrum</h2>
           <p className="fg-prose">
-            Every visible control inside the cockpit belongs to one of three visual families so a
-            first-time or 3 AM operator reads clickability without reading instructions — anchored
-            over the 4-zone <strong>Acme Software Factory</strong> sea-floor spectrum (
+            Every visible control inside the cockpit keeps interactive actions, flat telemetry
+            readouts, and panel sizing visually distinct — anchored over the 4-zone{' '}
+            <strong>Acme Software Factory</strong> sea-floor spectrum (
             <code>PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&amp;D LAB · CREATIVE SPACE</code>):
           </p>
 
           <div className="fg-layers-grid">
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">FAMILY A · INTERACTIVE ACTIONS &amp; LENSES</span>
-              <h3>Bordered, Elevated, Crisp Hover Response</h3>
+              <span className="fg-layer-num mono">DIRECT ACTIONS &amp; INLINE FILTERS</span>
+              <h3>Bordered Lenses, Inline Stage Bar &amp; Sacred Red</h3>
               <p>
-                TopBar lenses (<code>1 Weariness</code>, <code>2 Build-Up</code>,{' '}
-                <code>3 Factory Zones</code>, <code>4 Similarity</code>, <code>5 Links</code>,{' '}
-                <code>6 Trace</code>), consolidated <code>Menu ▾</code> / <code>More ▾</code>,
-                Command Dock actions, and the conditional Sacred Red <code>3 ALERTS</code> pill.
-                Zero dead buttons; zero fake-button boxes.
+                TopBar lenses (<code>1 Health</code>, <code>2 Volume</code>, <code>3 Zones</code>,{' '}
+                <code>4 Similar</code>, <code>5 Links</code>, <code>6 Trace</code>), direct{' '}
+                <code>3 AM</code> &amp; <code>0</code> reset controls, inline top-left{' '}
+                <code>TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]</code> filters, and the
+                conditional Sacred Red <code>3 ALERTS</code> pill. Zero dead buttons.
               </p>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">FAMILY B · READ-ONLY TELEMETRY READOUTS</span>
+              <span className="fg-layer-num mono">READ-ONLY TELEMETRY READOUTS</span>
               <h3>Flat, Borderless Metrics + Hover Tooltips</h3>
               <p>
-                Readouts like <code>HLTH 92%</code> and <code>OTEL 22</code> sit flat and borderless
-                with <code>cursor: default</code> (never boxed like buttons). Hovering any Family-B
-                readout reveals an immediate tooltip naming what is measured and its canonical data
-                source.
+                Readouts like <code>HLTH 92%</code>, <code>DIRTY</code>, and <code>OTEL 22</code>{' '}
+                sit flat and borderless with <code>cursor: default</code> (never boxed like
+                buttons). Hovering any readout reveals an immediate tooltip naming what is measured
+                and its canonical data source.
               </p>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">FAMILY C · UNIFORM TOP-RIGHT CONTROLS</span>
-              <h3>Consistent ↗ · ↙ · × · S/M/L · (i)</h3>
+              <span className="fg-layer-num mono">DOCK CONTROLS &amp; GLANCE-FIRST (i)</span>
+              <h3>S · M · L · ½ Detents, Collapse &amp; Zero-Scroll (i)</h3>
               <p>
-                Every floating card, ribbon, dock header, rail, briefing card, and info popover
-                anchors identical <code>22px</code> controls top-right: <code>↗</code> promotes to
-                Tier 2, <code>↙</code> steps down to Tier 1, <code>×</code> closes cleanly, and{' '}
-                <code>S · M · L</code> adjusts Pulse dock height.
+                Resize the Activity River with <code>S · M · L · ½</code> or its top drag splitter,
+                fold it to a slim bar via <code>—</code>, collapse the right rail via{' '}
+                <code>»</code> (reopening from <code>« Radar</code>), and open compact{' '}
+                <code>340px</code> zero-scroll <code>(i)</code> decoders anywhere.
               </p>
             </article>
 

@@ -34,8 +34,8 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
   },
   {
     id: 'drapes',
-    title: 'Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace Theatre)',
-    detail: 'Confirm Weariness, Build-Up, Factory Zones, Similarity, and Links switch cleanly.',
+    title: 'Verify hotkeys 1–4 (Lenses), 5 (Links), and 6 (Trace Theatre)',
+    detail: 'Confirm Health, Volume, Zones, Similar, and Links switch cleanly.',
   },
   {
     id: 'safety',
@@ -334,9 +334,9 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                     <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>
                   </td>
                   <td>
-                    Switch terrain drapes: <strong>1 Weariness</strong> ·{' '}
-                    <strong>2 Build-Up</strong> · <strong>3 Factory Zones</strong> ·{' '}
-                    <strong>4 Similarity</strong>
+                    Switch 3D lenses: <strong>1 Health</strong> ·{' '}
+                    <strong>2 Volume</strong> · <strong>3 Zones</strong> ·{' '}
+                    <strong>4 Similar</strong>
                   </td>
                 </tr>
                 <tr>
@@ -347,62 +347,67 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                 </tr>
                 <tr>
                   <td>
-                    <kbd>6</kbd>
+                    <kbd>6</kbd> / Click Arc
                   </td>
                   <td>
-                    Enter or exit Tier 2 <strong>Trace Theatre</strong> (OTLP + commit + crew comet
-                    replay); click any ambient arc or <code>Live Trace [Recap]</code> for the Tier 1
-                    Floating Trace Ribbon
-                  </td>
-                </tr>
-                <tr>
-                  <td>
-                    <strong>Click Peak / Stack</strong> · <kbd>↗</kbd> / <kbd>↙</kbd>
-                  </td>
-                  <td>
-                    Single-click opens the Tier 1 <strong>Floating Peak Glance Card</strong> (~85%
-                    map open); Family-C <kbd>↗</kbd> expands to full Tier 2 Microscope, <kbd>↙</kbd>{' '}
-                    steps back
+                    Enter or exit <strong>Trace Theatre</strong> (docked right Trace Playlist +
+                    bottom Origin → Destination Trace Deck); click any glowing arc to jump straight
+                    to that hop
                   </td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Time Scrub · Pulse</strong>
+                    <strong>Click Peak / Watchlist</strong>
                   </td>
                   <td>
-                    Hover the waveform or Days 01–14 to light a live 3D cyan beacon on the owning
-                    peak; click-and-drag the time fader to morph terrain across days
+                    Drills the docked 3-tab Radar rail (<code>Watchlist · Crew · OTel</code>) into{' '}
+                    <strong>Peak Microscope</strong> and adds a white dashed Spotlight curve in
+                    the Activity River; click <code>← Radar</code> or press <kbd>Esc</kbd> to return
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Activity River (4 Lenses)</strong>
+                  </td>
+                  <td>
+                    Always-open multi-toggle graph (<code>Pulse · Crew · Prod / R&amp;D · Health</code>{' '}
+                    — click to overlay, double-click to solo); hover for a live 3D cyan peak beacon,
+                    drag across Days 01–14 to rewind, or resize with <code>S · M · L · ½</code>
                   </td>
                 </tr>
                 <tr>
                   <td>
                     <kbd>Space</kbd> · <kbd>←</kbd> <kbd>→</kbd>
                   </td>
-                  <td>Play/Pause Trace Ribbon or Trace Theatre and step previous/next hop (speed <code>0.5×–4×</code>)</td>
+                  <td>Play/Pause Trace Theatre and step previous/next hop (speed <code>0.5×–4×</code>)</td>
                 </tr>
                 <tr>
                   <td>
-                    <kbd>F</kbd> or double-click
-                  </td>
-                  <td>Focus Close-Up camera on the selected repository peak (opens Tier 2 Microscope)</td>
-                </tr>
-                <tr>
-                  <td>
-                    <kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Menu ▾ / More ▾</strong>
+                    <kbd>F</kbd> / Double-click · Right-drag
                   </td>
                   <td>
-                    Reset overview camera (<kbd>0</kbd>) or step back/close (<kbd>Esc</kbd>); site
-                    routes live in TopBar <strong>Menu ▾</strong> and filters/theme/briefing live in{' '}
-                    <strong>More ▾</strong>
+                    Toggle Close-Up camera on the selected repository peak (<kbd>F</kbd> or
+                    double-click); left-drag orbits, right-drag or <kbd>Shift</kbd>+drag pans
                   </td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>3 AM Lock</strong>
+                    <kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Site ▾ / View ▾</strong>
                   </td>
                   <td>
-                    Dims glare and enforces <code>HTTP 423 Locked</code> on all mutating backend
-                    routes while keeping reads and OTLP ingest live
+                    Direct <kbd>0</kbd> button resets camera · <kbd>Esc</kbd> returns to Radar ·{' '}
+                    <strong>Site ▾</strong> opens public pages · <strong>View ▾</strong> holds Text
+                    Size (<code>S/M/L/XL</code>), Theme, Panel toggles, Share View &amp; 4-Step Tour;
+                    inline <code>TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]</code> filters sit top-left
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>3 AM</strong>
+                  </td>
+                  <td>
+                    Direct 1-click TopBar lock — dims glare and enforces <code>HTTP 423 Locked</code>{' '}
+                    on all mutating backend routes while keeping reads and OTLP ingest live
                   </td>
                 </tr>
               </tbody>
@@ -422,7 +427,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
           <div className="site-cmd-stack">
             <CopyBlock
               variant="cmd"
-              label="Local Weariness Drape (1920×1080 or 1280×720)"
+              label="Local Health Lens (1920×1080 or 1280×720)"
               text="http://127.0.0.1:8896/?obs=1&drape=1"
               copyButtonLabel="Copy URL"
               nextStepMessage="Copied — paste into an OBS Browser Source pointed at your local HoloTopo server."

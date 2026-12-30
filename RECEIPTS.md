@@ -327,3 +327,24 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`0` errors, rebuilt post-media sync)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full 16-cell `G1–G5` matrix & `1280×720 @ XL ?panels=all`)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 16. HoloTopo v3.0 — Cohesive Docked 2-Column Cockpit, Always-Open 4-Lens Multi-Toggle Activity River Line Graphs, Clean 3-Part TopBar & Zero Top-Edge Clipping (`45 / 45` Automated + Zero Leaks)
+
+- **Always-Open 4-Lens Multi-Toggle Activity River (`PulseWaveform.tsx`, `ActivityRiver.tsx`):**
+  - Restored the docked multi-line Activity River open by default on `#/demo` and live local mode, replacing the hidden floating-dock trigger and nested `More ▾` tab menu with 4 stackable Fritsch-Carlson Monotone Cubic Hermite signal lenses (**`Pulse`** · **`Crew`** · **`Zones`** · **`Health`** — click to overlay simultaneously with single-fill anti-spaghetti hierarchy, double-click to solo).
+  - Preserved live hover vertical crosshair + glowing crest dot + live 3D cyan peak beacon, click-and-drag 14-day time scrubbing, clickable emerald ◆ milestone diamonds, Sacred Red T-capped fault needles, lens-aware `+1d/+2d` forecast gutter, dashed white `Spotlight: <repo>` overlay curve on repo selection, `S · M · L · ½` detents + drag splitter, `38px` slim collapse toggle, integrated 14-day scrubber strip, and seamless `TraceDeck` handoff when `6 Trace` is active.
+- **Clean 3-Part TopBar, Inline Stage Filters & Docked 3-Tab Radar (`TopBar.tsx`, `HoloStage.tsx`, `MicroscopeRail.tsx`, `CockpitView.tsx`, `cockpit.css`):**
+  - Eliminated scattered dropdowns (`Menu ▾`, `Aa ▾`, `More ▾`, bottom `More ▾`) and redundant floating overlays (floating bottom Command Dock, floating `PeakGlanceCard`, floating `TraceRibbon`).
+  - Established a single clear TopBar rhythm: Left (`● HOLOTOPO` + `Site ▾` + `DEMO · 14D` / `OBSERVE`), Center (`1 Health · 2 Volume · 3 Zones · 4 Similar | 5 Links · 6 Trace`), Right (`HLTH · DIRTY · OTEL · 3 ALERTS` + direct `3 AM` + direct `0` Reset Camera + single unified `View ▾` display menu for Text Size, Theme, Panels & Utilities).
+  - Restored direct inline top-left stage filter bar (`TOPOGRAPHY [ALL / ALERTS / PROD / R&D]` + live peak/alert summary) right over the 3D map, and docked the symmetric 3-tab Radar (`Watchlist · Crew · OTel`, 1-click collapsible via `»`) that drills seamlessly into `Plot Microscope` (`← Radar`) and flips to `Signal Trace` Playlist on Key `6`.
+- **Zero Top-Edge Peak Clipping & Obstacle Avoidance (`terrainMath.ts`, `holoTerrainEngine.ts`):**
+  - Adapted `getDefaultOverviewCamera()` across both docked 2-column and full-width aspects/heights (`1280×720`..`2560×1440` × `S/M/L/XL`, incl. `½` River height), tracked exact summit pile headroom (`maxPileTopY`), and added deterministic Phase 3a obstacle escape against `.stage-overlay-tl` (`128/128` matrix PASS: `0` label collisions, `0` `.stage-overlay-tl` overlaps, `0` edge clips, `minLabelY >= 25px` even on `1440×426` half-river).
+- **Refreshed Preview Media & Copy Sync (`GuidePage.tsx`, `HandbookPage.tsx`, `FieldGuidePage.tsx`, `visualGrammarRegistry.ts`, `capture_media.mjs`):**
+  - `docs/media/holotopo-hero.gif` (`1.89 MiB <= 4.00 MiB`), `holotopo-hero.webm` (`487.0 KiB`), `story-01..03.webm` (`223.1–288.8 KiB`), `feat-01/02/03/05.webm` (`200.6–320.2 KiB`), rebuilt & synced into `frontend/dist/media/`.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`524ms`, `0` errors, rebuilt post-media sync)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full docked 16-cell `G1–G5` matrix)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

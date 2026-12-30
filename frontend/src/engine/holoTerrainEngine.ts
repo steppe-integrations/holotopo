@@ -280,16 +280,21 @@ export class HoloTerrainEngine {
   }
 
   private getDefaultOverviewCamera(): CameraTarget {
-    // Keep exact DEFAULT_CAMERA at full widescreen (>=1240px & aspect >=1.66, e.g. 1440x852, 1280x672).
-    // When Tier 2 rails compress canvas width/aspect (e.g. ?panels=all at 1100x687 or rail-only 1100x852),
-    // gently pull back overview distance so outer plinths & labels remain 100% unclipped.
+    // Adapt overview distance & vertical target smoothly across both full-width collapsed views
+    // and docked 2-column stages (Right Radar + Bottom River S/M/L/half) so tall summits like
+    // rnd-drift-probe never clip the top edge and all 16 peaks remain symmetrically framed.
     const aspect = this.cssW / Math.max(1, this.cssH);
-    const aspectScale = aspect < 1.66 ? clamp(1.72 / Math.max(aspect, 1.0), 1.0, 1.36) : 1.0;
+    const aspectScale = aspect < 1.72 ? clamp(1.72 / Math.max(aspect, 1.0), 1.0, 1.38) : 1.0;
+    const shortScale =
+      this.cssH < 560 ? clamp(1.0 + (560 - this.cssH) / 1150, 1.0, 1.22) : 1.0;
     const widthScale =
-      this.cssW < 1240 ? clamp(1.0 + ((1240 - this.cssW) / 1240) * 0.62, 1.0, 1.16) : 1.0;
-    const distScale = Math.max(aspectScale, widthScale);
+      this.cssW < 920 ? clamp(1.0 + ((920 - this.cssW) / 920) * 0.35, 1.0, 1.14) : 1.0;
+    const distScale = Math.max(aspectScale, shortScale, widthScale);
+    const shortLiftY =
+      this.cssH < 640 ? clamp(((640 - this.cssH) / 640) * 0.32, 0.0, 0.22) : 0.0;
     return {
       ...DEFAULT_CAMERA,
+      ty: Number((DEFAULT_CAMERA.ty + shortLiftY).toFixed(3)),
       dist: Number((DEFAULT_CAMERA.dist * distScale).toFixed(3)),
     };
   }
@@ -2261,6 +2266,7 @@ export class HoloTerrainEngine {
     interface DeferredLabel {
       p: PeakAnimState;
       deckY: number;
+      maxPileTopY: number;
       capTopCenter: { sx: number; sy: number };
       capNdcZ: number;
       plotRect: ScreenRect | null;
@@ -2534,6 +2540,7 @@ export class HoloTerrainEngine {
 
       let plotRect: ScreenRect | null = mergeRect(baseBox?.rect ?? null, capBox?.rect ?? null);
       const deckY = plinthBaseY + baseH + capH;
+      let maxPileTopY = deckY + 0.14;
 
       // Pile 1 (back-left bay): Delicate multi-column titanium/brass micro-crates (Worktrees & Branches)
       const wtCount = clamp(
@@ -2613,7 +2620,11 @@ export class HoloTerrainEngine {
             }
           }
         }
-        if (topAnchor && (repo.worktreeCount >= 2 || branchBreach)) {
+        const wtRows = Math.ceil(wtCount / cols);
+        const wtStackTop = deckY + (wtRows - 1) * crateStepH + crateH;
+        const hasWtTag = Boolean(topAnchor && (repo.worktreeCount >= 2 || branchBreach));
+        maxPileTopY = Math.max(maxPileTopY, wtStackTop + (hasWtTag ? 0.09 : 0.02));
+        if (hasWtTag && topAnchor) {
           const wtLabel = repo.worktreeCount >= 2 ? `${repo.worktreeCount} WT` : `${repo.branchCount} BR`;
           drawMicroPileTag(
             topAnchor.sx,
@@ -2700,7 +2711,10 @@ export class HoloTerrainEngine {
             topAnchor = b.topCenter;
           }
         }
-        if (topAnchor && repo.dirtyFiles >= 5) {
+        const dirtyStackTop = deckY + (dirtyStacks - 1) * slabStepH + slabH;
+        const hasDirtyTag = Boolean(topAnchor && repo.dirtyFiles >= 5);
+        maxPileTopY = Math.max(maxPileTopY, dirtyStackTop + (hasDirtyTag ? 0.09 : 0.02));
+        if (hasDirtyTag && topAnchor) {
           drawMicroPileTag(
             topAnchor.sx,
             topAnchor.sy,
@@ -2767,7 +2781,10 @@ export class HoloTerrainEngine {
             topAnchor = d.topCenter;
           }
         }
-        if (topAnchor && repo.unpushedCommits >= 1) {
+        const coinStackTop = deckY + (driftStacks - 1) * coinStepH + coinH;
+        const hasCoinTag = Boolean(topAnchor && repo.unpushedCommits >= 1);
+        maxPileTopY = Math.max(maxPileTopY, coinStackTop + (hasCoinTag ? 0.09 : 0.02));
+        if (hasCoinTag && topAnchor) {
           drawMicroPileTag(
             topAnchor.sx,
             topAnchor.sy,
@@ -3274,6 +3291,7 @@ export class HoloTerrainEngine {
         deferredLabels.push({
           p,
           deckY,
+          maxPileTopY,
           capTopCenter: capBox.topCenter,
           capNdcZ: capBox.ndcZ,
           plotRect,
@@ -3290,14 +3308,14 @@ export class HoloTerrainEngine {
     // Viewport-aware optical canvas typography (--opt-px mirror + stage-area ceiling)
     const { eff, namePx, tagPx, seaPx } = this.getCanvasTypography();
     const isLight = this.scene.theme === 'light';
-    const topSafe = Math.round(14 * Math.max(1, eff));
-    let bottomDockTop = H - Math.round(82 * Math.max(1, eff));
+    const topSafe = Math.max(18, Math.round(16 * Math.max(1, eff)));
+    let bottomDockTop = H - Math.round(16 * Math.max(1, eff));
     const hardObstacles: ScreenRect[] = [];
     for (let i = 0; i < this.uiObstacles.length; i++) {
       const ob = this.uiObstacles[i];
       const sr: ScreenRect = { x0: ob.x, y0: ob.y, x1: ob.x + ob.w, y1: ob.y + ob.h };
       hardObstacles.push(sr);
-      // Detect bottom-dock / ribbon overlays to reserve crisp clearance above them
+      // Detect bottom-dock / ribbon overlays if present to reserve crisp clearance above them
       if (ob.y >= H * 0.62 && ob.w >= 140 && ob.h >= 24) {
         bottomDockTop = Math.min(bottomDockTop, ob.y - 10);
       }
@@ -3459,7 +3477,7 @@ export class HoloTerrainEngine {
     const pillH = Math.round(nameFontPx + 9.2 * Math.max(1, eff * 0.85));
 
     for (const item of deferredLabels) {
-      const { p, deckY } = item;
+      const { p, deckY, maxPileTopY } = item;
       const repo = p.repo;
       const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
       const isBeaconed = p.beaconEnergy > 0.08;
@@ -3484,7 +3502,8 @@ export class HoloTerrainEngine {
       const priority: 1 | 2 | 3 =
         isCopyForkOnSim || salience === 'critical' ? 3 : salience === 'elevated' ? 2 : 1;
 
-      const anchor = projectToScreen(p.x, deckY + 0.24, p.z, this.viewProjMat, W, H);
+      const anchorWorldY = Math.max(deckY + 0.24, maxPileTopY + 0.06);
+      const anchor = projectToScreen(p.x, anchorWorldY, p.z, this.viewProjMat, W, H);
       if (!anchor) continue;
 
       const cluster = getClusterPalette(repo.resourceCluster, isOnto);

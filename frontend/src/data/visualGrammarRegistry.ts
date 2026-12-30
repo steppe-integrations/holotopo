@@ -43,21 +43,21 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Lets you follow live handoffs and local service calls across your workspace without digging through log timestamps.',
     glanceTry:
-      'Click any moving arc (or Live Trace below) to pause and read the interaction in one sentence; press 6 for the full list.',
+      'Click any moving arc (or press 6) to open the synchronized Trace Playlist on the right and the Origin -> Destination Trace Deck below.',
     whatYouSee:
       'A glowing gold-to-cyan (or Sacred Red on error) ballistic comet arches from an Origin peak to a Destination peak while 2–3 prior hops linger as fading ghost filaments across the factory floor.',
     whyItMatters:
       'Each hop is a real chronological event — an OpenTelemetry span (POST /v1/traces) linked by W3C traceparent or a timestamped Git commit, milestone, or crew handoff. When traffic crosses between repos like acme-telemetry-bus and acme-qa-gate, the comet physically jumps the valley so you spot cascades at a glance.',
     howToTraceOrUse: [
       'Origin (warm amber ring) -> Destination (cyan halo, or Sacred Red on ERROR/fault) shows direction in time.',
-      'Click any glowing filament (or Command Dock Live Trace [Recap]) to open the Tier 1 Floating Trace Ribbon with ~85% of the 3D map still open.',
-      'Click Family-C ↗ (or press 6) to promote to Tier 2 Trace Theatre with the full chronological playlist, split Origin -> Destination deck, and 24h / 7d / ALL + OTEL / ERRORS filters.',
-      'Use Space to pause/resume, Left/Right arrows to step hop-by-hop, and Inspect to jump straight to spans, guardrails, and Git branches.',
+      'Click any glowing filament (or press 6) to enter Trace Theatre with the docked right Trace Playlist, bottom Origin -> Destination Trace Deck, and 24h / 7d / ALL + OTEL / ERRORS filters.',
+      'Use Space to pause/resume, Left/Right arrows to step hop-by-hop (0.5x–4x speed), and Inspect to jump straight to spans, guardrails, and Git branches.',
+      'Press Esc (or Exit Trace) to restore the 3-tab Radar rail and bottom 4-lens Activity River.',
     ],
     baseConfig: [
       { key: 'otel.enabled', defaultVal: 'true', note: 'Native OTLP/HTTP JSON receiver at POST /v1/traces' },
       { key: 'TRACE_BASE_HOP_SEC', defaultVal: '2.1s (0.5x–4x)', note: 'Base flight duration per chronological hop' },
-      { key: 'ambientTrace', defaultVal: '3–4 ghost filaments', note: 'Soft multi-hop trails in Tier 0; click any arc for Tier 1 Ribbon' },
+      { key: 'ambientTrace', defaultVal: '3–4 ghost filaments', note: 'Soft multi-hop trails over the map; click any arc or press 6 for Trace Theatre' },
     ],
     repoLinks: [
       {
@@ -92,7 +92,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Lets you spot where volume is concentrating (like acme-build-line, acme-qa-gate, or rnd-drift-probe) in a single glance.',
     glanceTry:
-      'Click any hill for a compact summary beside the map, double-click for full details, or press 2 (Volume) to focus purely on volume.',
+      'Click any hill (or Watchlist card) to open Peak Microscope on the right and highlight its curve below; press 2 (Volume) to focus purely on volume.',
     whatYouSee:
       'Every repository sits atop a smooth Gaussian landform ringed by anti-aliased topographic contour lines. Calm, clean repos stay low plateaus; pressured repos swell into broad ridges.',
     whyItMatters:
@@ -100,7 +100,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     howToTraceOrUse: [
       'Tall peak + warm amber shoulders = high physical build-up (dirty files, branches, worktrees), even if guardrails still pass.',
       'Tall peak + Sacred Red summit cap = active guardrail breach, lease fault, or OTLP ERROR span.',
-      'Single-click any peak to glide in with the Peak Glance Card; press 2 (Volume) to isolate pure Git entropy height.',
+      'Click any peak to drill into Peak Microscope on the right rail (and spotlight its dashed curve in the Activity River); double-click or press F for close-up; press 2 (Volume) to isolate pure Git entropy height.',
     ],
     baseConfig: [
       { key: 'elevation range', defaultVal: '0.30 .. 1.53', note: 'Soft-knee sculpted height (clean plateau -> peak massif)' },
@@ -135,7 +135,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Every repo keeps the exact same spot on the map, so you recognize what moved before reading a single label.',
     glanceTry:
-      'Press 3 (Zones) to color each zone, or use More ▾ -> Filter to dim other areas without moving any hills.',
+      'Press 3 (Zones) to color each zone, or use the top-left ALL / ALERTS / PROD / R&D filter pills to dim other areas without moving any hills.',
     whatYouSee:
       'A glowing glass meridian at X = 0 divides the Acme Software Factory into West Production (Product Offering outer ridge + Production Line inner spine) and East Exploration (R&D Lab inner frontier + Creative Space outer ridge), with subtle floor lines at X = ±3.0.',
     whyItMatters:
@@ -144,7 +144,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
       'West Outer (Product Offering): Customer-facing repos like acme-storefront, acme-billing-api, and acme-public-sdk.',
       'West Inner (Production Line): Core governed spine (acme-orchestrator, acme-build-line, acme-telemetry-bus, acme-qa-gate).',
       'East Inner (R&D Lab) & East Outer (Creative Space): Experimental harnesses (rnd-drift-probe, rnd-telemetry-v2) and visual prototypes (studio-shader-toy, studio-ui-sketch).',
-      'Use More ▾ -> Filter (All / Breached / Production / R&D) to dim non-matching terrain while keeping every coordinate frozen.',
+      'Use the inline top-left TOPOGRAPHY filter pills (ALL / ALERTS / PROD / R&D) to dim non-matching terrain while keeping every coordinate frozen.',
     ],
     baseConfig: [
       { key: 'westTerritoryLabel', defaultVal: 'PRODUCTION & PRODUCT', note: 'Product Offering (x <= -3) + Production Line (-3 < x < 0)' },
@@ -223,7 +223,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'Shows local Git buildup (like branch sprawl on acme-build-line or a leaked .venv on rnd-drift-probe) before you click.',
     glanceTry:
-      'Click any stack for a quick summary beside the map, then click ↗ (or double-click the hill) for the full inspector.',
+      'Click any stack or hill to open Peak Microscope in the right-hand rail; double-click (or press F) to zoom in close.',
     whatYouSee:
       'Atop every peak sits a translucent stepped glass plinth inside an outer parcel border (solid on West Production, dashed on East R&D/Creative) holding 4 miniature 3D stacks plus standing Factory Crew pawns (Forge-Bot, Sentinel, Scout, Vesper, Kestrel, Lyra).',
     whyItMatters:
@@ -233,7 +233,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
       'Ochre slabs (front-left): Uncommitted dirty files & artifact leaks (turns Sacred Red on tracked .venv / artifact breach).',
       'Teal discs (back-right): Unpushed commits & trunk staleness.',
       'Emerald spire (front-right) + Standing pawns (right shoulder): Commit milestones & active/recent crew.',
-      'Single-click any peak or stack for the Tier 1 Peak Glance Card; click ↗ or double-click for the full Tier 2 Plot Microscope.',
+      'Click any peak or stack to drill the right rail straight into Peak Microscope (and spotlight its curve in the Activity River); double-click or press F for close-up framing.',
     ],
     baseConfig: [
       { key: 'branchCap', defaultVal: '<= 3 branches', note: 'Exceeding cap turns top worktree crate Sacred Red' },
@@ -304,28 +304,29 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     id: 'pulse',
     order: 7,
     eyebrow: '07 · TEMPORAL RHYTHM',
-    title: 'Physical Time-Machine Pulse & 14-Day Fader',
+    title: 'Multi-Lens Activity River & 14-Day Time Fader',
     humanStrength:
       'Pattern & rhythm recognition — spikes, bursts, and calm valleys read in one glance along a waveform.',
     glanceWhat:
-      'Review over time — green tracks daily volume, dashed cyan tracks live interactions, diamonds mark milestones, and red spikes mark tripped alerts.',
+      'Four stackable time curves sit along the bottom — Pulse, Crew, Prod / R&D, and Health — with milestone diamonds and red alert spikes.',
     glanceWhy:
-      'Catch up like a video or snap straight to an event — hovering any spike beams a cyan locator onto its hill (Day 06 -> rnd-drift-probe).',
+      'Compare signals on one timeline and hover any spike to beam a cyan locator straight onto its hill (Day 06 -> rnd-drift-probe).',
     glanceTry:
-      'Press play to review, click any spike to snap straight to that event, or drag the cyan handle across 14 days.',
+      'Click lenses to overlay (double-click to solo), drag across 14 days to rewind, or resize with S / M / L / ½.',
     whatYouSee:
-      'A smooth emerald spline traces estate churn/commits, a dashed cyan line tracks OTLP spans, emerald diamonds mark milestones, tall Sacred Red needles mark breach/fault intervals, and a hatched gutter previews the near horizon.',
+      'An always-open multi-line spline graph along the bottom supporting 4 toggleable lenses (Pulse, Crew, Prod / R&D, Health) with anti-spaghetti single-fill rendering, milestone diamonds, Sacred Red fault spikes, a selected-repo white dashed Spotlight curve, and a right-hand forecast gutter.',
     whyItMatters:
-      'A single snapshot hides whether a repo is recovering or spiraling. Hovering any interval beams a live 3D cyan locator onto the owning peak, and dragging the time fader smoothly morphs all 16 mountains across Days 01–14.',
+      'A single snapshot hides whether a repo is recovering or spiraling. Hovering any interval beams a live 3D cyan locator onto the owning peak, and dragging across the waveform smoothly morphs all 16 mountains across Days 01–14.',
     howToTraceOrUse: [
-      'Hover anywhere along the Pulse waveform (or Days 01–14) to illuminate that day’s focal mountain with a 3D cyan beacon before clicking.',
+      'Click Pulse, Crew, Prod / R&D, or Health in the Activity River header to stack overlays cleanly; double-click any lens button to solo it.',
+      'Hover anywhere along the waveform (or Days 01–14) to illuminate that day’s focal mountain with a 3D cyan beacon before clicking.',
       'Click-and-drag horizontally across the waveform to smoothly time-travel Days 01–14; use the top-center Rewind Anchor to jump back to Day 14.',
-      'Use the simplified River Header (Time Pulse · Crew Flow · OTel · More ▾ for Snapshots, Ontology, Laps, Workstreams) and Family-C S / M / L / × sizing.',
+      'Resize the dock with S / M / L / ½ detents or its top drag splitter, or click — to fold it into a slim 38px strip; switch right-rail Radar tabs (Watchlist · Crew · OTel) for detailed lists.',
     ],
     baseConfig: [
       { key: 'curve interpolation', defaultVal: 'Fritsch-Carlson cubic', note: 'Monotone spline — zero false overshoot below baseline' },
       { key: 'hover-to-peak beacon', defaultVal: 'setHoverBeaconRepoId', note: '60fps cyan beam + GPU terrain rim on focal repo' },
-      { key: 'dock detents', defaultVal: 'S (72px) | M (164px) | L (264px)', note: 'Uniform top-right Family-C window sizing controls' },
+      { key: 'dock detents', defaultVal: 'S | M | L | ½ + 38px collapse', note: 'Always-open bottom River with drag splitter and 4 stackable lenses' },
     ],
     repoLinks: [
       {
@@ -355,7 +356,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhy:
       'You can inspect and click freely knowing nothing edits your source repos — optional fixes run only in an isolated copy.',
     glanceTry:
-      'Click 3 AM Lock in the top bar for calm late-night viewing, or inspect isolated diff exports inside any repo’s full details.',
+      'Click 3 AM in the top bar for calm late-night viewing, or inspect isolated diff exports inside Peak Microscope on the right rail.',
     whatYouSee:
       'Observe posture by default (0 writes on scans/clicks), a 1-click 3 AM Lock toggle that dims screen glare and rejects all mutations with HTTP 423 Locked, and Tier-A/B/C Quarantine in the Plot Microscope.',
     whyItMatters:
