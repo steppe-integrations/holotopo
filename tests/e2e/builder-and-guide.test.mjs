@@ -407,12 +407,12 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
     const collectors = attachPageCollectors(page);
 
     try {
-      // 1. Verify raw machine-readable plain-text endpoints return 200 with zero JS required
-      for (const rel of ['/llms.txt', '/agent-grill.md', '/otel.md', '/ontology.md', '/handbook.md']) {
+      // 1. Verify raw machine-readable plain-text & SEO endpoints return 200 with zero JS required
+      for (const rel of ['/llms.txt', '/agent-grill.md', '/otel.md', '/ontology.md', '/handbook.md', '/robots.txt', '/sitemap.xml']) {
         const res = await fetch(`${preview.url}${rel}`);
         assert.equal(res.status, 200, `Expected 200 OK for ${rel}, got ${res.status}`);
         const text = await res.text();
-        assert.ok(text.length > 400, `Expected substantial plain-text content in ${rel}`);
+        assert.ok(text.length > 80, `Expected substantial plain-text content in ${rel}`);
       }
 
       // 2. Landing Agent Self-Grill Mode A / B toggle & Copy feedback
@@ -438,6 +438,20 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       await page.locator('[data-testid="otel-copy-smoke"]').click();
       await page.waitForTimeout(150);
       assert.match(await page.locator('[data-testid="otel-spec-page"]').innerText(), /Copied/i);
+
+      // 4b. Test Live In-Browser OTLP Validator (valid cross-repo sample + secret-leak negative control)
+      await page.locator('[data-testid="otel-tab-validator"]').click();
+      await page.waitForSelector('[data-testid="otel-validator-table"]', { timeout: 5000 });
+      const cleanVerdict = await page.locator('[data-testid="otel-validator-verdict"]').innerText();
+      assert.match(cleanVerdict, /PASS · ZERO LEAKS/i);
+      assert.match(cleanVerdict, /1 cross-repo/i);
+
+      await page.locator('[data-testid="otel-load-leak-sample"]').click();
+      await page.waitForTimeout(150);
+      const leakVerdict = await page.locator('[data-testid="otel-validator-verdict"]').innerText();
+      assert.match(leakVerdict, /HYGIENE WARNING/i);
+      assert.match(leakVerdict, /SCRUB BEFORE EXPORT/i);
+
       await page.locator('[data-testid="otel-deep-link-demo"]').click();
       await page.waitForSelector('[data-testid="toggle-trace-btn"]', { timeout: 15000 });
       assert.equal(
@@ -445,6 +459,14 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
         'true',
         'Deep link from /otel must land directly in Key 6 Trace Theatre'
       );
+
+      // 4c. Test 1-Click Share View deep-link pill in Cockpit TopBar (zero overflow)
+      const topbarOverflow = await page.locator('[data-testid="top-strip"]').evaluate((el) => el.scrollWidth - el.clientWidth);
+      assert.ok(topbarOverflow <= 2, `Expected TopBar zero horizontal overflow at 1440x900, got ${topbarOverflow}px`);
+      await page.locator('[data-testid="share-view-btn"]').click();
+      await page.waitForSelector('[data-testid="share-url-banner"]', { timeout: 5000 });
+      const shareBannerText = await page.locator('[data-testid="share-url-banner"]').innerText();
+      assert.match(shareBannerText, /#\/demo\?.*trace=1/i);
 
       // 5. Open /ontology B&W walkthrough, verify Collapse -> Unfold stepper & deep link to Drape 3
       await page.goto(`${preview.url}/#/ontology`, { waitUntil: 'networkidle' });

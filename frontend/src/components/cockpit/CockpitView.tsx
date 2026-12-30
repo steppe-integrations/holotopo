@@ -38,6 +38,7 @@ import type {
   TopographyFilter,
 } from '../../types';
 import { TRACE_SPEEDS, buildTraceTheatreHops } from '../../utils/traceTheatre';
+import { trackClarityEvent } from '../../utils/analytics';
 import type {
   TracePlaybackSpeed,
   TraceSourceFilter,
@@ -175,6 +176,50 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ActionReceipt | null>(null);
+  const [sharedUrlNotice, setSharedUrlNotice] = useState<string | null>(null);
+
+  const handleShareView = useCallback(async () => {
+    if (typeof window === 'undefined') return;
+    const drapeNum =
+      drapeMode === 'entropy' ? '2' : drapeMode === 'ontology' ? '3' : drapeMode === 'similarity' ? '4' : '1';
+    const params = new URLSearchParams();
+    params.set('drape', drapeNum);
+    if (showLinks) params.set('links', '1');
+    if (showTrace) {
+      params.set('trace', '1');
+      if (traceSpeed !== 1) params.set('speed', String(traceSpeed));
+    }
+    if (isStaticDemo) {
+      params.set('day', String(demoDayIndex + 1));
+    }
+    if (riverTab !== 'river') {
+      params.set('tab', riverTab);
+    }
+    const cleanHash = `#/demo?${params.toString()}`;
+    const shareUrl = `${window.location.origin}${window.location.pathname}${cleanHash}`;
+    try {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${cleanHash}`);
+    } catch {
+      // Ignore restricted history APIs
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = shareUrl;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand('copy');
+      document.body.removeChild(ta);
+    }
+    trackClarityEvent('share:cockpit-view');
+    setSharedUrlNotice(shareUrl);
+    window.setTimeout(() => {
+      setSharedUrlNotice((curr) => (curr === shareUrl ? null : curr));
+    }, 5500);
+  }, [drapeMode, showLinks, showTrace, traceSpeed, isStaticDemo, demoDayIndex, riverTab]);
 
   const stageHandleRef = useRef<HoloStageHandle | null>(null);
 
@@ -752,6 +797,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         mutationsLocked={mutationsLocked}
         busyAction={busyAction}
         confirmReset={confirmReset}
+        shareCopied={sharedUrlNotice !== null}
         onNavigate={onNavigate}
         onSetDrape={setDrapeMode}
         onToggleLinks={() => setShowLinks((prev) => !prev)}
@@ -760,13 +806,26 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         onToggleMode={() => void handleToggleMode()}
         onToggleTheme={() => setTheme((prev) => (prev === 'graphite' ? 'light' : 'graphite'))}
         onResetCamera={() => stageHandleRef.current?.resetCamera()}
+        onShareView={() => void handleShareView()}
         onTakeSnapshot={() => void handleTakeSnapshot()}
         onResetSandbox={() => void handleResetSandbox()}
         onCancelReset={() => setConfirmReset(false)}
       />
 
       <div className="status-strip">
-        {!online ? (
+        {sharedUrlNotice ? (
+          <div className="demo-info-banner" data-testid="share-url-banner" role="status">
+            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span className="demo-info-pill">LINK COPIED</span>
+              <span>
+                Paste into X, Discord, or Slack: <code>{sharedUrlNotice}</code>
+              </span>
+            </div>
+            <button type="button" className="ctrl-btn" onClick={() => setSharedUrlNotice(null)}>
+              ×
+            </button>
+          </div>
+        ) : !online ? (
           <div className="offline-banner" data-testid="offline-banner" role="status">
             <div>
               <span className="offline-pill">OFFLINE / STALE</span>

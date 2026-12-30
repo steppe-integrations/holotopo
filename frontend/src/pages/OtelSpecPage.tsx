@@ -1,12 +1,273 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { AppView } from '../types';
+import { trackClarityEvent } from '../utils/analytics';
 
 export interface OtelSpecPageProps {
   onNavigate: (view: AppView, query?: string) => void;
 }
 
-type OtelTab = 'conceptual' | 'contract' | 'smoke';
+type OtelTab = 'conceptual' | 'contract' | 'smoke' | 'validator';
 type SdkLang = 'curl' | 'python' | 'node';
+
+const VALIDATOR_CLEAN_SAMPLE = JSON.stringify(
+  {
+    resourceSpans: [
+      {
+        resource: {
+          attributes: [
+            { key: 'service.name', value: { stringValue: 'edge-gateway' } },
+            { key: 'repo.id', value: { stringValue: 'edge-gateway' } },
+          ],
+        },
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+                spanId: '00f067aa0ba902b7',
+                name: 'http.ingress.dispatch',
+                startTimeUnixNano: '1767080000000000000',
+                endTimeUnixNano: '1767080000090000000',
+                status: { code: 1 },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        resource: {
+          attributes: [
+            { key: 'service.name', value: { stringValue: 'worker-svc' } },
+            { key: 'resource_key', value: { stringValue: 'repo:northwind/trace-ingest/main' } },
+          ],
+        },
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: '4bf92f3577b34da6a3ce929d0e0e4736',
+                spanId: 'b7ad6b7169203331',
+                parentSpanId: '00f067aa0ba902b7',
+                name: 'wal.acquire_fenced_lease',
+                startTimeUnixNano: '1767080000095000000',
+                endTimeUnixNano: '1767080000215000000',
+                status: { code: 2, message: 'stale_lease_precondition_failed' },
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  null,
+  2
+);
+
+const VALIDATOR_LEAK_SAMPLE = JSON.stringify(
+  {
+    resourceSpans: [
+      {
+        resource: {
+          attributes: [{ key: 'service.name', value: { stringValue: 'atlas-kernel' } }],
+        },
+        scopeSpans: [
+          {
+            spans: [
+              {
+                traceId: '99f92f3577b34da6a3ce929d0e0e4736',
+                spanId: 'd1f067aa0ba902b7',
+                name: 'upstream.model.invoke',
+                startTimeUnixNano: '1767080001000000000',
+                endTimeUnixNano: '1767080001340000000',
+                status: { code: 2, message: 'HTTP 429 rate limited' },
+                attributes: [
+                  {
+                    key: 'http.request.header.authorization',
+                    value: { stringValue: 'Bearer example_redacted_placeholder_token' },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  null,
+  2
+);
+
+interface ValidatedSpanRow {
+  traceId: string;
+  spanId: string;
+  parentSpanId: string | null;
+  operation: string;
+  serviceName: string;
+  pinnedPeak: string | null;
+  resolutionSource: 'repo.id' | 'resource_key' | 'service.name' | 'unmatched';
+  statusCode: 'OK' | 'ERROR' | 'UNSET';
+  sacredRed: boolean;
+  durationMs: number | null;
+  hygieneFlags: string[];
+}
+
+const SECRET_KEY_RE = /(authorization|api[_-]?key|password|passwd|secret|private[_-]?key|access[_-]?token|cookie)/i;
+const SECRET_VAL_RE = /(bearer\s+\S+|basic\s+[A-Za-z0-9+/=]{12,}|private\s+key)/i;
+
+function extractAttrMap(attrs: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(attrs)) return out;
+  for (const item of attrs) {
+    if (!item || typeof item !== 'object') continue;
+    const rec = item as Record<string, unknown>;
+    const key = typeof rec.key === 'string' ? rec.key : '';
+    if (!key) continue;
+    const valObj = (rec.value ?? {}) as Record<string, unknown>;
+    const raw =
+      valObj.stringValue ?? valObj.intValue ?? valObj.doubleValue ?? valObj.boolValue ?? '';
+    out[key] = String(raw);
+  }
+  return out;
+}
+
+function parseRepoFromResourceKey(rk: string): string | null {
+  const trimmed = rk.trim();
+  if (!trimmed) return null;
+  const cleaned = trimmed.replace(/^repo:/i, '');
+  const parts = cleaned.split('/').filter(Boolean);
+  if (parts.length >= 2) return parts[1];
+  return parts[0] ?? null;
+}
+
+function validateOtlpPayload(rawText: string): {
+  error: string | null;
+  spans: ValidatedSpanRow[];
+  hygieneHits: number;
+  errorSpans: number;
+  crossRepoHops: number;
+} {
+  const trimmed = rawText.trim();
+  if (!trimmed) {
+    return { error: 'Paste an OTLP/HTTP JSON payload above or load a sample.', spans: [], hygieneHits: 0, errorSpans: 0, crossRepoHops: 0 };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch (err) {
+    return {
+      error: `Invalid JSON: ${err instanceof Error ? err.message : String(err)}`,
+      spans: [],
+      hygieneHits: 0,
+      errorSpans: 0,
+      crossRepoHops: 0,
+    };
+  }
+  if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as Record<string, unknown>).resourceSpans)) {
+    return {
+      error: 'Expected top-level OTLP/HTTP JSON object with a "resourceSpans": [...] array.',
+      spans: [],
+      hygieneHits: 0,
+      errorSpans: 0,
+      crossRepoHops: 0,
+    };
+  }
+
+  const rows: ValidatedSpanRow[] = [];
+  const resSpans = (parsed as { resourceSpans: unknown[] }).resourceSpans;
+  for (const rs of resSpans) {
+    if (!rs || typeof rs !== 'object') continue;
+    const rsObj = rs as Record<string, unknown>;
+    const resObj = (rsObj.resource ?? {}) as Record<string, unknown>;
+    const resAttrs = extractAttrMap(resObj.attributes);
+    const scopeSpans = Array.isArray(rsObj.scopeSpans) ? rsObj.scopeSpans : [];
+    for (const ss of scopeSpans) {
+      if (!ss || typeof ss !== 'object') continue;
+      const spans = Array.isArray((ss as Record<string, unknown>).spans)
+        ? ((ss as Record<string, unknown>).spans as unknown[])
+        : [];
+      for (const sp of spans) {
+        if (!sp || typeof sp !== 'object') continue;
+        const spObj = sp as Record<string, unknown>;
+        const spanAttrs = extractAttrMap(spObj.attributes);
+        const merged = { ...resAttrs, ...spanAttrs };
+        const serviceName = merged['service.name'] || 'unknown-service';
+
+        let pinnedPeak: string | null = null;
+        let resolutionSource: ValidatedSpanRow['resolutionSource'] = 'unmatched';
+        if (merged['repo.id']) {
+          pinnedPeak = merged['repo.id'];
+          resolutionSource = 'repo.id';
+        } else if (merged['resource_key']) {
+          pinnedPeak = parseRepoFromResourceKey(merged['resource_key']);
+          resolutionSource = pinnedPeak ? 'resource_key' : 'unmatched';
+        } else if (merged['service.name'] && merged['service.name'] !== 'unknown-service') {
+          pinnedPeak = merged['service.name'];
+          resolutionSource = 'service.name';
+        }
+
+        const statusObj = (spObj.status ?? {}) as Record<string, unknown>;
+        const rawCode = statusObj.code;
+        const statusCode: ValidatedSpanRow['statusCode'] =
+          rawCode === 2 || rawCode === 'STATUS_CODE_ERROR' || rawCode === 'ERROR'
+            ? 'ERROR'
+            : rawCode === 1 || rawCode === 'STATUS_CODE_OK' || rawCode === 'OK'
+            ? 'OK'
+            : 'UNSET';
+
+        let durationMs: number | null = null;
+        try {
+          if (spObj.startTimeUnixNano && spObj.endTimeUnixNano) {
+            const diff = BigInt(String(spObj.endTimeUnixNano)) - BigInt(String(spObj.startTimeUnixNano));
+            durationMs = Number(diff / 1_000_000n);
+          }
+        } catch {
+          durationMs = null;
+        }
+
+        const hygieneFlags: string[] = [];
+        for (const [k, v] of Object.entries(merged)) {
+          if (SECRET_KEY_RE.test(k)) hygieneFlags.push(`sensitive key: ${k}`);
+          else if (SECRET_VAL_RE.test(v)) hygieneFlags.push(`credential pattern in ${k}`);
+        }
+        const op = typeof spObj.name === 'string' ? spObj.name : 'span';
+        if (SECRET_VAL_RE.test(op)) hygieneFlags.push('credential pattern in span name');
+
+        rows.push({
+          traceId: typeof spObj.traceId === 'string' ? spObj.traceId : '',
+          spanId: typeof spObj.spanId === 'string' ? spObj.spanId : '',
+          parentSpanId: typeof spObj.parentSpanId === 'string' && spObj.parentSpanId ? spObj.parentSpanId : null,
+          operation: op,
+          serviceName,
+          pinnedPeak,
+          resolutionSource,
+          statusCode,
+          sacredRed: statusCode === 'ERROR',
+          durationMs,
+          hygieneFlags,
+        });
+      }
+    }
+  }
+
+  const bySpanId = new Map(rows.map((r) => [r.spanId, r]));
+  let crossRepoHops = 0;
+  for (const row of rows) {
+    if (row.parentSpanId) {
+      const parent = bySpanId.get(row.parentSpanId);
+      if (parent && parent.pinnedPeak && row.pinnedPeak && parent.pinnedPeak !== row.pinnedPeak) {
+        crossRepoHops += 1;
+      }
+    }
+  }
+
+  return {
+    error: rows.length === 0 ? 'Parsed JSON cleanly, but found 0 spans under resourceSpans[].scopeSpans[].spans[].' : null,
+    spans: rows,
+    hygieneHits: rows.reduce((sum, r) => sum + r.hygieneFlags.length, 0),
+    errorSpans: rows.filter((r) => r.statusCode === 'ERROR').length,
+    crossRepoHops,
+  };
+}
 
 const ENV_WIRING = `export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:8896
 export OTEL_EXPORTER_OTLP_PROTOCOL=http/json
@@ -120,6 +381,9 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
   const [tab, setTab] = useState<OtelTab>('conceptual');
   const [sdkLang, setSdkLang] = useState<SdkLang>('curl');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [validatorInput, setValidatorInput] = useState<string>(VALIDATOR_CLEAN_SAMPLE);
+
+  const validation = useMemo(() => validateOtlpPayload(validatorInput), [validatorInput]);
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -234,6 +498,19 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
               onClick={() => setTab('smoke')}
             >
               3. Smoke Tests &amp; Specimens
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'validator'}
+              data-testid="otel-tab-validator"
+              className={`tb-tab${tab === 'validator' ? ' tb-tab-active' : ''}`}
+              onClick={() => {
+                setTab('validator');
+                trackClarityEvent('otel:open-live-validator');
+              }}
+            >
+              4. Live OTLP Validator (In-Browser)
             </button>
           </div>
 
@@ -496,6 +773,158 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                         Under <code>3 AM</code> lock, operator mutations return <code>HTTP 423</code> while passive <code>POST /v1/traces</code> still returns <code>HTTP 200</code> so telemetry never drops during late-night triage.
                       </p>
                     </article>
+                  </div>
+                </section>
+              </div>
+            ) : null}
+
+            {tab === 'validator' ? (
+              <div className="tb-stack" data-testid="otel-validator-panel">
+                <section className="tb-section">
+                  <div className="tb-section-head">
+                    <div>
+                      <h2 className="tb-section-title">
+                        Paste Any OTLP/HTTP JSON Trace — Live In-Browser Pin-to-Peak &amp; Secret Check
+                      </h2>
+                      <span className="tb-section-sub">
+                        100% client-side (zero bytes leave your browser) — matches backend/otel.py resolution rules
+                      </span>
+                    </div>
+                    <div className="tb-controls tb-no-print">
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        data-testid="otel-load-clean-sample"
+                        onClick={() => {
+                          setValidatorInput(VALIDATOR_CLEAN_SAMPLE);
+                          trackClarityEvent('otel:validate-clean-sample');
+                        }}
+                      >
+                        Load Cross-Repo Sample
+                      </button>
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        data-testid="otel-load-leak-sample"
+                        onClick={() => {
+                          setValidatorInput(VALIDATOR_LEAK_SAMPLE);
+                          trackClarityEvent('otel:validate-leak-sample');
+                        }}
+                      >
+                        Load Secret-Leak Control
+                      </button>
+                      <button
+                        type="button"
+                        className="tb-btn"
+                        onClick={() => setValidatorInput('')}
+                      >
+                        Clear
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="tb-section-body tb-stack">
+                    <textarea
+                      className="tb-textarea"
+                      rows={11}
+                      spellCheck={false}
+                      aria-label="OTLP/HTTP JSON payload to validate"
+                      data-testid="otel-validator-textarea"
+                      value={validatorInput}
+                      onChange={(e) => {
+                        setValidatorInput(e.target.value);
+                        trackClarityEvent('otel:validate-custom-edit');
+                      }}
+                      placeholder='Paste standard OTLP/HTTP JSON: { "resourceSpans": [...] }'
+                    />
+
+                    <div className="tb-anchor-bar" data-testid="otel-validator-verdict">
+                      {validation.error ? (
+                        <>
+                          <p className="tb-anchor-text">
+                            <strong>PARSE STATUS:</strong> {validation.error}
+                          </p>
+                          <span className="tb-tag tb-tag-dashed">INVALID OTLP JSON</span>
+                        </>
+                      ) : validation.hygieneHits > 0 ? (
+                        <>
+                          <p className="tb-anchor-text">
+                            <strong>HYGIENE WARNING:</strong> Parsed {validation.spans.length} span(s), but caught{' '}
+                            <strong>{validation.hygieneHits} sensitive header/credential attribute(s)</strong>. Strip secrets before exporting to <code>POST /v1/traces</code>.
+                          </p>
+                          <span className="tb-tag tb-tag-solid">SCRUB BEFORE EXPORT</span>
+                        </>
+                      ) : (
+                        <>
+                          <p className="tb-anchor-text">
+                            <strong>READY FOR POST /v1/traces:</strong> {validation.spans.length} valid span(s) ·{' '}
+                            {validation.crossRepoHops} cross-repo Trace Theatre comet hop(s) ·{' '}
+                            {validation.errorSpans} Sacred Red error trigger(s) · 0 secret hygiene warnings.
+                          </p>
+                          <span className="tb-tag tb-tag-solid">PASS · ZERO LEAKS</span>
+                        </>
+                      )}
+                    </div>
+
+                    {validation.spans.length > 0 ? (
+                      <div className="tb-table-wrap">
+                        <table className="tb-table" data-testid="otel-validator-table">
+                          <thead>
+                            <tr>
+                              <th>Span Operation</th>
+                              <th>Service</th>
+                              <th>Pinned 3D Peak</th>
+                              <th>Resolution Rule</th>
+                              <th>Status / Sacred Red</th>
+                              <th>Duration</th>
+                              <th>Secret Hygiene</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {validation.spans.map((row, idx) => (
+                              <tr key={`${row.spanId}-${idx}`}>
+                                <td className="tb-mono">
+                                  <strong>{row.operation}</strong>
+                                  {row.parentSpanId ? (
+                                    <div className="tb-muted" style={{ fontSize: 11 }}>
+                                      parent: {row.parentSpanId.slice(0, 8)}
+                                    </div>
+                                  ) : null}
+                                </td>
+                                <td className="tb-mono">{row.serviceName}</td>
+                                <td className="tb-mono">
+                                  {row.pinnedPeak ? (
+                                    <span className="tb-tag">{row.pinnedPeak}</span>
+                                  ) : (
+                                    <span className="tb-tag tb-tag-dashed">null (unmapped)</span>
+                                  )}
+                                </td>
+                                <td className="tb-mono">{row.resolutionSource}</td>
+                                <td className="tb-mono">
+                                  {row.sacredRed ? (
+                                    <span className="tb-tag tb-tag-solid">ERROR · SACRED RED</span>
+                                  ) : (
+                                    <span className="tb-tag">{row.statusCode}</span>
+                                  )}
+                                </td>
+                                <td className="tb-mono">
+                                  {row.durationMs !== null ? `${row.durationMs} ms` : '—'}
+                                </td>
+                                <td className="tb-mono">
+                                  {row.hygieneFlags.length > 0 ? (
+                                    <span className="tb-tag tb-tag-solid">
+                                      FLAG: {row.hygieneFlags.join('; ')}
+                                    </span>
+                                  ) : (
+                                    <span>CLEAN</span>
+                                  )}
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ) : null}
                   </div>
                 </section>
               </div>

@@ -13,6 +13,7 @@ interface TopBarProps {
   mutationsLocked: boolean;
   busyAction: string | null;
   confirmReset: boolean;
+  shareCopied: boolean;
   onNavigate: (view: AppView) => void;
   onSetDrape: (drape: DrapeMode) => void;
   onToggleLinks: () => void;
@@ -21,6 +22,7 @@ interface TopBarProps {
   onToggleMode: () => void;
   onToggleTheme: () => void;
   onResetCamera: () => void;
+  onShareView: () => void;
   onTakeSnapshot: () => void;
   onResetSandbox: () => void;
   onCancelReset: () => void;
@@ -72,6 +74,7 @@ export function TopBar({
   mutationsLocked,
   busyAction,
   confirmReset,
+  shareCopied,
   onNavigate,
   onSetDrape,
   onToggleLinks,
@@ -80,6 +83,7 @@ export function TopBar({
   onToggleMode,
   onToggleTheme,
   onResetCamera,
+  onShareView,
   onTakeSnapshot,
   onResetSandbox,
   onCancelReset,
@@ -363,6 +367,16 @@ export function TopBar({
             title="Hotkey 0 · Reset 3D camera vantage"
           >
             0
+          </button>
+
+          <button
+            type="button"
+            className={`ctrl-btn ${shareCopied ? 'is-primary' : ''}`}
+            data-testid="share-view-btn"
+            onClick={onShareView}
+            title="Copy direct shareable URL for current drape, day, links, and Trace Theatre state"
+          >
+            {shareCopied ? 'Copied!' : 'Share'}
           </button>
 
           {!isStaticDemo && (

@@ -673,3 +673,21 @@
     padding: 0;
   }
 }
+
+.tb-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--tb-ink);
+  background: var(--tb-paper);
+  color: var(--tb-ink);
+  padding: 10px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  resize: vertical;
+}
+
+.tb-textarea:focus {
+  outline: 2px solid var(--tb-ink);
+  outline-offset: 1px;
+}

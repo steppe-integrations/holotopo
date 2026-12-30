@@ -87,6 +87,7 @@ STATIC_MIME_TYPES: dict[str, str] = {
     ".json": "application/json; charset=utf-8",
     ".md": "text/markdown; charset=utf-8",
     ".txt": "text/plain; charset=utf-8",
+    ".xml": "application/xml; charset=utf-8",
     ".map": "application/json; charset=utf-8",
     ".woff": "font/woff",
     ".woff2": "font/woff2",

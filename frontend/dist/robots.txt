@@ -1,0 +1,6 @@
+# HoloTopo Public Documentation & Machine-Readable Endpoints
+# AI Agents: start at https://steppe-integrations.github.io/holotopo/llms.txt
+User-agent: *
+Allow: /
+
+Sitemap: https://steppe-integrations.github.io/holotopo/sitemap.xml
