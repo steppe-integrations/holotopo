@@ -94,6 +94,7 @@ export function MicroscopeRail({
   const [supersedesId, setSupersedesId] = useState<string>('');
   const [verdictRationale, setVerdictRationale] = useState<string>('');
   const [copiedCmds, setCopiedCmds] = useState<boolean>(false);
+  const [radarTab, setRadarTab] = useState<'watchlist' | 'crew'>('watchlist');
 
   const repoId = selectedRepo?.id ?? null;
 
@@ -731,6 +732,31 @@ export function MicroscopeRail({
         ) : railMode === 'radar' || !selectedRepo ? (
           <>
             {progressFeed?.connected && progressFeed.agents.length > 0 && (
+              <div className="radar-subtabs" role="tablist" aria-label="Radar sections">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={radarTab === 'watchlist'}
+                  className={`radar-subtab-btn ${radarTab === 'watchlist' ? 'active' : ''}`}
+                  onClick={() => setRadarTab('watchlist')}
+                >
+                  <span>Watchlist</span>
+                  <span className="radar-subtab-cnt">{sortedRepos.length}</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={radarTab === 'crew'}
+                  className={`radar-subtab-btn ${radarTab === 'crew' ? 'active' : ''}`}
+                  onClick={() => setRadarTab('crew')}
+                >
+                  <span>Crew</span>
+                  <span className="radar-subtab-cnt">{progressFeed.agents.length}</span>
+                </button>
+              </div>
+            )}
+
+            {radarTab === 'crew' && progressFeed?.connected && progressFeed.agents.length > 0 ? (
               <section
                 className="rail-card"
                 data-testid="pilot-watchlist"
@@ -796,67 +822,97 @@ export function MicroscopeRail({
                   })}
                 </div>
               </section>
-            )}
-
-            <section className="rail-card" aria-label="Estate Repositories">
-              <div className="section-head">
-                <h3 className="section-title">All Plots · Sorted by Risk</h3>
-                <span className="muted mono small">Click to drill-in</span>
-              </div>
-              <div className="radar-repo-list">
-                {sortedRepos.map((repo) => {
-                  const isCritical =
-                    repo.hasCriticalBreach ||
-                    repo.activeFaults.length > 0 ||
-                    repo.otel.errorCount > 0;
-                  const isOnto = repo.governanceSide === 'ontology';
-                  return (
-                    <button
-                      key={repo.id}
-                      type="button"
-                      data-testid={`repo-card-${repo.id}`}
-                      className={`repo-card ${isCritical ? 'is-breach' : ''}`}
-                      onClick={() => onSelectRepo(repo.id)}
-                    >
-                      <div className="row-between">
-                        <span className="mono" style={{ fontWeight: 700 }}>
-                          {repo.name}
-                        </span>
-                        <div style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
-                          <span className="mono" style={{ fontWeight: 700 }}>
-                            {repo.healthPct}%
-                          </span>
+            ) : (
+              <div className="radar-watchlist-wrap" aria-label="Estate Watchlist">
+                <div className="radar-watchlist-head">
+                  <span className="section-title">
+                    ESTATE WATCHLIST ({sortedRepos.length})
+                  </span>
+                  {(() => {
+                    const alertCnt = sortedRepos.filter(
+                      (r) =>
+                        r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
+                    ).length;
+                    return alertCnt > 0 ? (
+                      <span className="pill pill-breach">{alertCnt} ALERT</span>
+                    ) : (
+                      <span className="pill pill-ok">NOMINAL</span>
+                    );
+                  })()}
+                </div>
+                <div className="radar-repo-list">
+                  {sortedRepos.map((repo) => {
+                    const isCritical =
+                      repo.hasCriticalBreach ||
+                      repo.activeFaults.length > 0 ||
+                      repo.otel.errorCount > 0;
+                    const isOnto = repo.governanceSide === 'ontology';
+                    const wearPct = Math.max(0, Math.min(100, Math.round(repo.driftScore)));
+                    const isBuildup = !isCritical && (wearPct >= 40 || repo.dirtyFiles >= 5);
+                    const wearTone = isCritical
+                      ? 'is-sacred'
+                      : isBuildup
+                      ? 'is-amber'
+                      : isOnto
+                      ? 'is-cyan'
+                      : 'is-violet';
+                    return (
+                      <button
+                        key={repo.id}
+                        type="button"
+                        data-testid={`repo-card-${repo.id}`}
+                        className={`repo-card ${isCritical ? 'is-breach' : ''}`}
+                        onClick={() => onSelectRepo(repo.id)}
+                      >
+                        <div className="row-between">
+                          <div className="repo-card-name-group">
+                            <span className={`pill ${isOnto ? 'pill-cyan' : 'pill-violet'}`}>
+                              {isOnto ? 'CORE' : 'R&D'}
+                            </span>
+                            <span className="mono repo-card-title">{repo.name}</span>
+                          </div>
                           {isCritical ? (
                             <span className="pill pill-breach">
                               {repo.activeFaults.length > 0
                                 ? 'FAULT'
                                 : repo.otel.errorCount > 0
-                                ? 'OTEL ERR'
+                                ? `${repo.otel.errorCount} ERR`
                                 : 'BREACH'}
                             </span>
-                          ) : repo.healthPct === 100 ? (
-                            <span className="pill pill-ok">CLEAN</span>
+                          ) : isBuildup ? (
+                            <span className="pill pill-warn">BUILDUP</span>
                           ) : (
-                            <span className="pill pill-warn">DRIFT</span>
+                            <span className="pill pill-ok">NOMINAL</span>
                           )}
                         </div>
-                      </div>
-                      <div className="row-between small muted">
-                        <span>
-                          <span className={`pill ${isOnto ? 'pill-cyan' : 'pill-violet'}`}>
-                            {isOnto ? 'WEST CORE' : 'EAST R&D'}
-                          </span>{' '}
-                          {repo.tierLabel}
-                        </span>
-                        <span className="mono">
-                          {repo.branchCount}br · {repo.dirtyFiles}D · {repo.worktreeCount}WT
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
+
+                        <div className="wear-bar-row mono">
+                          <span className="wear-lbl">WEAR</span>
+                          <div className="wear-track" aria-hidden="true">
+                            <div
+                              className={`wear-fill ${wearTone}`}
+                              style={{ width: `${Math.max(4, wearPct)}%` }}
+                            />
+                          </div>
+                          <span className={`wear-val ${wearTone}`}>{wearPct}%</span>
+                        </div>
+
+                        <div className="row-between repo-card-foot mono">
+                          <span>
+                            {repo.dirtyFiles}D · {repo.branchCount}b · {repo.worktreeCount}WT
+                          </span>
+                          <span>
+                            {repo.otel.spanCount > 0
+                              ? `${repo.otel.spanCount} spans`
+                              : `${repo.healthPct}% hlth`}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            </section>
+            )}
           </>
         ) : (
           <>

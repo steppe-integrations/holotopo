@@ -32,47 +32,7 @@ export function TimelineScrubber({
       data-testid="timeline-scrubber"
       aria-label="14-Day Historical Time Scrubber"
     >
-      <div className="timeline-top-row">
-        <div className="timeline-meta-left">
-          <span className="timeline-date-label" data-testid="timeline-date-label">
-            {currentDay
-              ? `${currentDay.dateLabel} · ${currentDay.isoDate}`
-              : 'Loading 14-day replay…'}
-          </span>
-          <span
-            className="timeline-headline"
-            data-testid="timeline-headline"
-            title={currentDay ? `${currentDay.headline} — ${currentDay.eventNote}` : ''}
-          >
-            {currentDay ? currentDay.headline : 'Fetching anonymized topology snapshots…'}
-          </span>
-        </div>
-
-        <div className="timeline-meta-right">
-          {currentDay && (
-            <span className="timeline-day-stats mono" data-testid="timeline-day-stats">
-              <span>{currentDay.healthPct}% hlth</span>
-              <span className="muted">·</span>
-              <span>{currentDay.dirtyFiles} dirty</span>
-              {(currentDay.breachCount > 0 || currentDay.activeFaultCount > 0) && (
-                <>
-                  <span className="muted">·</span>
-                  <span className="timeline-stat-sacred">
-                    {currentDay.breachCount} br
-                    {currentDay.activeFaultCount > 0 ? ` / ${currentDay.activeFaultCount} fault` : ''}
-                  </span>
-                </>
-              )}
-            </span>
-          )}
-          {loadingDay && <span className="pill pill-cyan">LOADING</span>}
-          <span className="timeline-replay-badge" data-testid="timeline-replay-badge">
-            STATIC REPLAY · {manifest?.spanDays ?? 14}-DAY DATASET
-          </span>
-        </div>
-      </div>
-
-      <div className="timeline-controls-row">
+      <div className="timeline-unified-row">
         <div className="timeline-transport" role="group" aria-label="Replay timeline playback">
           <button
             type="button"
@@ -95,7 +55,7 @@ export function TimelineScrubber({
             aria-pressed={playing}
             title={playing ? 'Pause 14-day evolution (Space)' : 'Play 14-day evolution (Space)'}
           >
-            {playing ? '⏸ Pause' : '▶ Play 14d'}
+            {playing ? '⏸ Pause' : '▶ 14d'}
           </button>
 
           <button
@@ -151,6 +111,20 @@ export function TimelineScrubber({
               </button>
             );
           })}
+        </div>
+
+        <div className="timeline-compact-meta">
+          <span className="timeline-date-label" data-testid="timeline-date-label">
+            {currentDay ? currentDay.dateLabel : '…'}
+          </span>
+          <span
+            className="timeline-headline"
+            data-testid="timeline-headline"
+            title={currentDay ? `${currentDay.isoDate} · ${currentDay.headline} — ${currentDay.eventNote}` : ''}
+          >
+            {currentDay ? currentDay.headline : 'Loading…'}
+          </span>
+          {loadingDay && <span className="pill pill-cyan">SYNC</span>}
         </div>
       </div>
     </section>

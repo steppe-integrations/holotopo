@@ -40,6 +40,8 @@ interface HoloStageProps {
   selectedRepo: RepoTelemetry | null;
   mode3am: boolean;
   theme: ThemeMode;
+  briefingActive?: boolean;
+  briefingStep?: number;
   stageHandleRef: React.MutableRefObject<HoloStageHandle | null>;
   onSetFilter: (filter: TopographyFilter) => void;
   onSetTraceSourceFilter: (src: TraceSourceFilter) => void;
@@ -48,6 +50,7 @@ interface HoloStageProps {
   onSelectRepo: (repoId: string, pileKind?: PileKind) => void;
   onReturnOverview: () => void;
   onRetryTelemetry: () => void;
+  onToggleBriefing?: () => void;
 }
 
 const FILTERS: Array<{ id: TopographyFilter; label: string }> = [
@@ -87,6 +90,8 @@ export function HoloStage({
   selectedRepo,
   mode3am,
   theme,
+  briefingActive = false,
+  briefingStep = 0,
   stageHandleRef,
   onSetFilter,
   onSetTraceSourceFilter,
@@ -95,6 +100,7 @@ export function HoloStage({
   onSelectRepo,
   onReturnOverview,
   onRetryTelemetry,
+  onToggleBriefing,
 }: HoloStageProps) {
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const hudRef = useRef<HTMLCanvasElement | null>(null);
@@ -249,6 +255,20 @@ export function HoloStage({
           </>
         )}
       </div>
+
+      {online && onToggleBriefing && (
+        <div className="stage-overlay-tr">
+          <button
+            type="button"
+            className={`stage-briefing-pill ${briefingActive ? 'is-active' : ''}`}
+            data-testid="start-briefing-btn"
+            onClick={onToggleBriefing}
+            title="Run interactive 7-step HUD walkthrough explaining terrain shapes, colors, links, temporal replay & Trace Theatre"
+          >
+            {briefingActive ? `Briefing ${briefingStep + 1}/7 · Exit` : '▶ 60s Briefing'}
+          </button>
+        </div>
+      )}
 
       {online && !traceActive && selectedRepo && (
         <div className="drill-breadcrumb" data-testid="drill-breadcrumb">

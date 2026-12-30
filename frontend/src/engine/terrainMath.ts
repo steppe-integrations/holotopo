@@ -38,15 +38,15 @@ export interface CameraTarget {
 }
 
 export const DEFAULT_CAMERA: CameraTarget = {
-  tx: 0.0,
-  ty: 0.24,
-  tz: 0.12,
-  yaw: 0.06,
-  pitch: 0.62,
-  dist: 10.9,
+  tx: 0.28,
+  ty: 0.26,
+  tz: 0.22,
+  yaw: 0.055,
+  pitch: 0.56,
+  dist: 9.45,
 };
 
-export const CAMERA_FOV_RAD = (38 * Math.PI) / 180;
+export const CAMERA_FOV_RAD = (40 * Math.PI) / 180;
 
 const OCT_COS = new Float32Array(8);
 const OCT_SIN = new Float32Array(8);

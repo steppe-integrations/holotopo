@@ -139,3 +139,22 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run test:cli`: **7 / 7 PASS**
   - `npm run test:e2e`: **19 / 19 PASS** (including new B&W `/handbook`, `/otel`, `/ontology`, stepper, deep-links, and raw `llms.txt` / `.md` E2E test)
   - `scripts/audit_zero_leak.py`: **PASS (`0` leaks)** across `135` text files, `37` media files, git history, `229` sibling workspace dirs, and external private denylist
+
+
+---
+
+## 6. HoloTopo v1.4 — Full-Bleed Topography Framing, Bottom Pulse Line Graph & Visual Radar Default (`42 / 42` Automated + Media Refresh)
+
+- **3D Topography & Stage Ergonomics (`1107x695` canvas at `1440x900`, `+28%` viewport area, `0px` topbar overflow):**
+  - Tighter, lower dramatic camera framing (`dist: 9.45`, `pitch: 0.56`, `FOV: 40°`), higher-resolution mesh (`112×78`), broad elevation-coupled Gaussian shoulders (`sigma` `0.66–0.88`), soft-knee ridge sculpting, directional valley color wash, outer parcel perimeter frames, and translucent stepped glass plinths.
+- **Bottom Pulse Waveform Line Graph (`PulseWaveform.tsx` + fused 26px 14-day scrubber):**
+  - Fritsch-Carlson monotone cubic Hermite spline (`Churn`/`Commits` emerald + `OTel` dashed cyan), clickable emerald milestone diamonds, tall Sacred Red (`#e5484d`) vertical fault/breach needles, diagonal-hatched future horizon gutter, and live hover-to-scrub readout.
+- **De-cluttered Chrome & Visual Radar Default:**
+  - Right rail (`332px`) defaults to visual `FLOW & ANOMALY RADAR` with horizontal `WEAR` gradient meters and `Watchlist`/`Crew` sub-tabs; idle status strip eliminated and `▶ 60s Briefing` anchored cleanly in the top-right stage corner.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build` (`tsc --noEmit && vite build`): **PASS** (`0` TS errors, `60` modules)
+  - `npm run test:backend`: **16 / 16 PASS**
+  - `npm run test:cli`: **7 / 7 PASS**
+  - `npm run test:e2e`: **19 / 19 PASS** (including Pulse waveform, Sacred Red fault spikes, `>=980x620` canvas sizing, and default Radar assertions)
+  - `scripts/capture_media.mjs`: **PASS** — refreshed `docs/media/holotopo-hero.gif`, `docs/media/social-preview-1200x630.png`, and all 7 `frontend/public/media/feat-*.webm`/`.png` clips with v1.4 visuals
+  - `scripts/audit_zero_leak.py`: **PASS (`0` leaks)** across `144` text files, `37` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist

@@ -1,7 +1,10 @@
 import { useState } from 'react';
-import type { HudState, RiverDetent, RiverTab } from '../../types';
+import type { DemoTimelineManifest, HudState, RiverDetent, RiverTab } from '../../types';
 import { formatSpeed } from '../../utils/traceTheatre';
 import type { TracePlaybackSpeed, TraceTheatreHop } from '../../utils/traceTheatre';
+import { PulseWaveform } from './PulseWaveform';
+import type { PulseScrubReadout } from './PulseWaveform';
+import { TimelineScrubber } from './TimelineScrubber';
 import { TraceDeck } from './TraceDeck';
 import { TripartiteFlow, WorkstreamsPanel } from './TripartiteFlow';
 
@@ -16,6 +19,15 @@ interface ActivityRiverProps {
   traceStepIndex: number;
   tracePaused: boolean;
   traceSpeed: TracePlaybackSpeed;
+  showScrubber?: boolean;
+  demoManifest?: DemoTimelineManifest | null;
+  demoDayIndex?: number;
+  timelinePlaying?: boolean;
+  loadingDemoDay?: boolean;
+  onSelectDay?: (dayIndex: number) => void;
+  onPrevDay?: () => void;
+  onNextDay?: () => void;
+  onToggleTimelinePlay?: () => void;
   onSetTab: (tab: RiverTab) => void;
   onSetDetent: (detent: RiverDetent) => void;
   onFocusRepo: (repoId: string, focusRuleId?: string) => void;
@@ -23,12 +35,12 @@ interface ActivityRiverProps {
 }
 
 const ALL_TABS: Array<{ id: RiverTab; label: string; moduleKey?: string }> = [
-  { id: 'river', label: 'River' },
-  { id: 'flow', label: 'Crew & Flow', moduleKey: 'crew-progress-flow' },
-  { id: 'workstreams', label: 'Workstreams', moduleKey: 'crew-progress-flow' },
-  { id: 'otel', label: 'OTel Traces', moduleKey: 'trace-theatre-otel' },
-  { id: 'snapshots', label: 'Snapshots' },
-  { id: 'ontology', label: 'Ontology' },
+  { id: 'river', label: '• Pulse' },
+  { id: 'flow', label: 'Crew', moduleKey: 'crew-progress-flow' },
+  { id: 'workstreams', label: 'Flow', moduleKey: 'crew-progress-flow' },
+  { id: 'otel', label: 'OTel', moduleKey: 'trace-theatre-otel' },
+  { id: 'snapshots', label: 'Snaps' },
+  { id: 'ontology', label: 'Ont' },
   { id: 'laps', label: 'Laps' },
 ];
 
@@ -56,18 +68,38 @@ export function ActivityRiver({
   traceStepIndex,
   tracePaused,
   traceSpeed,
+  showScrubber = false,
+  demoManifest = null,
+  demoDayIndex = 13,
+  timelinePlaying = false,
+  loadingDemoDay = false,
+  onSelectDay,
+  onPrevDay,
+  onNextDay,
+  onToggleTimelinePlay,
   onSetTab,
   onSetDetent,
   onFocusRepo,
   onInspectFromTrace,
 }: ActivityRiverProps) {
   const [copiedOtlp, setCopiedOtlp] = useState<boolean>(false);
+  const [scrubReadout, setScrubReadout] = useState<PulseScrubReadout | null>(null);
 
   const snapshots = state?.snapshots ?? [];
   const gitTraceHops = state?.traceHops ?? [];
   const otel = state?.otel ?? null;
   const pf = state?.progressFeed ?? null;
   const modules = state?.modules;
+  const activeFaultCount = state
+    ? state.repos.filter(
+        (r) => r.activeFaults.length > 0 || r.hasCriticalBreach || r.otel.errorCount > 0
+      ).length
+    : 0;
+  const milestoneCount = demoManifest
+    ? demoManifest.days.filter((d) =>
+        /snapshot|baseline|resolved|lap\s*\d|checkpoint|verdict/i.test(d.headline)
+      ).length
+    : gitTraceHops.filter((h) => h.isMilestone).length;
 
   const visibleTabs = ALL_TABS.filter((tab) => !tab.moduleKey || modules?.[tab.moduleKey] !== false);
 
@@ -366,6 +398,38 @@ export function ActivityRiver({
           )}
         </div>
 
+        {!traceActive && activeTab === 'river' && online && state && (
+          <div className="river-pulse-legend mono" aria-hidden="true">
+            {scrubReadout ? (
+              <span className={`pulse-legend-scrub ${scrubReadout.isFault ? 'is-sacred' : ''}`}>
+                <strong>{scrubReadout.label}</strong> · {scrubReadout.detail}
+              </span>
+            ) : (
+              <>
+                <span className="pulse-leg-item">
+                  <i className="pulse-swatch is-emerald" />
+                  {demoManifest ? `${state.topography.totalDirtyFiles}D` : `${gitTraceHops.length}c`}
+                </span>
+                <span className="pulse-leg-item">
+                  <i className="pulse-swatch is-cyan-dash" />
+                  {otel?.totalSpans ?? 0} otel
+                </span>
+                <span className="pulse-leg-item">
+                  <i className="pulse-swatch is-diamond" />
+                  {milestoneCount} ms
+                </span>
+                {activeFaultCount > 0 && (
+                  <span className="pulse-leg-item is-sacred">
+                    <i className="pulse-swatch is-sacred" />
+                    {activeFaultCount}!
+                  </span>
+                )}
+                <span className="pulse-scrub-hint">hover to scrub</span>
+              </>
+            )}
+          </div>
+        )}
+
         <div className="river-tabs" role="group" aria-label="Dock height">
           {DETENTS.map((d) => (
             <button
@@ -388,119 +452,24 @@ export function ActivityRiver({
           onInspectRepo={onInspectFromTrace}
         />
       ) : (
-        <div className="river-body">
-          {!online || !state ? (
-            <div className="muted mono small">
-              Activity River awaiting telemetry — unverified history shown honestly as ctx ?.
-            </div>
-          ) : activeTab === 'river' ? (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-              {gitTraceHops.length > 0 && detent !== 'compact' && (
-                <svg
-                  data-testid="river-timeline-svg"
-                  viewBox="0 0 820 34"
-                  width="100%"
-                  height="34"
-                  role="img"
-                  aria-label="Chronological commit and milestone activity river"
-                >
-                  <line x1="12" y1="17" x2="808" y2="17" stroke="var(--line-1)" strokeWidth="1.5" />
-                  {gitTraceHops.slice(0, 24).map((hop, idx, arr) => {
-                    const x =
-                      arr.length === 1
-                        ? 410
-                        : 20 + (idx * 780) / Math.max(1, arr.length - 1);
-                    const isFault = hop.severity === 'critical' || hop.kind === 'fault';
-                    const fill = isFault
-                      ? '#e5484d'
-                      : hop.isMilestone
-                      ? '#34a87e'
-                      : '#38a3c7';
-                    return (
-                      <g
-                        key={hop.id}
-                        style={{ cursor: 'pointer' }}
-                        onClick={() => onFocusRepo(hop.repoId)}
-                      >
-                        {hop.isMilestone ? (
-                          <polygon
-                            points={`${x},9 ${x + 7},17 ${x},25 ${x - 7},17`}
-                            fill={fill}
-                            stroke="var(--bg-1)"
-                            strokeWidth="1.2"
-                          >
-                            <title>{`${hop.repoId}: ${hop.label}`}</title>
-                          </polygon>
-                        ) : (
-                          <circle
-                            cx={x}
-                            cy={17}
-                            r="4.2"
-                            fill={fill}
-                            stroke="var(--bg-1)"
-                            strokeWidth="1.2"
-                          >
-                            <title>{`${hop.repoId}: ${hop.label}`}</title>
-                          </circle>
-                        )}
-                      </g>
-                    );
-                  })}
-                </svg>
-              )}
-              <div className="river-events">
-                {gitTraceHops.length === 0 ? (
-                  <span className="muted small">
-                    No recent commit hops recorded yet (awaiting chronological trace stream).
-                  </span>
-                ) : (
-                  [...gitTraceHops]
-                    .reverse()
-                    .slice(0, detent === 'compact' ? 6 : 18)
-                    .map((hop) => {
-                      const isSel = hop.repoId === selectedRepoId;
-                      const isFault = hop.severity === 'critical' || hop.kind === 'fault';
-                      return (
-                        <button
-                          key={hop.id}
-                          type="button"
-                          className={`river-event-chip ${isSel ? 'is-selected-repo' : ''}`}
-                          onClick={() => onFocusRepo(hop.repoId)}
-                          title={`${hop.timestamp} · ${hop.repoId} · ${hop.label}`}
-                        >
-                          <span
-                            className={`dot ${
-                              isFault
-                                ? 'dot-sacred'
-                                : hop.isMilestone
-                                ? 'dot-emerald'
-                                : 'dot-cyan'
-                            }`}
-                            style={{ flexShrink: 0 }}
-                          />
-                          <span
-                            className="mono"
-                            style={{ fontWeight: 700, whiteSpace: 'nowrap', flexShrink: 0 }}
-                          >
-                            {hop.repoId}
-                          </span>
-                          <span
-                            className="muted"
-                            style={{
-                              overflow: 'hidden',
-                              textOverflow: 'ellipsis',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {hop.label}
-                          </span>
-                        </button>
-                      );
-                    })
-                )}
+        <>
+          <div className={`river-body ${activeTab === 'river' ? 'is-pulse-body' : ''}`}>
+            {!online || !state ? (
+              <div className="muted mono small" style={{ padding: '8px 12px' }}>
+                Activity River awaiting telemetry — unverified history shown honestly as ctx ?.
               </div>
-            </div>
-          ) : activeTab === 'flow' ? (
+            ) : activeTab === 'river' ? (
+              <PulseWaveform
+                state={state}
+                demoManifest={showScrubber ? demoManifest : null}
+                demoDayIndex={demoDayIndex}
+                detent={detent}
+                selectedRepoId={selectedRepoId}
+                onSelectDay={onSelectDay}
+                onFocusRepo={(id) => onFocusRepo(id)}
+                onScrubChange={setScrubReadout}
+              />
+            ) : activeTab === 'flow' ? (
             <TripartiteFlow
               progressFeed={pf}
               online={online}
@@ -617,7 +586,21 @@ export function ActivityRiver({
               })}
             </div>
           )}
-        </div>
+          </div>
+
+          {showScrubber && onSelectDay && onPrevDay && onNextDay && onToggleTimelinePlay && (
+            <TimelineScrubber
+              manifest={demoManifest}
+              dayIndex={demoDayIndex}
+              playing={timelinePlaying}
+              loadingDay={loadingDemoDay}
+              onSelectDay={onSelectDay}
+              onPrevDay={onPrevDay}
+              onNextDay={onNextDay}
+              onTogglePlay={onToggleTimelinePlay}
+            />
+          )}
+        </>
       )}
     </section>
   );

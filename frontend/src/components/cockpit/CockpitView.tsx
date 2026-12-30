@@ -49,7 +49,6 @@ import { BRIEFING_BEATS, GuidedBriefingOverlay } from './GuidedBriefingOverlay';
 import { HoloStage } from './HoloStage';
 import type { HoloStageHandle } from './HoloStage';
 import { MicroscopeRail } from './MicroscopeRail';
-import { TimelineScrubber } from './TimelineScrubber';
 import { TopBar } from './TopBar';
 import { TracePlaylistRail } from './TracePlaylistRail';
 
@@ -172,7 +171,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [riverDetent, setRiverDetent] = useState<RiverDetent>('std');
 
   const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
-  const [railMode, setRailMode] = useState<'radar' | 'microscope'>('microscope');
+  const [railMode, setRailMode] = useState<'radar' | 'microscope'>('radar');
   const [focusedPile, setFocusedPile] = useState<PileKind | null>(null);
   const [focusedRuleId, setFocusedRuleId] = useState<string | null>(null);
   const [quarantineDiff, setQuarantineDiff] = useState<QuarantineDiffExport | null>(null);
@@ -887,9 +886,19 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
     trackClarityEvent('briefing:closed');
   }, []);
 
+  const showStatusStrip = Boolean(
+    !obsMode &&
+      (sharedUrlNotice ||
+        !online ||
+        (isStaticDemo && is3am) ||
+        receipt !== null ||
+        is3am ||
+        (!isStaticDemo && readOnlyExternal))
+  );
+
   return (
     <div
-      className="cockpit-shell"
+      className={`cockpit-shell ${showStatusStrip ? 'has-status-strip' : ''}`}
       data-surface="cockpit"
       data-theme={theme}
       data-mode={effectiveMode}
@@ -926,101 +935,82 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         onCancelReset={() => setConfirmReset(false)}
       />
 
-      <div className="status-strip">
-        {sharedUrlNotice ? (
-          <div className="demo-info-banner" data-testid="share-url-banner" role="status">
-            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <span className="demo-info-pill">LINK COPIED</span>
-              <span>
-                Paste into X, Discord, or Slack: <code>{sharedUrlNotice}</code>
-              </span>
-            </div>
-            <button type="button" className="ctrl-btn" onClick={() => setSharedUrlNotice(null)}>
-              ×
-            </button>
-          </div>
-        ) : !online ? (
-          <div className="offline-banner" data-testid="offline-banner" role="status">
-            <div>
-              <span className="offline-pill">OFFLINE / STALE</span>
-              <span>
-                {offlineReason ??
-                  'Telemetry unreachable. Unverified metrics are shown honestly as ctx ?.'}
-              </span>
-            </div>
-            <button type="button" className="ctrl-btn" onClick={() => void refreshState()}>
-              Retry
-            </button>
-          </div>
-        ) : isStaticDemo && is3am ? (
-          <div className="demo-lock-banner" data-testid="demo-lock-banner" role="status">
-            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              <span className="receipt-status is-refused">3 AM LOCK</span>
-              <span>{DEMO_LOCK_BANNER}</span>
-            </div>
-            <button
-              type="button"
-              className="ctrl-btn"
-              onClick={() => setLocalMode('observe')}
-            >
-              Exit 3 AM
-            </button>
-          </div>
-        ) : (
-          <div className="receipt-bar" data-testid="action-receipt" role="status">
-            {receipt ? (
-              <>
-                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  <span className={`receipt-status is-${receipt.status}`}>{receipt.status}</span>
-                  <span className="mono">{receipt.action}</span>
-                  {receipt.intentId != null && (
-                    <span className="muted mono"> · intent #{String(receipt.intentId)}</span>
-                  )}
-                  <span> — {receipt.summary}</span>
-                </div>
-                <button type="button" className="ctrl-btn" onClick={() => setReceipt(null)}>
-                  Clear
-                </button>
-              </>
-            ) : (
-              <div
-                className="muted small"
-                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-              >
-                <span className="receipt-status is-idle">
-                  {is3am
-                    ? '3am lock'
-                    : isStaticDemo
-                    ? 'static replay'
-                    : readOnlyExternal
-                    ? 'read-only tier a'
-                    : 'observe'}
-                </span>
+      {showStatusStrip && (
+        <div className="status-strip">
+          {sharedUrlNotice ? (
+            <div className="demo-info-banner" data-testid="share-url-banner" role="status">
+              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="demo-info-pill">LINK COPIED</span>
                 <span>
-                  {is3am
-                    ? 'Mutations locked in 3 AM posture (HTTP 423 enforced; passive OTLP ingest active).'
-                    : isStaticDemo
-                    ? `${demoManifest?.estateName ?? 'Northwind Mesh'} · Anonymized 14-day statistical topology replay — zero backend API requests.`
-                    : readOnlyExternal
-                    ? 'External workspace mounted read-only (Tier A) — direct writes return HTTP 403; use Tier-B Quarantine to test fixes.'
-                    : 'Read-only Observe topography active — native OTLP POST /v1/traces ready.'}
+                  Paste into X, Discord, or Slack: <code>{sharedUrlNotice}</code>
                 </span>
               </div>
-            )}
-            {!receipt && !obsMode ? (
+              <button type="button" className="ctrl-btn" onClick={() => setSharedUrlNotice(null)}>
+                ×
+              </button>
+            </div>
+          ) : !online ? (
+            <div className="offline-banner" data-testid="offline-banner" role="status">
+              <div>
+                <span className="offline-pill">OFFLINE / STALE</span>
+                <span>
+                  {offlineReason ??
+                    'Telemetry unreachable. Unverified metrics are shown honestly as ctx ?.'}
+                </span>
+              </div>
+              <button type="button" className="ctrl-btn" onClick={() => void refreshState()}>
+                Retry
+              </button>
+            </div>
+          ) : isStaticDemo && is3am ? (
+            <div className="demo-lock-banner" data-testid="demo-lock-banner" role="status">
+              <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                <span className="receipt-status is-refused">3 AM LOCK</span>
+                <span>{DEMO_LOCK_BANNER}</span>
+              </div>
               <button
                 type="button"
-                className={`ctrl-btn ${briefingActive ? 'is-primary' : ''}`}
-                data-testid="start-briefing-btn"
-                onClick={briefingActive ? handleCloseBriefing : handleStartBriefing}
-                title="Run interactive 7-step HUD walkthrough explaining terrain shapes, colors, links, temporal replay & Trace Theatre"
+                className="ctrl-btn"
+                onClick={() => setLocalMode('observe')}
               >
-                {briefingActive ? `Briefing ${briefingStep + 1}/7 · Exit` : '▶ 60s HUD Briefing'}
+                Exit 3 AM
               </button>
-            ) : null}
-          </div>
-        )}
-      </div>
+            </div>
+          ) : (
+            <div className="receipt-bar" data-testid="action-receipt" role="status">
+              {receipt ? (
+                <>
+                  <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span className={`receipt-status is-${receipt.status}`}>{receipt.status}</span>
+                    <span className="mono">{receipt.action}</span>
+                    {receipt.intentId != null && (
+                      <span className="muted mono"> · intent #{String(receipt.intentId)}</span>
+                    )}
+                    <span> — {receipt.summary}</span>
+                  </div>
+                  <button type="button" className="ctrl-btn" onClick={() => setReceipt(null)}>
+                    Clear
+                  </button>
+                </>
+              ) : (
+                <div
+                  className="muted small"
+                  style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                >
+                  <span className="receipt-status is-idle">
+                    {is3am ? '3am lock' : 'read-only tier a'}
+                  </span>
+                  <span>
+                    {is3am
+                      ? 'Mutations locked in 3 AM posture (HTTP 423 enforced; passive OTLP ingest active).'
+                      : 'External workspace mounted read-only (Tier A) — direct writes return HTTP 403; use Tier-B Quarantine to test fixes.'}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      )}
 
       <GuidedBriefingOverlay
         active={briefingActive && !obsMode && online}
@@ -1032,7 +1022,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
 
       <main className="cockpit-grid">
         <section
-          className={`instrument-column ${showScrubber ? 'has-scrubber' : ''}`}
+          className="instrument-column"
           data-detent={riverDetent}
         >
           <HoloStage
@@ -1052,6 +1042,8 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             selectedRepo={railMode === 'microscope' ? selectedRepo : null}
             mode3am={is3am}
             theme={theme}
+            briefingActive={briefingActive}
+            briefingStep={briefingStep}
             stageHandleRef={stageHandleRef}
             onSetFilter={setFilterMode}
             onSetTraceSourceFilter={handleSetTraceSourceFilter}
@@ -1060,20 +1052,8 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             onSelectRepo={handleSelectRepo}
             onReturnOverview={handleReturnOverview}
             onRetryTelemetry={() => void refreshState()}
+            onToggleBriefing={briefingActive ? handleCloseBriefing : handleStartBriefing}
           />
-
-          {showScrubber && (
-            <TimelineScrubber
-              manifest={demoManifest}
-              dayIndex={demoDayIndex}
-              playing={timelinePlaying}
-              loadingDay={loadingDemoDay}
-              onSelectDay={handleSelectDay}
-              onPrevDay={handlePrevDay}
-              onNextDay={handleNextDay}
-              onTogglePlay={handleToggleTimelinePlay}
-            />
-          )}
 
           <ActivityRiver
             state={state}
@@ -1086,6 +1066,15 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             traceStepIndex={traceStepIndex}
             tracePaused={tracePaused}
             traceSpeed={traceSpeed}
+            showScrubber={showScrubber}
+            demoManifest={demoManifest}
+            demoDayIndex={demoDayIndex}
+            timelinePlaying={timelinePlaying}
+            loadingDemoDay={loadingDemoDay}
+            onSelectDay={handleSelectDay}
+            onPrevDay={handlePrevDay}
+            onNextDay={handleNextDay}
+            onToggleTimelinePlay={handleToggleTimelinePlay}
             onSetTab={setRiverTab}
             onSetDetent={setRiverDetent}
             onFocusRepo={handleFocusRepoFromRiver}

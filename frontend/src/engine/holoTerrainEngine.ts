@@ -513,7 +513,13 @@ export class HoloTerrainEngine {
       seen.add(repo.id);
       const isOnto = repo.governanceSide === 'ontology';
       const cluster = getClusterPalette(repo.resourceCluster, isOnto);
-      const targetH = clamp(repo.elevation, 0.22, 1.95);
+      const rawElev = clamp(repo.elevation, 0.22, 1.95);
+      // Soft-knee ridge sculpting: give healthy repos clean terraced relief (0.30+)
+      // while shaping high-drift summits into broad monumental massifs (~1.52) instead of steep cones
+      const targetH =
+        rawElev <= 1.05
+          ? 0.30 + (rawElev - 0.22) * 0.85
+          : 1.01 + (rawElev - 1.05) * 0.56;
 
       let targetFilter: number;
       if (tt.active && activeRepos.size > 0) {
@@ -532,7 +538,9 @@ export class HoloTerrainEngine {
       const targetEntropy01 = clamp(repo.entropyScore, 0, 1);
       const ontology01 = isOnto ? 1.0 : 0.0;
       const practice01 = clamp(repo.ontologyScore, 0, 1);
-      const sigma = repos.length <= 6 ? 0.72 : repos.length <= 14 ? 0.56 : 0.48;
+      // Broad elevation-coupled Gaussian shoulders so adjacent repos form connected ranges
+      const baseSigma = repos.length <= 6 ? 0.84 : repos.length <= 18 ? 0.66 : 0.54;
+      const sigma = baseSigma + clamp((targetH - 0.30) / 1.25, 0, 1) * 0.22;
       const isHighlightedPeak = tt.active
         ? curr?.repoId === repo.id
         : repo.id === data.selectedRepoId;
@@ -595,12 +603,12 @@ export class HoloTerrainEngine {
     this.closeUpRepoId = closeUp ? repoId : null;
     const surfaceY = evalSurfaceHeight(peak.x, peak.z, this.peakList);
     this.camTarget = {
-      tx: peak.x * 0.88,
-      ty: surfaceY * 0.58 + 0.16,
-      tz: peak.z * 0.88,
-      yaw: peak.x < 0 ? -0.18 : 0.18,
-      pitch: closeUp ? 0.5 : 0.58,
-      dist: closeUp ? 4.2 : 6.4,
+      tx: peak.x * 0.86,
+      ty: surfaceY * 0.56 + 0.16,
+      tz: peak.z * 0.86,
+      yaw: peak.x < 0 ? -0.16 : 0.16,
+      pitch: closeUp ? 0.46 : 0.52,
+      dist: closeUp ? 3.8 : 5.5,
     };
   }
 
@@ -822,14 +830,14 @@ export class HoloTerrainEngine {
           const focusZ = pPrev && pPrev !== pCurr ? pPrev.z * 0.4 + pCurr.z * 0.6 : pCurr.z;
           const span =
             pPrev && pPrev !== pCurr ? Math.hypot(pCurr.x - pPrev.x, pCurr.z - pPrev.z) : 0;
-          const followDist = clamp(7.8 + span * 0.42, 7.6, 10.6);
+          const followDist = clamp(6.8 + span * 0.36, 6.4, 9.2);
           const followYaw = clamp(focusX * 0.035, -0.22, 0.22);
           const soft = clamp(dt * 2.7, 0.025, 0.08);
           this.camTarget.tx = stepLerp(this.camTarget.tx, clamp(focusX * 0.55, -2.4, 2.4), soft);
-          this.camTarget.ty = stepLerp(this.camTarget.ty, 0.34, soft);
+          this.camTarget.ty = stepLerp(this.camTarget.ty, 0.32, soft);
           this.camTarget.tz = stepLerp(this.camTarget.tz, clamp(focusZ * 0.55, -1.6, 1.6), soft);
           this.camTarget.yaw = stepLerp(this.camTarget.yaw, followYaw, soft);
-          this.camTarget.pitch = stepLerp(this.camTarget.pitch, 0.60, soft);
+          this.camTarget.pitch = stepLerp(this.camTarget.pitch, 0.54, soft);
           this.camTarget.dist = stepLerp(this.camTarget.dist, followDist, soft);
         }
       }
@@ -1550,34 +1558,100 @@ export class HoloTerrainEngine {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      const plinthW = 0.62 + (isOnto ? 0.08 : 0.0);
-      const plinthD = 0.50 + (isOnto ? 0.06 : 0.0);
-      const baseH = 0.065;
-      const capH = 0.045 + repo.ontologyScore * 0.045;
+      const plinthW = 0.72 + (isOnto ? 0.07 : 0.0);
+      const plinthD = 0.58 + (isOnto ? 0.05 : 0.0);
+      const baseH = 0.075;
+      const capH = 0.048 + repo.ontologyScore * 0.045;
+      const cluster = getClusterPalette(repo.resourceCluster, isOnto);
+      const [cr, cg, cb] = cluster.rgb.map((v) => Math.round(v * 255));
+      const isBuildup = !isSacred && (repo.dirtyFiles >= 5 || repo.branchCount > 3);
+
+      // Architectural outer parcel footprint polygon conformed to terrain slope
+      {
+        const hx = plinthW * 0.64;
+        const hz = plinthD * 0.64;
+        const corners: Array<[number, number]> = [
+          [p.x - hx, p.z - hz],
+          [p.x + hx, p.z - hz],
+          [p.x + hx, p.z + hz],
+          [p.x - hx, p.z + hz],
+        ];
+        const parcelPts: Array<{ sx: number; sy: number }> = [];
+        for (const [cx, cz] of corners) {
+          const cy = evalSurfaceHeight(cx, cz, this.peakList) + 0.012;
+          const sp = projectToScreen(cx, cy, cz, this.viewProjMat, W, H);
+          if (sp && sp.visible) parcelPts.push(sp);
+        }
+        if (parcelPts.length === 4) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.moveTo(parcelPts[0].sx, parcelPts[0].sy);
+          for (let ci = 1; ci < 4; ci++) ctx.lineTo(parcelPts[ci].sx, parcelPts[ci].sy);
+          ctx.closePath();
+          ctx.fillStyle = isSacred
+            ? 'rgba(229, 72, 77, 0.09)'
+            : drapeMode === 'similarity'
+            ? `rgba(${cr}, ${cg}, ${cb}, 0.11)`
+            : isOnto
+            ? 'rgba(56, 163, 199, 0.07)'
+            : 'rgba(129, 104, 184, 0.07)';
+          ctx.fill();
+          ctx.strokeStyle = isSacred
+            ? 'rgba(229, 72, 77, 0.85)'
+            : isSelected
+            ? 'rgba(56, 189, 248, 0.92)'
+            : isHovered
+            ? 'rgba(148, 210, 232, 0.82)'
+            : isBuildup
+            ? 'rgba(217, 155, 56, 0.65)'
+            : isOnto
+            ? 'rgba(56, 163, 199, 0.48)'
+            : 'rgba(148, 126, 204, 0.48)';
+          ctx.lineWidth = isSelected || isSacred ? 1.5 : 1.0;
+          if (!isOnto && !isSacred) ctx.setLineDash([4, 3]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        }
+      }
 
       const plinthTop = isSacred
-        ? '#2d1519'
+        ? 'rgba(54, 21, 27, 0.72)'
+        : drapeMode === 'similarity'
+        ? `rgba(${cr}, ${cg}, ${cb}, 0.34)`
+        : isBuildup
+        ? 'rgba(82, 56, 22, 0.60)'
         : isSelected
-        ? '#173245'
+        ? 'rgba(23, 56, 78, 0.68)'
         : isOnto
-        ? '#132436'
-        : '#1e1931';
-      const plinthSideA = isOnto ? '#0c1824' : '#141122';
-      const plinthSideB = isOnto ? '#09121c' : '#100d1b';
+        ? 'rgba(18, 44, 62, 0.58)'
+        : 'rgba(34, 28, 58, 0.56)';
+      const plinthSideA = isSacred
+        ? 'rgba(34, 13, 17, 0.86)'
+        : isOnto
+        ? 'rgba(12, 29, 44, 0.80)'
+        : 'rgba(22, 18, 40, 0.78)';
+      const plinthSideB = isSacred
+        ? 'rgba(24, 9, 12, 0.90)'
+        : isOnto
+        ? 'rgba(8, 20, 32, 0.86)'
+        : 'rgba(15, 12, 28, 0.84)';
       const plinthStroke = isSacred
-        ? '#e5484d'
+        ? 'rgba(229, 72, 77, 0.90)'
         : isSelected
-        ? '#38a3c7'
+        ? 'rgba(56, 189, 248, 0.92)'
         : isHovered
-        ? '#67bdd9'
+        ? 'rgba(125, 211, 252, 0.80)'
+        : isBuildup
+        ? 'rgba(228, 177, 101, 0.66)'
         : isOnto
-        ? 'rgba(56, 163, 199, 0.45)'
-        : 'rgba(129, 104, 184, 0.45)';
+        ? 'rgba(68, 178, 212, 0.56)'
+        : 'rgba(152, 132, 210, 0.56)';
 
       const baseBox = drawProjectedBox3D(
         ctx,
         p.x,
-        surfY - 0.02,
+        surfY - 0.024,
         p.z,
         plinthW,
         baseH,
@@ -1591,17 +1665,17 @@ export class HoloTerrainEngine {
           sideA: plinthSideA,
           sideB: plinthSideB,
           stroke: plinthStroke,
-          lineWidth: isSelected ? 1.4 : 0.9,
+          lineWidth: isSelected ? 1.4 : 0.95,
         }
       );
       const capBox = drawProjectedBox3D(
         ctx,
         p.x,
-        surfY - 0.02 + baseH,
+        surfY - 0.024 + baseH,
         p.z,
-        plinthW * 0.84,
+        plinthW * 0.85,
         capH,
-        plinthD * 0.84,
+        plinthD * 0.85,
         this.camEye,
         this.viewProjMat,
         W,
@@ -1611,12 +1685,12 @@ export class HoloTerrainEngine {
           sideA: plinthSideA,
           sideB: plinthSideB,
           stroke: plinthStroke,
-          lineWidth: isSelected ? 1.3 : 0.8,
+          lineWidth: isSelected ? 1.3 : 0.85,
         }
       );
 
       let plotRect: ScreenRect | null = mergeRect(baseBox?.rect ?? null, capBox?.rect ?? null);
-      const deckY = surfY - 0.02 + baseH + capH;
+      const deckY = surfY - 0.024 + baseH + capH;
 
       // Pile 1: Worktrees / Branches
       const wtStacks = clamp(
@@ -1632,12 +1706,12 @@ export class HoloTerrainEngine {
           const isTopBreach = branchBreach && s === wtStacks - 1;
           const b = drawProjectedBox3D(
             ctx,
-            p.x - 0.16,
+            p.x - 0.21,
             deckY + s * 0.075,
-            p.z - 0.11,
-            0.14,
+            p.z - 0.14,
+            0.15,
             0.068,
-            0.12,
+            0.13,
             this.camEye,
             this.viewProjMat,
             W,
@@ -1686,12 +1760,12 @@ export class HoloTerrainEngine {
         for (let s = 0; s < dirtyStacks; s++) {
           const b = drawProjectedBox3D(
             ctx,
-            p.x - 0.16,
+            p.x - 0.21,
             deckY + s * 0.06,
-            p.z + 0.11,
-            0.15,
+            p.z + 0.14,
+            0.16,
             0.052,
-            0.13,
+            0.14,
             this.camEye,
             this.viewProjMat,
             W,
@@ -1735,12 +1809,12 @@ export class HoloTerrainEngine {
         for (let s = 0; s < driftStacks; s++) {
           const d = drawProjectedDisc3D(
             ctx,
-            p.x + 0.16,
+            p.x + 0.20,
             deckY + s * 0.06,
-            p.z - 0.11,
-            0.08,
-            0.052,
-            0.08,
+            p.z - 0.14,
+            0.088,
+            0.054,
+            0.088,
             this.camEye,
             this.viewProjMat,
             W,
@@ -1780,12 +1854,12 @@ export class HoloTerrainEngine {
       );
       const pinBox = drawProjectedBox3D(
         ctx,
-        p.x + 0.16,
+        p.x + 0.20,
         deckY,
-        p.z + 0.11,
-        0.075,
+        p.z + 0.14,
+        0.082,
         milestoneH,
-        0.075,
+        0.082,
         this.camEye,
         this.viewProjMat,
         W,
@@ -1821,8 +1895,8 @@ export class HoloTerrainEngine {
 
         for (let idx = 0; idx < visibleCrew.length; idx++) {
           const ag = visibleCrew[idx];
-          const px = p.x + 0.30 + (idx >= 2 ? 0.08 : 0.0);
-          const pz = p.z - 0.08 + (idx % 2) * 0.17;
+          const px = p.x + 0.35 + (idx >= 2 ? 0.09 : 0.0);
+          const pz = p.z - 0.09 + (idx % 2) * 0.18;
           const colors =
             ag.status === 'active'
               ? {
@@ -1966,53 +2040,57 @@ export class HoloTerrainEngine {
       ctx.save();
       ctx.globalAlpha = alpha;
 
-      const anchor = projectToScreen(p.x, deckY + 0.34, p.z, this.viewProjMat, W, H);
+      const anchor = projectToScreen(p.x, deckY + 0.28, p.z, this.viewProjMat, W, H);
       if (anchor) {
         const cluster = getClusterPalette(repo.resourceCluster, isOnto);
-        let badgeText = `${repo.healthPct}%`;
-        let badgeFg = repo.healthPct === 100 ? '#5dc49c' : '#9bb0cb';
+        let badgeText = cluster.short;
+        let badgeFg = cluster.accent;
         let badgeBg = 'rgba(20, 30, 46, 0.85)';
         if (repo.activeFaults.length > 0) {
           badgeText = 'FAULT';
           badgeFg = '#f28b8e';
-          badgeBg = 'rgba(229, 72, 77, 0.24)';
+          badgeBg = 'rgba(229, 72, 77, 0.26)';
         } else if (repo.otel.errorCount > 0) {
           badgeText = `${repo.otel.errorCount} ERR`;
           badgeFg = '#f28b8e';
-          badgeBg = 'rgba(229, 72, 77, 0.24)';
+          badgeBg = 'rgba(229, 72, 77, 0.26)';
         } else if (repo.hasCriticalBreach) {
           badgeText = 'BREACH';
           badgeFg = '#f28b8e';
-          badgeBg = 'rgba(229, 72, 77, 0.22)';
-        } else if (drapeMode === 'similarity') {
-          badgeText = cluster.short;
-          badgeFg = cluster.accent;
-          badgeBg = 'rgba(20, 30, 46, 0.85)';
+          badgeBg = 'rgba(229, 72, 77, 0.24)';
         } else if (drapeMode === 'entropy' && (repo.dirtyFiles > 0 || repo.worktreeCount > 0)) {
           badgeText = `${repo.dirtyFiles}D·${repo.worktreeCount}WT`;
           badgeFg = '#e4b165';
-          badgeBg = 'rgba(212, 148, 58, 0.20)';
+          badgeBg = 'rgba(212, 148, 58, 0.22)';
         } else if (drapeMode === 'ontology') {
-          badgeText = isOnto ? `ONT ${repo.practices.length}P` : 'R&D';
+          badgeText = isOnto ? `CORE ${repo.practices.length}P` : 'R&D';
           badgeFg = isOnto ? '#67bdd9' : '#a490cf';
+        } else if (drapeMode === 'drift' && (repo.dirtyFiles >= 5 || repo.branchCount > 3)) {
+          badgeText = 'BUILDUP';
+          badgeFg = '#e4b165';
+          badgeBg = 'rgba(212, 148, 58, 0.22)';
+        } else if (drapeMode === 'drift') {
+          badgeText = isOnto ? cluster.short : 'R&D';
+          badgeFg = isOnto ? cluster.accent : '#a490cf';
+          badgeBg = isOnto ? 'rgba(18, 42, 56, 0.85)' : 'rgba(34, 26, 56, 0.85)';
         }
 
-        ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         const nameW = ctx.measureText(repo.name).width;
-        ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
-        const badgeW = ctx.measureText(badgeText).width + 10;
+        ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const badgeW = ctx.measureText(badgeText).width + 9;
 
-        const pillW = nameW + badgeW + 18;
-        const pillH = 20;
+        const pillW = nameW + badgeW + 15;
+        const pillH = 18;
         const lx = clamp(anchor.sx - pillW * 0.5, 8, Math.max(8, W - pillW - 8));
-        let ly = clamp(anchor.sy - pillH - 6, 56, Math.max(56, H - pillH - 42));
+        let ly = clamp(anchor.sy - pillH - 5, 44, Math.max(44, H - pillH - 36));
 
         for (let tries = 0; tries < 6; tries++) {
           const overlaps = placedLabels.some(
             (r) => lx < r.x1 + 4 && lx + pillW > r.x0 - 4 && ly < r.y1 + 3 && ly + pillH > r.y0 - 3
           );
           if (!overlaps) break;
-          ly = Math.max(56, ly - 23);
+          ly = Math.max(44, ly - 21);
         }
 
         const labelRect: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
@@ -2026,35 +2104,35 @@ export class HoloTerrainEngine {
           ? 'rgba(229, 72, 77, 0.55)'
           : isSelected
           ? 'rgba(56, 163, 199, 0.72)'
-          : 'rgba(98, 119, 147, 0.35)';
+          : 'rgba(98, 119, 147, 0.32)';
         ctx.lineWidth = 1;
         ctx.stroke();
 
-        drawRoundedRect(ctx, lx, ly, pillW, pillH, 4);
-        ctx.fillStyle = isSelected ? 'rgba(13, 30, 44, 0.96)' : 'rgba(7, 12, 20, 0.92)';
+        drawRoundedRect(ctx, lx, ly, pillW, pillH, 3.5);
+        ctx.fillStyle = isSelected ? 'rgba(13, 30, 44, 0.96)' : 'rgba(6, 11, 19, 0.90)';
         ctx.fill();
         ctx.strokeStyle = isSacred
-          ? 'rgba(229, 72, 77, 0.80)'
+          ? 'rgba(229, 72, 77, 0.85)'
           : isSelected
           ? '#38a3c7'
           : isHovered
           ? '#67bdd9'
-          : 'rgba(35, 51, 75, 0.90)';
-        ctx.lineWidth = isSelected ? 1.4 : 1;
+          : 'rgba(38, 56, 82, 0.86)';
+        ctx.lineWidth = isSelected ? 1.4 : 0.95;
         ctx.stroke();
 
-        ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = '#e7effa';
         ctx.textBaseline = 'middle';
-        ctx.fillText(repo.name, lx + 6, ly + pillH * 0.5);
+        ctx.fillText(repo.name, lx + 5.5, ly + pillH * 0.5);
 
-        const bx = lx + nameW + 11;
-        drawRoundedRect(ctx, bx, ly + 3, badgeW, pillH - 6, 3);
+        const bx = lx + nameW + 9.5;
+        drawRoundedRect(ctx, bx, ly + 2.5, badgeW, pillH - 5, 2.5);
         ctx.fillStyle = badgeBg;
         ctx.fill();
-        ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
         ctx.fillStyle = badgeFg;
-        ctx.fillText(badgeText, bx + 5, ly + pillH * 0.5 + 0.5);
+        ctx.fillText(badgeText, bx + 4.5, ly + pillH * 0.5 + 0.5);
       }
 
       if (plotRect) {
@@ -2098,9 +2176,9 @@ export class HoloTerrainEngine {
       this.renderTraceTheatreOverlay(ctx, W, H);
     }
 
-    // Territory pills anchored cleanly along front sea-floor edge
-    const westFront = projectToScreen(-2.6, 0.02, 3.65, this.viewProjMat, W, H);
-    const eastFront = projectToScreen(2.6, 0.02, 3.65, this.viewProjMat, W, H);
+    // Territory pills anchored cleanly along front meridian edge
+    const westFront = projectToScreen(-1.35, 0.02, 3.05, this.viewProjMat, W, H);
+    const eastFront = projectToScreen(1.35, 0.02, 3.05, this.viewProjMat, W, H);
     ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.textBaseline = 'middle';
     const drawTerritoryTag = (

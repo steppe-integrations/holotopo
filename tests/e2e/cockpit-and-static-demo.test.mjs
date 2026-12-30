@@ -72,17 +72,25 @@ describe('HoloTopo 3D Cockpit — Static Preview Mode & Live Local Mode', () => 
         'Static preview must make ZERO /api/* or /v1/traces network requests'
       );
 
-      // WebGL2 / Canvas non-blank pixel check
+      // WebGL2 / Canvas non-blank pixel check & v1.4 full-bleed stage proportions
       const drape1Metrics = await analyzeLocatorPixels(page, canvas);
       assert.ok(
-        drape1Metrics.width >= 400 && drape1Metrics.height >= 300,
-        `Canvas box too small: ${drape1Metrics.width}x${drape1Metrics.height}`
+        drape1Metrics.width >= 980 && drape1Metrics.height >= 620,
+        `Canvas box too small at 1440x900: ${drape1Metrics.width}x${drape1Metrics.height}`
       );
       assert.equal(
         drape1Metrics.hasNonBlankPixels,
         true,
         `Canvas appears blank or flat: ${JSON.stringify({ ...drape1Metrics, pngBuffer: undefined })}`
       );
+
+      // v1.4 Pulse waveform line graph & default Flow Radar watchlist checks
+      const pulseWaveform = page.locator('[data-testid="pulse-waveform"]');
+      await pulseWaveform.waitFor({ state: 'visible', timeout: 5000 });
+      const faultSpikes = await page.locator('[data-testid="pulse-fault-spike"]').count();
+      assert.ok(faultSpikes >= 3, `Expected Sacred Red Pulse fault spikes on breach days, got ${faultSpikes}`);
+      const railHeading = await page.locator('[data-testid="microscope-rail"]').innerText();
+      assert.match(railHeading, /FLOW & ANOMALY RADAR|Estate Watchlist/i, 'Cockpit should open cleanly on visual Flow & Anomaly Radar');
 
       // Ensure focus is on stage (not an input) before driving hotkeys
       await page.keyboard.press('1');
