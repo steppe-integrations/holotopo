@@ -1,6 +1,6 @@
 # HoloTopo
 
-> Open-source 3D relief map for multi-repo workspaces and AI agents. Four visual cues orient you in seconds: **Height** shows work piling up, **Red** marks real failures only, **Moving light** traces work jumping between repos (Git + native OpenTelemetry `POST /v1/traces`), and **Timeline drag** rewinds across 14 days with a live cyan peak beacon. Runs locally on zero-pip Python 3.10+ stdlib + prebuilt vanilla WebGL2 (MIT License).
+> Open-source 3D relief map for multi-repo workspaces and AI agents. Four visual cues orient you in seconds: **Height** = volume, **Red** = alert tripped, **Moving light** = collaboration & local interaction (Git + native OpenTelemetry `POST /v1/traces`), and **Timeline** = review (catch up like a video or snap straight to an event with a live cyan peak beacon). Runs locally on zero-pip Python 3.10+ stdlib + prebuilt vanilla WebGL2 (MIT License).
 
 ## Canonical Public URLs
 

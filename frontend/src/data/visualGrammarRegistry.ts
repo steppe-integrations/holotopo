@@ -39,11 +39,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Motion perception — your eye tracks movement across space effortlessly without reading log timestamps.',
     glanceWhat:
-      'Glowing arcs and fading trails jump from one repository to another in time order (red when an error happened).',
+      'Moving light shows collaboration and local interaction crossing between repos in time order (red when an alert tripped).',
     glanceWhy:
-      'Lets you follow work and traffic moving across your workspace without digging through log timestamps.',
+      'Lets you follow live handoffs and local service calls across your workspace without digging through log timestamps.',
     glanceTry:
-      'Click any moving arc (or Live Trace below) to pause and read why it jumped in one sentence; press 6 for the full list.',
+      'Click any moving arc (or Live Trace below) to pause and read the interaction in one sentence; press 6 for the full list.',
     whatYouSee:
       'A glowing gold-to-cyan (or Sacred Red on error) ballistic comet arches from an Origin peak to a Destination peak while 2–3 prior hops linger as fading ghost filaments across the factory floor.',
     whyItMatters:
@@ -88,11 +88,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       '3D silhouette & horizon scanning — tall peaks pop out of a calm terrain in under 250ms.',
     glanceWhat:
-      'Calm, tidy repos stay flat; repos with uncommitted work, extra branches, or issues rise into taller hills.',
+      'Height encodes volume — quiet repos stay low and flat while active work, uncommitted files, and extra branches rise into taller hills.',
     glanceWhy:
-      'Lets you spot where work is piling up (like acme-build-line, acme-qa-gate, or rnd-drift-probe) in a single glance.',
+      'Lets you spot where volume is concentrating (like acme-build-line, acme-qa-gate, or rnd-drift-probe) in a single glance.',
     glanceTry:
-      'Click any hill for a quick summary beside the map, double-click to inspect details, or press 2 to focus on clutter.',
+      'Click any hill for a compact summary beside the map, double-click for full details, or press 2 to focus purely on volume.',
     whatYouSee:
       'Every repository sits atop a smooth Gaussian landform ringed by anti-aliased topographic contour lines. Calm, clean repos stay low plateaus; pressured repos swell into broad ridges.',
     whyItMatters:
@@ -177,7 +177,7 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     glanceWhat:
       'Keys 1–4 repaint the same map instantly: 1 Weariness, 2 Build-Up, 3 Factory Zones, 4 Similarity.',
     glanceWhy:
-      'Red only appears when something actually breaks — busy work stays warm amber so real alerts stand out immediately.',
+      'Red only fires when an alert is tripped — high volume stays warm amber so real alerts stand out immediately.',
     glanceTry:
       'Tap keys 1, 2, 3, and 4 in order to compare health, clutter, zones, and shared code without moving the camera.',
     whatYouSee:
@@ -308,11 +308,11 @@ export const VISUAL_GRAMMAR_TOPICS: Record<GrammarTopicId, GrammarTopic> = {
     humanStrength:
       'Pattern & rhythm recognition — spikes, bursts, and calm valleys read in one glance along a waveform.',
     glanceWhat:
-      'The green curve tracks daily work, dashed cyan tracks live trace spans, diamonds mark milestones, and red spikes mark failures.',
+      'Review over time — green tracks daily volume, dashed cyan tracks live interactions, diamonds mark milestones, and red spikes mark tripped alerts.',
     glanceWhy:
-      'Hovering any spike shines a cyan beam straight onto the owning hill (Day 06 -> rnd-drift-probe, Day 09 -> acme-telemetry-bus).',
+      'Catch up like a video or snap straight to an event — hovering any spike beams a cyan locator onto its hill (Day 06 -> rnd-drift-probe).',
     glanceTry:
-      'Click and drag the cyan handle left or right across 14 days to watch all 16 hills reshape in real time.',
+      'Press play to review, click any spike to snap straight to that event, or drag the cyan handle across 14 days.',
     whatYouSee:
       'A smooth emerald spline traces estate churn/commits, a dashed cyan line tracks OTLP spans, emerald diamonds mark milestones, tall Sacred Red needles mark breach/fault intervals, and a hatched gutter previews the near horizon.',
     whyItMatters:

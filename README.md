@@ -38,10 +38,10 @@ Skip explaining bespoke concepts from scratch. Point any coding agent (or chat m
 
 When a dozen repositories and AI coding agents are moving at once, terminal tabs and folder lists turn into noise. HoloTopo renders your local Git workspace as a calm 3D relief map built around four plain visual cues:
 
-- **Height = Work piling up** — calm repos stay flat; dirty files, extra branches, and worktrees raise a repo into a taller hill.
-- **Red = Actually broken** — Sacred Red (`#e5484d`) never appears as decoration, firing only on real guardrail breaches, active faults, or error spans.
-- **Moving light = Work jumping repos** — glowing arcs trace commits, handoffs, and native OpenTelemetry (`POST /v1/traces`) spans from origin peak to destination; click any arc for a 1-sentence reason or press `6` for full Trace Theatre.
-- **Timeline = Rewind any day** — hover a past spike to shine a live cyan beacon onto the owning repo, or drag backward across 14 days to watch how a problem started.
+- **Height = Volume** — quiet repos stay low and flat; active changes, uncommitted files, and extra branches raise volume into taller hills.
+- **Red = Alert tripped** — Sacred Red (`#e5484d`) is never decoration, firing only when a guardrail breaches, a lock stalls, or an error span fires.
+- **Moving light = Collaboration & local interaction** — glowing arcs trace commits, agent handoffs, and native OpenTelemetry (`POST /v1/traces`) interactions between repos; click any arc for a 1-sentence reason or press `6` for full Trace Theatre.
+- **Timeline = Review** — catch up like a video or snap straight to an event; hover a spike to beam a cyan locator onto the owning repo, or drag across 14 days.
 
 Under the hood: 4-zone spatial layout (`Product Offering · Production Line ◀ | ▶ R&D Lab · Creative Space`), pure-stdlib TF-IDF + Jaccard similarity & copy-fork detection (`4`, `5`), Observe-by-default (`GIT_OPTIONAL_LOCKS=0`), Tier-A external read-only protection (`HTTP 403`), backend-enforced `3 AM` lock (`HTTP 423`), and isolated Tier-B quarantine clones with Tier-C git diff export.
 

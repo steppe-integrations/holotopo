@@ -150,10 +150,10 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.match(bodyText, /See all your code repos and AI agents at a glance/i);
       assert.match(bodyText, /Try Live 3D Map/i);
       assert.match(bodyText, /Set Up on Your Repos/i);
-      assert.match(bodyText, /Height = Work piling up/i);
-      assert.match(bodyText, /Red = Actually broken/i);
-      assert.match(bodyText, /Moving light = Work jumping repos/i);
-      assert.match(bodyText, /Timeline = Rewind any day/i);
+      assert.match(bodyText, /Height = Volume/i);
+      assert.match(bodyText, /Red = Alert tripped/i);
+      assert.match(bodyText, /Moving light = Collaboration & local interaction/i);
+      assert.match(bodyText, /Timeline = Review/i);
       assert.match(bodyText, /holotopo\.py/i);
       assertNoLegacyBrand(bodyText, 'Overview Page');
 
@@ -574,14 +574,14 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       await page.waitForSelector('[data-testid="guided-briefing-overlay"]', { timeout: 15000 });
       assert.equal(await page.locator('[data-testid^="briefing-dot-"]').count(), 4, 'Live tour must have exactly 4 steps');
       const b1Title = await page.locator('[data-testid="briefing-step-title"]').innerText();
-      assert.match(b1Title, /Calm repos stay flat|Busy repos rise/i);
-      // Step 2: Red = Actually broken -> Peak Glance Card opens on acme-qa-gate
+      assert.match(b1Title, /Quiet repos stay flat|High volume rises/i);
+      // Step 2: Red = Alert tripped -> Peak Glance Card opens on acme-qa-gate
       await page.locator('[data-testid="briefing-dot-2"]').click();
       await page.waitForSelector('[data-testid="peak-glance-card"]', { state: 'visible', timeout: 5000 });
-      // Step 3: Arcs = Work jumping repos -> Floating Trace Ribbon opens
+      // Step 3: Moving light = Collaboration -> Floating Trace Ribbon opens
       await page.locator('[data-testid="briefing-dot-3"]').click();
       await page.waitForSelector('[data-testid="trace-ribbon"]', { state: 'visible', timeout: 5000 });
-      // Step 4: Drag time = Rewind any day -> Pulse opens rewound to Day 06, finish cleanly
+      // Step 4: Timeline = Review -> Pulse opens snapped to Day 06, finish cleanly
       await page.locator('[data-testid="briefing-dot-4"]').click();
       await page.waitForSelector('[data-testid="timeshift-anchor"]', { state: 'visible', timeout: 5000 });
       await page.locator('[data-testid="briefing-finish-btn"]').click();

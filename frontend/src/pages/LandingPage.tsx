@@ -24,8 +24,8 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             </h1>
             <p className="site-lead">
               When a dozen repositories and agents are moving at once, terminal tabs and folder
-              lists turn into noise. HoloTopo turns your workspace into a calm 3D relief map — so
-              you spot what&rsquo;s calm, what&rsquo;s piling up, and what broke in seconds.
+              lists turn into noise. HoloTopo turns your workspace into a calm 3D relief map —
+              showing volume, tripped alerts, live collaboration, and review in one glance.
             </p>
 
             <div className="site-cta-row">
@@ -112,10 +112,10 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 <span className="site-cue-dot" aria-hidden="true" />
                 <span className="site-cue-kicker">01 · HEIGHT</span>
               </div>
-              <h3>Height = Work piling up</h3>
+              <h3>Height = Volume</h3>
               <p>
-                Calm, tidy repos stay low and flat. Uncommitted files, extra branches, and active
-                work raise a repo into a taller hill.
+                Quiet repos stay low and flat. Active work, uncommitted files, and extra branches
+                raise volume into a taller hill.
               </p>
             </article>
 
@@ -124,10 +124,10 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 <span className="site-cue-dot" aria-hidden="true" />
                 <span className="site-cue-kicker">02 · RED</span>
               </div>
-              <h3>Red = Actually broken</h3>
+              <h3>Red = Alert tripped</h3>
               <p>
-                Red is never decoration. A hill only glows red when a real check fails, a lock
-                stalls, or an error span fires.
+                Red is never decoration. A hill glows red only when a check fails, a lock stalls,
+                or an error span fires.
               </p>
             </article>
 
@@ -136,10 +136,10 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 <span className="site-cue-dot" aria-hidden="true" />
                 <span className="site-cue-kicker">03 · MOVING LIGHT</span>
               </div>
-              <h3>Moving light = Work jumping repos</h3>
+              <h3>Moving light = Collaboration &amp; local interaction</h3>
               <p>
-                Bright arcs travel from one hill to another whenever a commit, handoff, or trace
-                crosses between repositories.
+                Bright arcs travel between hills whenever agents, commits, or local service calls
+                interact across repositories.
               </p>
             </article>
 
@@ -148,10 +148,10 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 <span className="site-cue-dot" aria-hidden="true" />
                 <span className="site-cue-kicker">04 · TIMELINE</span>
               </div>
-              <h3>Timeline = Rewind any day</h3>
+              <h3>Timeline = Review</h3>
               <p>
-                Hover a past spike to light a cyan beam on the owning repo, or drag backward to
-                watch how a problem started.
+                Catch up like a video or snap straight to an event. Hover a spike to beam its hill,
+                or drag across 14 days.
               </p>
             </article>
           </div>
@@ -167,32 +167,32 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <MediaPreview
                 videoSrc="./media/story-01-spot-trouble.webm"
                 posterSrc="./media/story-01-spot-trouble.png"
-                alt="3D factory map contrasting calm flat repos with glowing red acme-qa-gate peak and quick summary card"
+                alt="3D factory map contrasting low calm repos with high volume and tripped red alert on acme-qa-gate"
                 autoPlay
                 showReplay
-                durationLabel="Clip 1 · Spot trouble"
+                durationLabel="Clip 1 · Volume & alerts"
               />
             </div>
             <div className="site-story-copy">
-              <span className="site-story-kicker">01 · SPOT TROUBLE</span>
-              <h2>1. Spot trouble without reading a list</h2>
+              <span className="site-story-kicker">01 · VOLUME &amp; ALERTS</span>
+              <h2>1. Read volume and tripped alerts in one glance</h2>
               <p className="site-story-lead">
-                Instead of checking 16 folders one by one, scan the horizon. Flat cool ground is
-                healthy; tall glowing red peaks need attention right now.
+                Instead of checking 16 folders one by one, scan the horizon. Low cool ground is
+                quiet; tall hills show volume, and glowing red means an alert tripped.
               </p>
               <div className="site-story-saw-label">What you just saw</div>
               <ul className="site-story-bullets">
                 <li>
-                  <strong>Instant contrast:</strong> Calm repos sit low and cool while{' '}
-                  <code>acme-qa-gate</code> rises and glows red beside 2 other active alerts.
+                  <strong>Instant contrast:</strong> Low-volume repos stay flat while{' '}
+                  <code>acme-qa-gate</code> rises with a tripped red alert beside 2 others.
                 </li>
                 <li>
                   <strong>One click for context:</strong> Clicking the red peak glides the camera
-                  in and floats a compact summary card right beside the hill.
+                  in and floats a compact summary right beside the hill.
                 </li>
                 <li>
-                  <strong>Map stays open:</strong> You see the failing check and local counts
-                  without losing sight of the rest of the workspace.
+                  <strong>Map stays open:</strong> You see which alert tripped and the repo&rsquo;s
+                  local counts without losing the rest of the landscape.
                 </li>
               </ul>
               <button
@@ -211,32 +211,32 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <MediaPreview
                 videoSrc="./media/story-02-follow-motion.webm"
                 posterSrc="./media/story-02-follow-motion.png"
-                alt="Glowing light arcs traveling between 3D repository peaks with a compact bottom explanation strip"
+                alt="Glowing light arcs tracing collaboration and local interaction between 3D repository peaks"
                 autoPlay
                 showReplay
-                durationLabel="Clip 2 · Follow motion"
+                durationLabel="Clip 2 · Collaboration"
               />
             </div>
             <div className="site-story-copy">
-              <span className="site-story-kicker">02 · FOLLOW MOTION</span>
-              <h2>2. Watch work move between repos</h2>
+              <span className="site-story-kicker">02 · COLLABORATION &amp; LOCAL INTERACTION</span>
+              <h2>2. Follow collaboration and local interaction</h2>
               <p className="site-story-lead">
-                When agents or services pass work across repositories, glowing light arcs fly
-                directly from the starting peak to the destination.
+                When agents, commits, or local services interact across repositories, moving light
+                arcs travel directly from the source peak to the destination.
               </p>
               <div className="site-story-saw-label">What you just saw</div>
               <ul className="site-story-bullets">
                 <li>
-                  <strong>Live trails across the floor:</strong> Glowing arcs and soft fading
-                  trails show which repos are talking right now.
+                  <strong>Live interaction trails:</strong> Glowing arcs and fading trails show
+                  which repos and agents are collaborating right now.
                 </li>
                 <li>
                   <strong>Plain-English reason:</strong> Clicking an arc opens a compact strip at
-                  the bottom explaining why work hopped — no log hunting needed.
+                  the bottom explaining the handoff — no log hunting needed.
                 </li>
                 <li>
-                  <strong>Step at your own pace:</strong> Pause or step forward one hop at a time
-                  while keeping the full 3D landscape open above it.
+                  <strong>Step at your own pace:</strong> Pause or step forward one interaction at
+                  a time while keeping the full 3D landscape open above it.
                 </li>
               </ul>
               <button
@@ -255,32 +255,32 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <MediaPreview
                 videoSrc="./media/story-03-rewind-time.webm"
                 posterSrc="./media/story-03-rewind-time.png"
-                alt="Hovering Day 06 shoots a vertical cyan beam onto rnd-drift-probe and dragging left reshapes all 16 hills"
+                alt="Hovering Day 06 shoots a vertical cyan beam onto rnd-drift-probe and dragging left reviews all 16 hills"
                 autoPlay
                 showReplay
-                durationLabel="Clip 3 · Rewind time"
+                durationLabel="Clip 3 · Review timeline"
               />
             </div>
             <div className="site-story-copy">
-              <span className="site-story-kicker">03 · REWIND TIME</span>
-              <h2>3. Rewind any day to see how it started</h2>
+              <span className="site-story-kicker">03 · TIMELINE REVIEW</span>
+              <h2>3. Catch up like a video or snap to an event</h2>
               <p className="site-story-lead">
-                A single snapshot hides whether a repo is recovering or spiraling. Scrub the
-                timeline to watch every mountain rise, flare, and settle.
+                A single snapshot hides whether volume is calming down or climbing. Press play to
+                review the full window, or snap straight to any spike.
               </p>
               <div className="site-story-saw-label">What you just saw</div>
               <ul className="site-story-bullets">
                 <li>
-                  <strong>Spotlight before you click:</strong> Hovering a past spike shoots a
-                  bright cyan beam straight up through <code>rnd-drift-probe</code>.
+                  <strong>Spotlight before you click:</strong> Hovering a spike shoots a bright
+                  cyan beam straight up through <code>rnd-drift-probe</code>.
                 </li>
                 <li>
-                  <strong>Drag across 14 days:</strong> Dragging left reshapes all 16 hills back to
-                  Day 06 and shifts the red alert to where trouble first began.
+                  <strong>Play or snap across 14 days:</strong> Dragging or clicking snaps all 16
+                  hills straight to Day 06 to see which alert tripped first.
                 </li>
                 <li>
-                  <strong>One-click return:</strong> A clear top banner keeps you oriented while
-                  rewound and jumps straight back to today in one click.
+                  <strong>One-click return:</strong> A clear top banner keeps you oriented during
+                  review and snaps right back to live in one click.
                 </li>
               </ul>
               <button
@@ -288,7 +288,7 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 className="site-inline-link site-story-cta"
                 onClick={() => onNavigate('demo', 'day=6&panels=all')}
               >
-                Drag the 14-day timeline →
+                Review the 14-day timeline →
               </button>
             </div>
           </article>
@@ -300,9 +300,9 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
         <div className="site-container">
           <div className="site-recap-banner">
             <p className="site-recap-text">
-              Four cues, whole workspace: <strong>Height</strong> shows buildup.{' '}
-              <strong>Red</strong> means broken. <strong>Arcs</strong> show work moving.{' '}
-              <strong>Drag</strong> rewinds time.
+              Four cues, whole workspace: <strong>Height</strong> = volume · <strong>Red</strong> =
+              alert tripped · <strong>Moving light</strong> = collaboration &amp; local interaction ·{' '}
+              <strong>Timeline</strong> = review (play or snap to an event).
             </p>
             <div className="site-recap-actions">
               <button
