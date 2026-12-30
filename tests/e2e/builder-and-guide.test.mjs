@@ -488,8 +488,26 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       await page.waitForTimeout(150);
       assert.equal(await page.locator('[data-testid="guided-briefing-overlay"]').count(), 0);
 
+      // 7. Test Field Guide Meta Overview (#/field-guide) + raw field-guide.md endpoint
+      const fgRes = await page.request.get(`${preview.url}/field-guide.md`);
+      assert.equal(fgRes.status(), 200, 'field-guide.md must be served statically');
+      assert.match(await fgRes.text(), /Use What Humans Are Strong At/i);
+
+      await page.goto(`${preview.url}/#/field-guide`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="field-guide-page"]', { timeout: 10000 });
+      for (const topic of ['trace', 'elevation', 'geography', 'drapes', 'plinths', 'links', 'pulse', 'safety']) {
+        assert.equal(
+          await page.locator(`[data-testid="fg-topic-${topic}"]`).count(),
+          1,
+          `Field Guide must render canonical visual topic ${topic}`
+        );
+      }
+      await page.locator('[data-testid="fg-copy-trace"]').click();
+      await page.waitForTimeout(150);
+      assert.match(await page.locator('[data-testid="fg-topic-trace"]').innerText(), /Copied/i);
+
       assert.deepEqual(collectors.apiRequests, [], 'Static textbook & deep links must make zero /api/* calls');
-      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology & Self-Grill');
+      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology /field-guide & Self-Grill');
     } finally {
       await context.close();
     }

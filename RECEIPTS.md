@@ -158,3 +158,23 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run test:e2e`: **19 / 19 PASS** (including Pulse waveform, Sacred Red fault spikes, `>=980x620` canvas sizing, and default Radar assertions)
   - `scripts/capture_media.mjs`: **PASS** — refreshed `docs/media/holotopo-hero.gif`, `docs/media/social-preview-1200x630.png`, and all 7 `frontend/public/media/feat-*.webm`/`.png` clips with v1.4 visuals
   - `scripts/audit_zero_leak.py`: **PASS (`0` leaks)** across `144` text files, `37` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist
+
+
+---
+
+## 7. HoloTopo v1.5 — Full-Bleed Progressive Disclosure, Clickable Live Trace Comets, Informed Time Scrubbing & Field Guide (`42 / 42` Automated + Zero Leaks)
+
+- **Progressive Disclosure Default (`1440x851` full-bleed map, `0px` topbar overflow):**
+  - Default entry hides side rail and bottom dock so the full-bleed 3D topography and live flowing ambient trace comets command the viewport, anchored by a prominent `48px` TopBar (`Pulse 14d`, `Radar`, `(i)` decoders) and floating bottom progressive-disclosure action dock (`LIVE TRACE -> Unpack recap`, `Time & Pulse`, `Radar`, `What am I seeing?`).
+- **Clickable 3D Trace Comets + Contextual Chronology Explainer:**
+  - Hovering or clicking any glowing mid-air ballistic comet/arc (or the floating Live Trace pill) unfolds the chronological Trace Playlist Rail + inline **"Why it hopped"** explainer strip + Origin -> Destination Trace Deck + `(i)` InfoPopover with base configs, copyable AI customization prompts, and direct GitHub source links.
+- **Informed Agency on Bottom Time-Scrub Pulse:**
+  - Hovering any wave point or day button (`01..14`) highlights a synchronized vertical preview band on the Pulse curve and previews the exact dirty/breach delta (`click to morph 3D map`); clicking rewinds the 3D terrain and displays a top-center `REWOUND` anchor pill with a 1-click `Return to Day 14 ->` button.
+- **Meta User Guide Overview (`#/field-guide` + `field-guide.md`):**
+  - Synthesized from canonical `visualGrammarRegistry.ts` (single source of truth shared by all cockpit `(i)` popovers), framing the human-perception design philosophy, two core operator jobs (*Quick Recap* vs. *"Where was I again?"*), all 8 base configuration blocks, direct GitHub source links, and copyable agent customization prompts.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build` (`tsc --noEmit && vite build`): **PASS** (`0` TS errors, `63` modules)
+  - `npm run test:backend`: **16 / 16 PASS**
+  - `npm run test:cli`: **7 / 7 PASS**
+  - `npm run test:e2e`: **19 / 19 PASS** (including full-bleed `>=1360x780` default, live trace unpack, `(i)` InfoPopover GitHub links & non-cascading Escape, Time-Shift Anchor, `#/field-guide`, and raw `field-guide.md`)
+  - `scripts/audit_zero_leak.py`: **PASS (`0` leaks)** across `149` text files, `37` media files (`ffmpeg`), git history, `229` sibling workspace dirs, and external private denylist

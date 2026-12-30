@@ -19,9 +19,10 @@ export interface ScreenRect {
 export type PileKind = 'worktrees' | 'dirty' | 'unpushed' | 'milestones' | 'crew';
 
 export interface HitTarget {
-  kind: 'plot' | 'pile';
+  kind: 'plot' | 'pile' | 'trace-arc';
   repoId: string;
   pileKind?: PileKind;
+  traceHopIndex?: number;
   rect: ScreenRect;
   ndcZ: number;
   reticleL1: string;

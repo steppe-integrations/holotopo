@@ -61,6 +61,7 @@ export interface ReticleState {
 
 export interface TraceTheatreInput {
   active: boolean;
+  ambientActive?: boolean;
   hops: TraceTheatreHop[];
   stepIndex: number;
   paused: boolean;
@@ -86,6 +87,7 @@ export interface HoloTerrainCallbacks {
   onDoubleClickRepo: (repoId: string) => void;
   onHoverReticle: (reticle: ReticleState) => void;
   onTraceStepAdvance?: (nextIndex: number) => void;
+  onClickTraceArc?: (hopIndex: number) => void;
   onRendererStatus?: (isWebGL2: boolean) => void;
 }
 
@@ -252,14 +254,23 @@ export class HoloTerrainEngine {
     return this.renderedFrames;
   }
 
+  private isAnyTraceFlowVisible(): boolean {
+    const tt = this.scene?.traceTheatre;
+    return Boolean(tt && (tt.active || tt.ambientActive) && tt.hops.length > 0);
+  }
+
   private getTraceHopDurSec(): number {
-    const speed = this.scene?.traceTheatre.speed || 1;
+    const tt = this.scene?.traceTheatre;
+    if (!tt?.active && tt?.ambientActive) {
+      return 2.75; // Calm, readable live ambient cadence across the open map
+    }
+    const speed = tt?.speed || 1;
     return TRACE_BASE_HOP_SEC / Math.max(0.25, speed);
   }
 
   private getTraceProgress01(): number {
     const tt = this.scene?.traceTheatre;
-    if (!tt || !tt.active || tt.hops.length === 0) return 0;
+    if (!this.isAnyTraceFlowVisible() || !tt) return 0;
     const dur = this.getTraceHopDurSec();
     return clamp(this.traceElapsed / Math.max(0.1, dur), 0, 1);
   }
@@ -271,7 +282,7 @@ export class HoloTerrainEngine {
     total: number;
   } {
     const tt = this.scene?.traceTheatre;
-    if (!tt || !tt.active || tt.hops.length === 0) {
+    if (!this.isAnyTraceFlowVisible() || !tt) {
       return { curr: null, prev: null, idx: 0, total: 0 };
     }
     const total = tt.hops.length;
@@ -493,12 +504,15 @@ export class HoloTerrainEngine {
     this.lastTraceActive = tt.active;
 
     const { curr, prev } = this.getActiveTracePair();
-    const stepKey = tt.active && curr ? `${tt.stepIndex}:${curr.id}:${tt.hops.length}` : 'off';
+    const stepKey =
+      (tt.active || tt.ambientActive) && curr
+        ? `${tt.active ? 'theatre' : 'ambient'}:${tt.stepIndex}:${curr.id}:${tt.hops.length}`
+        : 'off';
     if (stepKey !== this.lastTraceStepKey) {
       this.lastTraceStepKey = stepKey;
       const hopDur = this.getTraceHopDurSec();
-      // When paused (e.g. step-by-step or ?paused=1), park comet cleanly mid-flight at 72%
-      this.traceElapsed = tt.paused ? hopDur * 0.72 : 0;
+      // When paused in Trace Theatre (e.g. step-by-step or ?paused=1), park comet cleanly mid-flight at 72%
+      this.traceElapsed = tt.active && tt.paused ? hopDur * 0.72 : 0;
     }
 
     const activeRepos = new Set<string>();
@@ -770,8 +784,12 @@ export class HoloTerrainEngine {
       if (x >= 0 && y >= 0 && x <= this.cssW && y <= this.cssH) {
         const hit = hitTestTargets(this.hitTargets, x, y);
         if (hit) {
-          this.flyToRepo(hit.repoId, false);
-          this.callbacks.onSelectRepo(hit.repoId, hit.pileKind);
+          if (hit.kind === 'trace-arc') {
+            this.callbacks.onClickTraceArc?.(hit.traceHopIndex ?? 0);
+          } else {
+            this.flyToRepo(hit.repoId, false);
+            this.callbacks.onSelectRepo(hit.repoId, hit.pileKind);
+          }
         }
       }
     }
@@ -819,10 +837,11 @@ export class HoloTerrainEngine {
     this.time += dt;
 
     // Trace Theatre auto-follow camera (gentle damping, yields immediately on manual orbit)
+    // Ambient live trace advances smoothly across cross-repo hops without hijacking the open panorama camera
     const tt = this.scene?.traceTheatre;
-    if (tt && tt.active && tt.hops.length > 0) {
+    if (tt && (tt.active || tt.ambientActive) && tt.hops.length > 0) {
       const { curr, prev, idx, total } = this.getActiveTracePair();
-      if (!this.userOrbitedInTrace && curr) {
+      if (tt.active && !this.userOrbitedInTrace && curr) {
         const pCurr = this.peaks.get(curr.repoId);
         const pPrev = prev ? this.peaks.get(prev.repoId) : null;
         if (pCurr) {
@@ -842,12 +861,23 @@ export class HoloTerrainEngine {
         }
       }
 
-      if (!tt.paused) {
+      const shouldAdvance = tt.active ? !tt.paused : Boolean(tt.ambientActive);
+      if (shouldAdvance) {
         const hopDur = this.getTraceHopDurSec();
         this.traceElapsed += dt;
         if (this.traceElapsed >= hopDur) {
           this.traceElapsed = 0;
-          const nextIdx = (idx + 1) % total;
+          let nextIdx = (idx + 1) % total;
+          // In ambient open-map mode, prefer cross-repo arcs so visitors see dramatic flowing hops across peaks
+          if (!tt.active && tt.ambientActive && total > 2) {
+            for (let probe = 1; probe <= total; probe++) {
+              const cand = (idx + probe) % total;
+              if (tt.hops[cand]?.isCrossRepo) {
+                nextIdx = cand;
+                break;
+              }
+            }
+          }
           this.callbacks.onTraceStepAdvance?.(nextIdx);
         }
       }
@@ -1108,8 +1138,8 @@ export class HoloTerrainEngine {
       gl.drawArrays(gl.TRIANGLES, 0, this.arcVertexCount);
     }
 
-    // 4. Luminous Moving Trace Packets in WebGL2 (synchronized with Trace Theatre comet)
-    if (this.scene.traceTheatre.active && this.packetVbo) {
+    // 4. Luminous Moving Trace Packets in WebGL2 (both full 6 Trace Theatre & live ambient trace)
+    if (this.isAnyTraceFlowVisible() && this.packetVbo) {
       const { curr, prev } = this.getActiveTracePair();
       const pCur = curr ? this.peaks.get(curr.repoId) : null;
       const pPrev = (prev ? this.peaks.get(prev.repoId) : null) ?? pCur;
@@ -1162,18 +1192,27 @@ export class HoloTerrainEngine {
     gl.bindVertexArray(null);
   }
 
-  private renderTraceTheatreOverlay(ctx: CanvasRenderingContext2D, W: number, H: number): void {
-    if (!this.scene?.traceTheatre.active) return;
+  private renderTraceTheatreOverlay(
+    ctx: CanvasRenderingContext2D,
+    W: number,
+    H: number,
+    nextHits: HitTarget[]
+  ): void {
+    const tt = this.scene?.traceTheatre;
+    if (!tt || (!tt.active && !tt.ambientActive)) return;
     const { curr, prev, idx, total } = this.getActiveTracePair();
     if (!curr || total === 0) return;
 
+    const isAmbientOnly = !tt.active && Boolean(tt.ambientActive);
+    const isArcHovered = this.hoveredHit?.kind === 'trace-arc';
     const currPeak = this.peaks.get(curr.repoId);
     if (!currPeak) return;
     const prevPeak = prev ? this.peaks.get(prev.repoId) : null;
 
     const rawT = this.getTraceProgress01();
     const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
-    const alphaMul = this.scene.mode3am ? 0.84 : 1.0;
+    const baseMul = isAmbientOnly ? (isArcHovered ? 0.98 : 0.84) : 1.0;
+    const alphaMul = (this.scene?.mode3am ? 0.82 : 1.0) * baseMul;
     const isErr = curr.severity === 'error';
 
     const currSurfY = evalSurfaceHeight(currPeak.x, currPeak.z, this.peakList);
@@ -1181,6 +1220,14 @@ export class HoloTerrainEngine {
 
     let dotScreen: { sx: number; sy: number; visible: boolean } | null = null;
     let captionAnchor: { sx: number; sy: number } | null = null;
+    let arcMidScreen: { sx: number; sy: number } | null = null;
+    const hopSummaryL1 =
+      curr.isCrossRepo && curr.prevRepoId
+        ? `Live Trace Hop ${idx + 1}/${total}: ${curr.prevRepoId} → ${curr.repoId}`
+        : `Live Trace Event ${idx + 1}/${total}: ${curr.repoId}`;
+    const hopSummaryL2 = `${curr.isOtel ? 'OTLP Span' : curr.kind.toUpperCase()}${
+      curr.durationMs ? ` · ${Math.round(curr.durationMs)}ms` : ''
+    } · ${isAmbientOnly ? 'Click glowing arc to unpack trace timeline' : curr.label}`;
 
     ctx.save();
 
@@ -1236,19 +1283,20 @@ export class HoloTerrainEngine {
         if (sp) fullPts.push(sp);
       }
       if (fullPts.length >= 2) {
+        arcMidScreen = fullPts[Math.floor(fullPts.length * 0.5)] ?? null;
         const gFull = ctx.createLinearGradient(
           fullPts[0].sx,
           fullPts[0].sy,
           fullPts[fullPts.length - 1].sx,
           fullPts[fullPts.length - 1].sy
         );
-        gFull.addColorStop(0, `rgba(217, 155, 56, ${(0.44 * alphaMul).toFixed(3)})`);
-        gFull.addColorStop(0.55, `rgba(237, 209, 138, ${(0.38 * alphaMul).toFixed(3)})`);
+        gFull.addColorStop(0, `rgba(217, 155, 56, ${(0.46 * alphaMul).toFixed(3)})`);
+        gFull.addColorStop(0.55, `rgba(237, 209, 138, ${(0.40 * alphaMul).toFixed(3)})`);
         gFull.addColorStop(
           1,
           isErr
-            ? `rgba(229, 72, 77, ${(0.64 * alphaMul).toFixed(3)})`
-            : `rgba(94, 234, 212, ${(0.56 * alphaMul).toFixed(3)})`
+            ? `rgba(229, 72, 77, ${(0.68 * alphaMul).toFixed(3)})`
+            : `rgba(94, 234, 212, ${(0.60 * alphaMul).toFixed(3)})`
         );
         ctx.beginPath();
         ctx.moveTo(fullPts[0].sx, fullPts[0].sy);
@@ -1256,16 +1304,32 @@ export class HoloTerrainEngine {
           ctx.lineTo(fullPts[k].sx, fullPts[k].sy);
         }
         ctx.strokeStyle = gFull;
-        ctx.lineWidth = 1.65;
+        ctx.lineWidth = isArcHovered ? 2.6 : 1.75;
         ctx.stroke();
+
+        // Register clickable hit boxes along the mid-flight ballistic curve so visitors can click the flowing arc!
+        if (isAmbientOnly) {
+          for (let k = 3; k < fullPts.length - 3; k += 3) {
+            const fp = fullPts[k];
+            nextHits.push({
+              kind: 'trace-arc',
+              repoId: curr.repoId,
+              traceHopIndex: idx,
+              rect: { x0: fp.sx - 18, y0: fp.sy - 18, x1: fp.sx + 18, y1: fp.sy + 18 },
+              ndcZ: -0.92,
+              reticleL1: hopSummaryL1,
+              reticleL2: hopSummaryL2,
+            });
+          }
+        }
       }
 
-      // Thick 3.0px glowing progress comet arc up to eased
+      // Thick glowing progress comet arc up to eased
       const progPts: Array<{ sx: number; sy: number }> = [];
       const progEnd = Math.max(0.05, eased);
       for (let s = 0; s <= 22; s++) {
-        const tt = (s / 22) * progEnd;
-        const [px, py, pz] = sampleArc(tt);
+        const ttFrac = (s / 22) * progEnd;
+        const [px, py, pz] = sampleArc(ttFrac);
         const sp = projectToScreen(px, py, pz, this.viewProjMat, W, H);
         if (sp) progPts.push(sp);
       }
@@ -1274,7 +1338,7 @@ export class HoloTerrainEngine {
         const pLast = progPts[progPts.length - 1];
         const grad = ctx.createLinearGradient(pFirst.sx, pFirst.sy, pLast.sx, pLast.sy);
         grad.addColorStop(0, `rgba(217, 155, 56, ${(0.35 * alphaMul).toFixed(3)})`);
-        grad.addColorStop(0.55, `rgba(237, 209, 138, ${(0.84 * alphaMul).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(237, 209, 138, ${(0.86 * alphaMul).toFixed(3)})`);
         grad.addColorStop(
           1,
           isErr
@@ -1287,14 +1351,16 @@ export class HoloTerrainEngine {
           ctx.lineTo(progPts[k].sx, progPts[k].sy);
         }
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 3.0;
+        ctx.lineWidth = isArcHovered ? 3.8 : 3.0;
         ctx.lineCap = 'round';
         ctx.stroke();
       }
 
       const [dx, dy, dz] = sampleArc(eased);
       dotScreen = projectToScreen(dx, dy, dz, this.viewProjMat, W, H);
-      captionAnchor = projectToScreen(x2, y2 + 0.28, z2, this.viewProjMat, W, H) ?? dotScreen;
+      captionAnchor = isAmbientOnly
+        ? arcMidScreen ?? dotScreen
+        : projectToScreen(x2, y2 + 0.28, z2, this.viewProjMat, W, H) ?? dotScreen;
     } else {
       dotScreen = projectToScreen(currPeak.x, currDeckY + 0.22, currPeak.z, this.viewProjMat, W, H);
       captionAnchor =
@@ -1367,51 +1433,76 @@ export class HoloTerrainEngine {
         1,
         dotScreen.sx,
         dotScreen.sy,
-        15
+        isArcHovered ? 19 : 16
       );
       halo.addColorStop(0, `rgba(255, 255, 255, ${(0.98 * alphaMul).toFixed(3)})`);
       if (isErr) {
-        halo.addColorStop(0.4, `rgba(229, 72, 77, ${(0.82 * alphaMul).toFixed(3)})`);
-        halo.addColorStop(0.76, `rgba(229, 72, 77, ${(0.32 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(0.4, `rgba(229, 72, 77, ${(0.84 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(0.76, `rgba(229, 72, 77, ${(0.34 * alphaMul).toFixed(3)})`);
         halo.addColorStop(1, 'rgba(229, 72, 77, 0.0)');
       } else {
-        halo.addColorStop(0.42, `rgba(94, 234, 212, ${(0.76 * alphaMul).toFixed(3)})`);
-        halo.addColorStop(0.76, `rgba(217, 155, 56, ${(0.32 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(0.42, `rgba(94, 234, 212, ${(0.78 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(0.76, `rgba(217, 155, 56, ${(0.34 * alphaMul).toFixed(3)})`);
         halo.addColorStop(1, 'rgba(217, 155, 56, 0.0)');
       }
       ctx.fillStyle = halo;
       ctx.beginPath();
-      ctx.arc(dotScreen.sx, dotScreen.sy, 15, 0, Math.PI * 2);
+      ctx.arc(dotScreen.sx, dotScreen.sy, isArcHovered ? 19 : 16, 0, Math.PI * 2);
       ctx.fill();
 
       ctx.fillStyle = '#ffffff';
       ctx.beginPath();
-      ctx.arc(dotScreen.sx, dotScreen.sy, 3.4, 0, Math.PI * 2);
+      ctx.arc(dotScreen.sx, dotScreen.sy, 3.6, 0, Math.PI * 2);
       ctx.fill();
+
+      if (isAmbientOnly) {
+        nextHits.push({
+          kind: 'trace-arc',
+          repoId: curr.repoId,
+          traceHopIndex: idx,
+          rect: {
+            x0: dotScreen.sx - 22,
+            y0: dotScreen.sy - 22,
+            x1: dotScreen.sx + 22,
+            y1: dotScreen.sy + 22,
+          },
+          ndcZ: -0.96,
+          reticleL1: hopSummaryL1,
+          reticleL2: hopSummaryL2,
+        });
+      }
     }
 
-    // Floating 3D Hop Caption Pill
+    // Floating 3D Hop Caption Pill (clickable in ambient mode to unpack Trace Chronology!)
     if (captionAnchor) {
       const hopTitle =
         curr.isCrossRepo && curr.prevRepoId
           ? `${curr.prevRepoId} → ${curr.repoId}`
           : `${curr.repoId}`;
-      const stepTag = `${idx + 1}/${total}`;
+      const stepTag = isAmbientOnly ? 'TRACE ↗' : `${idx + 1}/${total}`;
       ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       const capW = ctx.measureText(hopTitle).width;
-      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       const stepW = ctx.measureText(stepTag).width + 10;
 
       const boxW = capW + stepW + 22;
-      const boxH = 23;
+      const boxH = 22;
       const cx = clamp(captionAnchor.sx - boxW * 0.5, 14, Math.max(14, W - boxW - 14));
-      const cy = clamp(captionAnchor.sy - 46, 54, Math.max(54, H - boxH - 46));
+      const cy = clamp(
+        captionAnchor.sy - (isAmbientOnly ? 30 : 46),
+        52,
+        Math.max(52, H - boxH - 54)
+      );
 
       drawRoundedRect(ctx, cx, cy, boxW, boxH, 4);
-      ctx.fillStyle = 'rgba(6, 14, 24, 0.95)';
+      ctx.fillStyle = isArcHovered ? 'rgba(12, 26, 42, 0.97)' : 'rgba(6, 14, 24, 0.93)';
       ctx.fill();
-      ctx.strokeStyle = isErr ? 'rgba(229, 72, 77, 0.85)' : 'rgba(94, 234, 212, 0.78)';
-      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = isErr
+        ? 'rgba(229, 72, 77, 0.90)'
+        : isArcHovered
+        ? '#5eead4'
+        : 'rgba(94, 234, 212, 0.78)';
+      ctx.lineWidth = isArcHovered ? 1.6 : 1.15;
       ctx.stroke();
 
       ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
@@ -1421,15 +1512,27 @@ export class HoloTerrainEngine {
       ctx.fillText(hopTitle, cx + 8, cy + boxH * 0.5 + 0.5);
 
       const sx = cx + 8 + capW + 6;
-      const sy = cy + 4;
-      drawRoundedRect(ctx, sx, sy, stepW, boxH - 8, 3);
+      const sy = cy + 3.5;
+      drawRoundedRect(ctx, sx, sy, stepW, boxH - 7, 3);
       ctx.fillStyle = isErr ? 'rgba(229, 72, 77, 0.24)' : 'rgba(45, 212, 191, 0.22)';
       ctx.fill();
-      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
       ctx.textAlign = 'center';
       ctx.fillStyle = isErr ? '#f28b8e' : '#5eead4';
       ctx.fillText(stepTag, sx + stepW * 0.5, cy + boxH * 0.5 + 0.5);
       ctx.textAlign = 'left';
+
+      if (isAmbientOnly) {
+        nextHits.push({
+          kind: 'trace-arc',
+          repoId: curr.repoId,
+          traceHopIndex: idx,
+          rect: { x0: cx - 4, y0: cy - 4, x1: cx + boxW + 4, y1: cy + boxH + 4 },
+          ndcZ: -0.98,
+          reticleL1: hopSummaryL1,
+          reticleL2: hopSummaryL2,
+        });
+      }
     }
 
     ctx.restore();
@@ -2171,9 +2274,9 @@ export class HoloTerrainEngine {
       ctx.restore();
     }
 
-    // PASS 3: Trace Theatre Choreography
-    if (traceTheatre.active) {
-      this.renderTraceTheatreOverlay(ctx, W, H);
+    // PASS 3: Trace Theatre Choreography (both full 6 Trace Theatre & clickable live ambient comets)
+    if (traceTheatre.active || traceTheatre.ambientActive) {
+      this.renderTraceTheatreOverlay(ctx, W, H, nextHits);
     }
 
     // Territory pills anchored cleanly along front meridian edge

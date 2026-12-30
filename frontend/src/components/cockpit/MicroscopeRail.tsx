@@ -4,6 +4,7 @@ import type { PileKind } from '../../engine/terrainMath';
 import { getClusterPalette } from '../../engine/terrainShaders';
 import type {
   AppMode,
+  AppView,
   OtelSpan,
   ProgressFeedState,
   QuarantineDiffExport,
@@ -11,6 +12,7 @@ import type {
   RuntimeMode,
   VerdictRecord,
 } from '../../types';
+import { InfoPopover } from './InfoPopover';
 
 interface MicroscopeRailProps {
   online: boolean;
@@ -30,6 +32,8 @@ interface MicroscopeRailProps {
   quarantineDiff: QuarantineDiffExport | null;
   onSelectRepo: (repoId: string) => void;
   onShowRadar: () => void;
+  onCloseRail?: () => void;
+  onNavigate?: (view: AppView, query?: string) => void;
   onApplyFix: (repoId: string, action: string) => void;
   onQuarantineClone: (repoId: string) => void;
   onQuarantineFix: (repoId: string, action: string) => void;
@@ -79,6 +83,8 @@ export function MicroscopeRail({
   quarantineDiff,
   onSelectRepo,
   onShowRadar,
+  onCloseRail,
+  onNavigate,
   onApplyFix,
   onQuarantineClone,
   onQuarantineFix,
@@ -230,7 +236,10 @@ export function MicroscopeRail({
         >
           <div className="section-head">
             <h3 className="section-title">Tier-B Quarantine Workbench</h3>
-            <span className="pill pill-cyan">STATIC REPLAY</span>
+            <div className="chip-row">
+              <InfoPopover topicId="safety" align="right" onOpenFieldGuide={onNavigate} />
+              <span className="pill pill-cyan">STATIC REPLAY</span>
+            </div>
           </div>
           <div className="muted small">
             In Live Local Mode, <span className="mono">{selectedRepo.id}</span> stays Tier-A
@@ -689,17 +698,36 @@ export function MicroscopeRail({
           </p>
         </div>
 
-        {online && railMode === 'microscope' && selectedRepo && (
-          <button
-            type="button"
-            className="ctrl-btn"
-            data-testid="back-to-radar-btn"
-            onClick={onShowRadar}
-            title="Esc · Return to Flow & Anomaly Radar"
-          >
-            ← Radar
-          </button>
-        )}
+        <div className="rail-header-actions">
+          <InfoPopover
+            topicId={railMode === 'microscope' ? 'plinths' : 'elevation'}
+            align="right"
+            onOpenFieldGuide={onNavigate}
+          />
+          {online && railMode === 'microscope' && selectedRepo && (
+            <button
+              type="button"
+              className="ctrl-btn"
+              data-testid="back-to-radar-btn"
+              onClick={onShowRadar}
+              title="Return to Flow & Anomaly Radar"
+            >
+              ← Radar
+            </button>
+          )}
+          {onCloseRail && (
+            <button
+              type="button"
+              className="ctrl-btn"
+              data-testid="close-rail-btn"
+              onClick={onCloseRail}
+              title="Hide right rail to maximize 3D map"
+              aria-label="Hide right rail"
+            >
+              ×
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="rail-scroll">

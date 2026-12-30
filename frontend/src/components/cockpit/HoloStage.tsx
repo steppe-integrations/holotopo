@@ -3,6 +3,8 @@ import { HoloTerrainEngine } from '../../engine/holoTerrainEngine';
 import type { ReticleState } from '../../engine/holoTerrainEngine';
 import type { PileKind } from '../../engine/terrainMath';
 import type {
+  AppView,
+  DemoTimelineDay,
   DrapeMode,
   HudState,
   RepoTelemetry,
@@ -16,6 +18,7 @@ import type {
   TraceTheatreHop,
   TraceTimeWindow,
 } from '../../utils/traceTheatre';
+import { InfoPopover } from './InfoPopover';
 
 export interface HoloStageHandle {
   flyToRepo: (repoId: string, closeUp?: boolean) => void;
@@ -31,6 +34,7 @@ interface HoloStageProps {
   filterMode: TopographyFilter;
   showLinks: boolean;
   traceActive: boolean;
+  ambientTraceActive?: boolean;
   traceHops: TraceTheatreHop[];
   traceStepIndex: number;
   tracePaused: boolean;
@@ -40,6 +44,11 @@ interface HoloStageProps {
   selectedRepo: RepoTelemetry | null;
   mode3am: boolean;
   theme: ThemeMode;
+  showRail?: boolean;
+  showPulse?: boolean;
+  isStaticDemo?: boolean;
+  activeDemoDay?: DemoTimelineDay | null;
+  isLatestDemoDay?: boolean;
   briefingActive?: boolean;
   briefingStep?: number;
   stageHandleRef: React.MutableRefObject<HoloStageHandle | null>;
@@ -47,10 +56,15 @@ interface HoloStageProps {
   onSetTraceSourceFilter: (src: TraceSourceFilter) => void;
   onSetTraceTimeWindow: (win: TraceTimeWindow) => void;
   onTraceStepAdvance: (nextIndex: number) => void;
+  onClickTraceArc?: (hopIndex: number) => void;
   onSelectRepo: (repoId: string, pileKind?: PileKind) => void;
   onReturnOverview: () => void;
   onRetryTelemetry: () => void;
   onToggleBriefing?: () => void;
+  onTogglePulse?: () => void;
+  onToggleRail?: () => void;
+  onJumpLatestDay?: () => void;
+  onNavigate?: (view: AppView, query?: string) => void;
 }
 
 const FILTERS: Array<{ id: TopographyFilter; label: string }> = [
@@ -81,6 +95,7 @@ export function HoloStage({
   filterMode,
   showLinks,
   traceActive,
+  ambientTraceActive = false,
   traceHops,
   traceStepIndex,
   tracePaused,
@@ -90,6 +105,11 @@ export function HoloStage({
   selectedRepo,
   mode3am,
   theme,
+  showRail = false,
+  showPulse = false,
+  isStaticDemo = false,
+  activeDemoDay = null,
+  isLatestDemoDay = true,
   briefingActive = false,
   briefingStep = 0,
   stageHandleRef,
@@ -97,10 +117,15 @@ export function HoloStage({
   onSetTraceSourceFilter,
   onSetTraceTimeWindow,
   onTraceStepAdvance,
+  onClickTraceArc,
   onSelectRepo,
   onReturnOverview,
   onRetryTelemetry,
   onToggleBriefing,
+  onTogglePulse,
+  onToggleRail,
+  onJumpLatestDay,
+  onNavigate,
 }: HoloStageProps) {
   const glRef = useRef<HTMLCanvasElement | null>(null);
   const hudRef = useRef<HTMLCanvasElement | null>(null);
@@ -119,6 +144,8 @@ export function HoloStage({
   onSelectRef.current = onSelectRepo;
   const onAdvanceRef = useRef(onTraceStepAdvance);
   onAdvanceRef.current = onTraceStepAdvance;
+  const onClickArcRef = useRef(onClickTraceArc);
+  onClickArcRef.current = onClickTraceArc;
 
   useEffect(() => {
     const glCanvas = glRef.current;
@@ -130,6 +157,7 @@ export function HoloStage({
       onDoubleClickRepo: (repoId) => onSelectRef.current(repoId),
       onHoverReticle: (r) => setReticle(r),
       onTraceStepAdvance: (nextIdx) => onAdvanceRef.current(nextIdx),
+      onClickTraceArc: (hopIdx) => onClickArcRef.current?.(hopIdx),
       onRendererStatus: (isGl2) => setWebglActive(isGl2),
     });
     engineRef.current = engine;
@@ -158,6 +186,7 @@ export function HoloStage({
       showLinks,
       traceTheatre: {
         active: traceActive,
+        ambientActive: ambientTraceActive,
         hops: traceHops,
         stepIndex: traceStepIndex,
         paused: tracePaused,
@@ -173,6 +202,7 @@ export function HoloStage({
     filterMode,
     showLinks,
     traceActive,
+    ambientTraceActive,
     traceHops,
     traceStepIndex,
     tracePaused,
@@ -256,6 +286,30 @@ export function HoloStage({
         )}
       </div>
 
+      {online && isStaticDemo && activeDemoDay && !isLatestDemoDay && !traceActive && (
+        <div
+          className="stage-timeshift-banner"
+          data-testid="timeshift-anchor"
+          role="status"
+        >
+          <span className="timeshift-tag mono">⏪ REWOUND</span>
+          <span className="timeshift-text">
+            <strong>{activeDemoDay.dateLabel}</strong> ({activeDemoDay.isoDate}) —{' '}
+            {activeDemoDay.headline}
+          </span>
+          {onJumpLatestDay && (
+            <button
+              type="button"
+              className="ctrl-btn is-primary"
+              data-testid="return-latest-day-btn"
+              onClick={onJumpLatestDay}
+            >
+              Return to Day 14 →
+            </button>
+          )}
+        </div>
+      )}
+
       {online && onToggleBriefing && (
         <div className="stage-overlay-tr">
           <button
@@ -330,7 +384,87 @@ export function HoloStage({
         </div>
       )}
 
+      {/* Floating Progressive-Disclosure Action Dock when bottom Pulse dock is collapsed */}
+      {online && state && !showPulse && !traceActive && (
+        <div className="stage-floating-dock" data-testid="floating-stage-dock">
+          {ambientTraceActive && activeHop && onClickTraceArc && (
+            <button
+              type="button"
+              className={`float-pill float-pill-trace ${
+                activeHop.severity === 'error' ? 'is-error' : ''
+              }`}
+              data-testid="ambient-trace-unpack-btn"
+              onClick={() => onClickTraceArc(safeIdx)}
+              title="Click to unpack the chronological trace path, timeframe & Origin -> Destination deck"
+            >
+              <span className="float-live-dot" aria-hidden="true" />
+              <span className="mono float-pill-kicker">LIVE TRACE</span>
+              <span className="mono float-pill-route">
+                {activeHop.isCrossRepo && activeHop.prevRepoId
+                  ? `${activeHop.prevRepoId} → ${activeHop.repoId}`
+                  : activeHop.repoId}
+              </span>
+              <span className="float-pill-cta">Unpack recap →</span>
+            </button>
+          )}
+
+          {onTogglePulse && (
+            <button
+              type="button"
+              className="float-pill"
+              data-testid="float-open-pulse-btn"
+              onClick={onTogglePulse}
+              title="Open Time-Scrub Pulse Waveform — rewind 3D terrain to answer 'Where was I?'"
+            >
+              <span>⏪ Time &amp; Pulse</span>
+              {activeDemoDay && <span className="mono float-pill-sub">{activeDemoDay.dateLabel}</span>}
+            </button>
+          )}
+
+          {onToggleRail && !showRail && (
+            <button
+              type="button"
+              className="float-pill"
+              data-testid="float-open-radar-btn"
+              onClick={onToggleRail}
+              title="Open Flow & Anomaly Radar watchlist"
+            >
+              <span>Radar ({state.repos.length})</span>
+              {(() => {
+                const cnt = state.repos.filter(
+                  (r) => r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
+                ).length;
+                return cnt > 0 ? <span className="float-alert-badge">{cnt}!</span> : null;
+              })()}
+            </button>
+          )}
+
+          <InfoPopover
+            topicId="elevation"
+            buttonLabel="What am I seeing?"
+            align="up-right"
+            compact={false}
+            onOpenFieldGuide={onNavigate}
+          />
+        </div>
+      )}
+
       <div className="stage-legend" data-testid="stage-legend">
+        <InfoPopover
+          topicId={
+            traceActive
+              ? 'trace'
+              : drapeMode === 'entropy'
+              ? 'plinths'
+              : drapeMode === 'ontology'
+              ? 'geography'
+              : drapeMode === 'similarity'
+              ? 'links'
+              : 'drapes'
+          }
+          align="up-left"
+          onOpenFieldGuide={onNavigate}
+        />
         {traceActive ? (
           <>
             <span className="leg">

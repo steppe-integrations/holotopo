@@ -3,9 +3,11 @@ import type { DemoTimelineManifest } from '../../types';
 export interface TimelineScrubberProps {
   manifest: DemoTimelineManifest | null;
   dayIndex: number;
+  hoveredDayIndex?: number | null;
   playing: boolean;
   loadingDay: boolean;
   onSelectDay: (dayIndex: number) => void;
+  onHoverDay?: (dayIndex: number | null) => void;
   onPrevDay: () => void;
   onNextDay: () => void;
   onTogglePlay: () => void;
@@ -14,9 +16,11 @@ export interface TimelineScrubberProps {
 export function TimelineScrubber({
   manifest,
   dayIndex,
+  hoveredDayIndex = null,
   playing,
   loadingDay,
   onSelectDay,
+  onHoverDay,
   onPrevDay,
   onNextDay,
   onTogglePlay,
@@ -24,7 +28,12 @@ export function TimelineScrubber({
   const days = manifest?.days ?? [];
   const totalDays = days.length;
   const safeIdx = totalDays > 0 ? Math.max(0, Math.min(totalDays - 1, dayIndex)) : 0;
+  const previewDay =
+    hoveredDayIndex !== null && hoveredDayIndex !== safeIdx
+      ? days[hoveredDayIndex] ?? null
+      : null;
   const currentDay = days[safeIdx] ?? null;
+  const shownDay = previewDay ?? currentDay;
 
   return (
     <section
@@ -78,6 +87,7 @@ export function TimelineScrubber({
         >
           {days.map((day) => {
             const isActive = day.dayIndex === safeIdx;
+            const isHovered = day.dayIndex === hoveredDayIndex;
             const hasFaultOrBreach = day.breachCount > 0 || day.activeFaultCount > 0;
             const dayNumPadded = String(day.dayNumber).padStart(2, '0');
             return (
@@ -91,10 +101,12 @@ export function TimelineScrubber({
                 data-day-index={day.dayIndex}
                 data-has-breach={hasFaultOrBreach ? 'true' : 'false'}
                 className={`timeline-day-btn ${isActive ? 'is-active' : ''} ${
-                  hasFaultOrBreach ? 'has-breach' : ''
-                }`}
+                  isHovered ? 'is-hovered' : ''
+                } ${hasFaultOrBreach ? 'has-breach' : ''}`}
                 onClick={() => onSelectDay(day.dayIndex)}
-                title={`${day.dateLabel} (${day.isoDate}) — ${day.headline} · ${day.healthPct}% hlth · ${day.dirtyFiles} dirty${
+                onMouseEnter={() => onHoverDay?.(day.dayIndex)}
+                onMouseLeave={() => onHoverDay?.(null)}
+                title={`Click to morph 3D terrain to ${day.dateLabel} (${day.isoDate}) — ${day.headline} · ${day.healthPct}% hlth · ${day.dirtyFiles} dirty${
                   hasFaultOrBreach
                     ? ` · ${day.breachCount} breach, ${day.activeFaultCount} fault`
                     : ''
@@ -114,15 +126,26 @@ export function TimelineScrubber({
         </div>
 
         <div className="timeline-compact-meta">
-          <span className="timeline-date-label" data-testid="timeline-date-label">
-            {currentDay ? currentDay.dateLabel : '…'}
+          <span
+            className={`timeline-date-label ${previewDay ? 'is-preview' : ''}`}
+            data-testid="timeline-date-label"
+          >
+            {shownDay ? (previewDay ? `↗ ${shownDay.dateLabel}` : shownDay.dateLabel) : '…'}
           </span>
           <span
             className="timeline-headline"
             data-testid="timeline-headline"
-            title={currentDay ? `${currentDay.isoDate} · ${currentDay.headline} — ${currentDay.eventNote}` : ''}
+            title={
+              shownDay
+                ? `${shownDay.isoDate} · ${shownDay.headline} — ${shownDay.eventNote}`
+                : ''
+            }
           >
-            {currentDay ? currentDay.headline : 'Loading…'}
+            {shownDay
+              ? previewDay
+                ? `Click to morph 3D map: ${shownDay.headline}`
+                : shownDay.headline
+              : 'Loading…'}
           </span>
           {loadingDay && <span className="pill pill-cyan">SYNC</span>}
         </div>

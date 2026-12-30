@@ -65,6 +65,14 @@ export function SiteNav({
             {runtimeMode === 'live' ? 'Live 3D Cockpit' : 'Live 3D Demo'}
           </a>
           <a
+            href="#/field-guide"
+            className={`site-nav-link ${currentView === 'field-guide' ? 'is-active' : ''}`}
+            aria-current={currentView === 'field-guide' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'field-guide')}
+          >
+            Field Guide
+          </a>
+          <a
             href="#/handbook"
             className={`site-nav-link ${currentView === 'handbook' ? 'is-active' : ''}`}
             aria-current={currentView === 'handbook' ? 'page' : undefined}

@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import type { DemoTimelineManifest, HudState, RiverDetent, RiverTab } from '../../types';
+import type { AppView, DemoTimelineManifest, HudState, RiverDetent, RiverTab } from '../../types';
 import { formatSpeed } from '../../utils/traceTheatre';
 import type { TracePlaybackSpeed, TraceTheatreHop } from '../../utils/traceTheatre';
+import { InfoPopover } from './InfoPopover';
 import { PulseWaveform } from './PulseWaveform';
 import type { PulseScrubReadout } from './PulseWaveform';
 import { TimelineScrubber } from './TimelineScrubber';
@@ -32,6 +33,8 @@ interface ActivityRiverProps {
   onSetDetent: (detent: RiverDetent) => void;
   onFocusRepo: (repoId: string, focusRuleId?: string) => void;
   onInspectFromTrace: (repoId: string) => void;
+  onCloseDock?: () => void;
+  onNavigate?: (view: AppView, query?: string) => void;
 }
 
 const ALL_TABS: Array<{ id: RiverTab; label: string; moduleKey?: string }> = [
@@ -81,9 +84,12 @@ export function ActivityRiver({
   onSetDetent,
   onFocusRepo,
   onInspectFromTrace,
+  onCloseDock,
+  onNavigate,
 }: ActivityRiverProps) {
   const [copiedOtlp, setCopiedOtlp] = useState<boolean>(false);
   const [scrubReadout, setScrubReadout] = useState<PulseScrubReadout | null>(null);
+  const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
 
   const snapshots = state?.snapshots ?? [];
   const gitTraceHops = state?.traceHops ?? [];
@@ -424,13 +430,18 @@ export function ActivityRiver({
                     {activeFaultCount}!
                   </span>
                 )}
-                <span className="pulse-scrub-hint">hover to scrub</span>
+                <span className="pulse-scrub-hint">click wave to morph 3D map ↗</span>
               </>
             )}
           </div>
         )}
 
-        <div className="river-tabs" role="group" aria-label="Dock height">
+        <div className="river-tabs" role="group" aria-label="Dock height and info">
+          <InfoPopover
+            topicId={traceActive ? 'trace' : 'pulse'}
+            align="up-right"
+            onOpenFieldGuide={onNavigate}
+          />
           {DETENTS.map((d) => (
             <button
               key={d.id}
@@ -442,6 +453,18 @@ export function ActivityRiver({
               {d.label}
             </button>
           ))}
+          {onCloseDock && !traceActive && (
+            <button
+              type="button"
+              className="detent-btn"
+              data-testid="close-pulse-dock-btn"
+              onClick={onCloseDock}
+              title="Hide Pulse dock to maximize 3D map"
+              aria-label="Hide Pulse dock"
+            >
+              ×
+            </button>
+          )}
         </div>
       </div>
 
@@ -463,9 +486,11 @@ export function ActivityRiver({
                 state={state}
                 demoManifest={showScrubber ? demoManifest : null}
                 demoDayIndex={demoDayIndex}
+                hoveredDayIndex={hoveredDayIndex}
                 detent={detent}
                 selectedRepoId={selectedRepoId}
                 onSelectDay={onSelectDay}
+                onHoverDay={setHoveredDayIndex}
                 onFocusRepo={(id) => onFocusRepo(id)}
                 onScrubChange={setScrubReadout}
               />
@@ -592,9 +617,11 @@ export function ActivityRiver({
             <TimelineScrubber
               manifest={demoManifest}
               dayIndex={demoDayIndex}
+              hoveredDayIndex={hoveredDayIndex}
               playing={timelinePlaying}
               loadingDay={loadingDemoDay}
               onSelectDay={onSelectDay}
+              onHoverDay={setHoveredDayIndex}
               onPrevDay={onPrevDay}
               onNextDay={onNextDay}
               onTogglePlay={onToggleTimelinePlay}

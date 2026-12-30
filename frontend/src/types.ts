@@ -1,6 +1,7 @@
 export type AppView =
   | 'landing'
   | 'demo'
+  | 'field-guide'
   | 'handbook'
   | 'otel'
   | 'ontology'

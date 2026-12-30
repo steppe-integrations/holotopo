@@ -888,7 +888,7 @@ async function main() {
         maxBytes: FEATURE_MAX_BYTES,
         fps: 18,
         runAction: async (page, { markStart, capturePoster }) => {
-          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await page.goto(`${preview.url}/#/demo?panels=all`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
           // Focus a breach repo like drift-probe so Microscope Rail shows quarantine controls
@@ -932,12 +932,12 @@ async function main() {
         maxBytes: FEATURE_MAX_BYTES,
         fps: 18,
         runAction: async (page, { markStart, capturePoster }) => {
-          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await page.goto(`${preview.url}/#/demo?panels=all&tab=flow`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
           markStart();
           await page.waitForTimeout(600);
-          const flowTab = page.locator('button, [role="tab"]', { hasText: /\bFlow\b/i }).first();
+          const flowTab = page.locator('[data-testid="river-tab-flow"]').first();
           if ((await flowTab.count()) > 0 && (await flowTab.isVisible())) {
             await flowTab.click();
             await page.waitForTimeout(900);

@@ -11,9 +11,11 @@ interface PulseWaveformProps {
   state: HudState;
   demoManifest: DemoTimelineManifest | null;
   demoDayIndex: number;
+  hoveredDayIndex?: number | null;
   detent: RiverDetent;
   selectedRepoId: string | null;
   onSelectDay?: (dayIndex: number) => void;
+  onHoverDay?: (dayIndex: number | null) => void;
   onFocusRepo: (repoId: string) => void;
   onScrubChange?: (readout: PulseScrubReadout | null) => void;
 }
@@ -128,9 +130,11 @@ export function PulseWaveform({
   state,
   demoManifest,
   demoDayIndex,
+  hoveredDayIndex = null,
   detent,
   selectedRepoId,
   onSelectDay,
+  onHoverDay,
   onFocusRepo,
   onScrubChange,
 }: PulseWaveformProps) {
@@ -168,6 +172,13 @@ export function PulseWaveform({
           const isSecondSpike = s === 2 && totalFaults >= 3;
           const faultVal = isPeakSlot ? totalFaults : isSecondSpike ? Math.max(1, day.activeFaultCount) : 0;
 
+          const currentDirty = state.topography.totalDirtyFiles;
+          const dirtyDiff = day.dirtyFiles - currentDirty;
+          const deltaText =
+            day.dayIndex === demoDayIndex
+              ? 'current 3D terrain'
+              : `${dirtyDiff > 0 ? `+${dirtyDiff}` : dirtyDiff} dirty vs now · click to morph 3D map ↗`;
+
           points.push({
             idx: binIdx,
             x,
@@ -179,11 +190,11 @@ export function PulseWaveform({
             dayIndex: day.dayIndex,
             topRepoId: state.portfolio.highestRiskRepoId ?? state.repos[0]?.id ?? null,
             label: `${day.dateLabel} · ${day.isoDate}`,
-            detail: `${day.headline} · ${day.dirtyFiles} dirty · ${day.otelSpans} spans${
+            detail: `${day.headline} · ${day.dirtyFiles}D${
               totalFaults > 0
-                ? ` · ${day.breachCount} br${day.activeFaultCount > 0 ? ` / ${day.activeFaultCount} fault` : ''}`
-                : ` · ${day.healthPct}% hlth`
-            }`,
+                ? ` · ${day.breachCount} br${day.activeFaultCount > 0 ? `/${day.activeFaultCount} flt` : ''}`
+                : ` · ${day.healthPct}%`
+            } (${deltaText})`,
           });
         }
       }
@@ -381,7 +392,25 @@ export function PulseWaveform({
     [xs, model.points, model.maxSecondary]
   );
 
-  const hoveredPoint = hoverIdx !== null ? model.points[hoverIdx] ?? null : null;
+  const hoveredPoint = useMemo(() => {
+    if (hoverIdx !== null) return model.points[hoverIdx] ?? null;
+    if (model.mode === 'demo' && hoveredDayIndex !== null) {
+      return model.points[hoveredDayIndex * 4 + 1] ?? null;
+    }
+    return null;
+  }, [hoverIdx, hoveredDayIndex, model]);
+
+  const hoveredBandRect = useMemo(() => {
+    if (model.mode !== 'demo' || !demoManifest) return null;
+    const targetDay =
+      hoveredPoint?.dayIndex !== null && hoveredPoint?.dayIndex !== undefined
+        ? hoveredPoint.dayIndex
+        : hoveredDayIndex;
+    if (targetDay === null || targetDay === undefined) return null;
+    const total = Math.max(1, demoManifest.days.length);
+    const w = PAST_X / total;
+    return { x: targetDay * w, width: w };
+  }, [model.mode, demoManifest, hoveredPoint, hoveredDayIndex]);
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -391,8 +420,11 @@ export function PulseWaveform({
     const idx = clamp(Math.floor(ratio * model.points.length), 0, model.points.length - 1);
     setHoverIdx(idx);
     const pt = model.points[idx];
-    if (pt && onScrubChange) {
-      onScrubChange({
+    if (pt) {
+      if (model.mode === 'demo' && pt.dayIndex !== null) {
+        onHoverDay?.(pt.dayIndex);
+      }
+      onScrubChange?.({
         label: pt.label,
         detail: pt.detail,
         isFault: pt.faults > 0,
@@ -402,6 +434,7 @@ export function PulseWaveform({
 
   const handlePointerLeave = () => {
     setHoverIdx(null);
+    onHoverDay?.(null);
     onScrubChange?.(null);
   };
 
@@ -569,6 +602,20 @@ export function PulseWaveform({
               </g>
             );
           })}
+
+          {/* Synchronized Hover Day Band linking Day buttons <-> Waveform <-> 3D Terrain */}
+          {hoveredBandRect && (
+            <rect
+              x={hoveredBandRect.x}
+              y="0"
+              width={hoveredBandRect.width}
+              height={PLOT_BOTTOM}
+              fill="rgba(56, 189, 248, 0.10)"
+              stroke="rgba(103, 211, 234, 0.35)"
+              strokeWidth="1"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
 
           {/* Active Day Playhead hairline (static 14-day mode) */}
           {model.activeDayX !== null && (

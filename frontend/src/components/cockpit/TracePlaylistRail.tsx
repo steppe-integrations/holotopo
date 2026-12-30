@@ -1,18 +1,26 @@
 import { useEffect, useRef } from 'react';
+import type { AppView } from '../../types';
 import { formatSpeed, traceKindPillClass } from '../../utils/traceTheatre';
-import type { TracePlaybackSpeed, TraceTheatreHop } from '../../utils/traceTheatre';
+import type {
+  TracePlaybackSpeed,
+  TraceTheatreHop,
+  TraceTimeWindow,
+} from '../../utils/traceTheatre';
+import { InfoPopover } from './InfoPopover';
 
 interface TracePlaylistRailProps {
   hops: TraceTheatreHop[];
   stepIndex: number;
   paused: boolean;
   speed: TracePlaybackSpeed;
+  timeWindow?: TraceTimeWindow;
   onPrev: () => void;
   onNext: () => void;
   onTogglePause: () => void;
   onCycleSpeed: () => void;
   onJumpToHop: (index: number) => void;
   onExitTrace: () => void;
+  onNavigate?: (view: AppView, query?: string) => void;
 }
 
 export function TracePlaylistRail({
@@ -20,17 +28,22 @@ export function TracePlaylistRail({
   stepIndex,
   paused,
   speed,
+  timeWindow = 'all',
   onPrev,
   onNext,
   onTogglePause,
   onCycleSpeed,
   onJumpToHop,
   onExitTrace,
+  onNavigate,
 }: TracePlaylistRailProps) {
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
   const total = hops.length;
   const safeIdx = total > 0 ? Math.max(0, Math.min(total - 1, stepIndex)) : 0;
+  const activeHop = hops[safeIdx] ?? null;
   const progressPct = total > 0 ? Math.max(0, Math.min(100, ((safeIdx + 1) / total) * 100)) : 0;
+  const windowLabel =
+    timeWindow === '24h' ? 'Last 24 hours' : timeWindow === '7d' ? 'Last 7 days' : 'Full replay window';
 
   useEffect(() => {
     if (activeRowRef.current) {
@@ -53,15 +66,51 @@ export function TracePlaylistRail({
           <p className="rail-subtitle">Space Play/Pause · ←/→ Step · Click any hop to jump</p>
         </div>
 
-        <button
-          type="button"
-          className="ctrl-btn"
-          data-testid="trace-exit-btn"
-          onClick={onExitTrace}
-          title="Key 6 / Esc · Exit Trace Theatre"
-        >
-          ← Exit Trace
-        </button>
+        <div className="rail-header-actions">
+          <InfoPopover
+            topicId="trace"
+            buttonLabel="Why?"
+            align="right"
+            onOpenFieldGuide={onNavigate}
+          />
+          <button
+            type="button"
+            className="ctrl-btn"
+            data-testid="trace-exit-btn"
+            onClick={onExitTrace}
+            title="Key 6 / Esc · Exit Trace Theatre"
+          >
+            ← Exit
+          </button>
+        </div>
+      </div>
+
+      {/* Contextual "Why It Follows This Path & Hops" Explainer */}
+      <div className="trace-explainer-strip" data-testid="trace-explainer-strip">
+        <div className="trace-explainer-row mono">
+          <span className="pill pill-cyan">{windowLabel}</span>
+          <span className="muted">
+            {activeHop?.isOtel
+              ? 'OTLP span chain (W3C traceparent)'
+              : 'Chronological Git & swarm handoff'}
+          </span>
+        </div>
+        <p className="trace-explainer-text">
+          {activeHop?.isCrossRepo && activeHop.prevRepoId ? (
+            <>
+              <strong>Why it hopped:</strong> activity moved from{' '}
+              <span className="mono">{activeHop.prevRepoId}</span> (amber origin) →{' '}
+              <span className="mono">{activeHop.repoId}</span> (
+              {activeHop.severity === 'error' ? 'Sacred Red error halo' : 'cyan destination'}).
+              Click <strong>Inspect</strong> below to trace back to spans &amp; files.
+            </>
+          ) : (
+            <>
+              <strong>Chronological recap:</strong> replay overnight or recent swarm activity in
+              order. Amber rings mark origin peaks; cyan (or red on error) catches destination hops.
+            </>
+          )}
+        </p>
       </div>
 
       {/* Sticky Transport Controls */}

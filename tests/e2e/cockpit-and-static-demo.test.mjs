@@ -72,11 +72,11 @@ describe('HoloTopo 3D Cockpit — Static Preview Mode & Live Local Mode', () => 
         'Static preview must make ZERO /api/* or /v1/traces network requests'
       );
 
-      // WebGL2 / Canvas non-blank pixel check & v1.4 full-bleed stage proportions
+      // WebGL2 / Canvas non-blank pixel check & v1.5 full-bleed progressive-disclosure default
       const drape1Metrics = await analyzeLocatorPixels(page, canvas);
       assert.ok(
-        drape1Metrics.width >= 980 && drape1Metrics.height >= 620,
-        `Canvas box too small at 1440x900: ${drape1Metrics.width}x${drape1Metrics.height}`
+        drape1Metrics.width >= 1360 && drape1Metrics.height >= 780,
+        `Default full-bleed map canvas too small at 1440x900: ${drape1Metrics.width}x${drape1Metrics.height}`
       );
       assert.equal(
         drape1Metrics.hasNonBlankPixels,
@@ -84,13 +84,31 @@ describe('HoloTopo 3D Cockpit — Static Preview Mode & Live Local Mode', () => 
         `Canvas appears blank or flat: ${JSON.stringify({ ...drape1Metrics, pngBuffer: undefined })}`
       );
 
-      // v1.4 Pulse waveform line graph & default Flow Radar watchlist checks
+      // Progressive disclosure default: docks hidden until requested; floating Live Trace dock visible
+      assert.equal(await page.locator('[data-testid="microscope-rail"]').count(), 0, 'Right rail should start hidden by default for full-bleed map');
+      assert.equal(await page.locator('[data-testid="activity-river"]').count(), 0, 'Bottom Pulse dock should start hidden by default');
+      await page.locator('[data-testid="ambient-trace-unpack-btn"]').waitFor({ state: 'visible', timeout: 5000 });
+
+      // Click Live Trace unpack pill -> unfolds Trace Chronology Rail + contextual explainer + (i) InfoPopover
+      await page.locator('[data-testid="ambient-trace-unpack-btn"]').click();
+      await page.waitForSelector('[data-testid="trace-explainer-strip"]', { state: 'visible', timeout: 5000 });
+      await page.locator('[data-testid="info-btn-trace"]').first().click();
+      await page.waitForSelector('[data-testid="info-panel-trace"]', { state: 'visible', timeout: 5000 });
+      const infoText = await page.locator('[data-testid="info-panel-trace"]').innerText();
+      assert.match(infoText, /backend\/otel\.py/i, 'InfoPopover must link directly to GitHub source');
+      await page.keyboard.press('Escape'); // Must dismiss ONLY popover, keeping Trace active
+      await page.waitForTimeout(150);
+      assert.equal(await page.locator('[data-testid="info-panel-trace"]').count(), 0);
+      await page.locator('[data-testid="trace-exit-btn"]').click();
+      await page.waitForTimeout(250);
+
+      // Verify Pulse waveform & Flow Radar unfold cleanly on demand
       const pulseWaveform = page.locator('[data-testid="pulse-waveform"]');
       await pulseWaveform.waitFor({ state: 'visible', timeout: 5000 });
       const faultSpikes = await page.locator('[data-testid="pulse-fault-spike"]').count();
       assert.ok(faultSpikes >= 3, `Expected Sacred Red Pulse fault spikes on breach days, got ${faultSpikes}`);
       const railHeading = await page.locator('[data-testid="microscope-rail"]').innerText();
-      assert.match(railHeading, /FLOW & ANOMALY RADAR|Estate Watchlist/i, 'Cockpit should open cleanly on visual Flow & Anomaly Radar');
+      assert.match(railHeading, /FLOW & ANOMALY RADAR|Estate Watchlist/i, 'Right rail should default to visual Flow & Anomaly Radar');
 
       // Ensure focus is on stage (not an input) before driving hotkeys
       await page.keyboard.press('1');
@@ -153,6 +171,10 @@ describe('HoloTopo 3D Cockpit — Static Preview Mode & Live Local Mode', () => 
       await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
       const canvas = await waitForCockpitReady(page);
 
+      // Unfold bottom Time & Pulse scrubber via prominent progressive-disclosure control
+      await page.locator('[data-testid="float-open-pulse-btn"]').click();
+      await page.waitForTimeout(300);
+
       // Verify Day 14 default is loaded
       await page.waitForFunction(
         () => /Day\s*14/i.test(document.body.innerText),
@@ -160,9 +182,7 @@ describe('HoloTopo 3D Cockpit — Static Preview Mode & Live Local Mode', () => 
         { timeout: 10000 }
       );
 
-      const scrubber = page.locator(
-        '[data-testid="timeline-scrubber"], .timeline-scrubber, [aria-label*="Time Scrubber" i], [aria-label*="14-Day" i]'
-      ).first();
+      const scrubber = page.locator('[data-testid="timeline-scrubber"]').first();
       await scrubber.waitFor({ state: 'visible', timeout: 10000 });
 
       const day14Text = await scrubber.innerText();
@@ -190,6 +210,9 @@ describe('HoloTopo 3D Cockpit — Static Preview Mode & Live Local Mode', () => 
         day14Text.trim(),
         'Time Scrubber date/headline must update when stepping across days'
       );
+
+      // Rewinding to an earlier day must display the top-center Time-Shift Anchor pill
+      await page.waitForSelector('[data-testid="timeshift-anchor"]', { state: 'visible', timeout: 5000 });
 
       const bufEarlier = await canvas.screenshot({ type: 'png' });
       const dayDiff = await compareScreenshotBuffers(page, bufDay14, bufEarlier);

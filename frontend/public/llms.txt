@@ -5,6 +5,7 @@
 ## Canonical Public URLs
 
 - Live Interactive 3D Demo (14-day anonymized replay, zero install): https://steppe-integrations.github.io/holotopo/#/demo
+- Field Guide — Design Theory, Progressive Disclosure & Base Configs: https://steppe-integrations.github.io/holotopo/#/field-guide
 - Black-and-White Textbook Index (human view): https://steppe-integrations.github.io/holotopo/#/handbook
 - OpenTelemetry 1-Screen Spec (human view): https://steppe-integrations.github.io/holotopo/#/otel
 - Practice -> Ontology 1-Screen Spec (human view): https://steppe-integrations.github.io/holotopo/#/ontology
@@ -13,6 +14,7 @@
 
 ## Machine-Readable Plain-Text Specifications (Zero JS Required)
 
+- Field Guide, Design Philosophy & Base Configuration Map: https://steppe-integrations.github.io/holotopo/field-guide.md
 - Agent Self-Grill Protocol (Recon + Auto-Tap & Prompt Coach): https://steppe-integrations.github.io/holotopo/agent-grill.md
 - Visual Grammar & Agent Customization Dictionary (shapes, colors, arcs, temporal motion): https://steppe-integrations.github.io/holotopo/visual-grammar.md
 - OpenTelemetry OTLP/HTTP JSON Spec: https://steppe-integrations.github.io/holotopo/otel.md

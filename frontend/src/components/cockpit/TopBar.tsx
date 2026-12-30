@@ -1,4 +1,5 @@
 import type { AppMode, AppView, DrapeMode, HudState, RuntimeMode, ThemeMode } from '../../types';
+import { InfoPopover } from './InfoPopover';
 
 interface TopBarProps {
   state: HudState | null;
@@ -9,15 +10,19 @@ interface TopBarProps {
   drapeMode: DrapeMode;
   showLinks: boolean;
   showTrace: boolean;
+  showRail: boolean;
+  showPulse: boolean;
   readOnlyExternal: boolean;
   mutationsLocked: boolean;
   busyAction: string | null;
   confirmReset: boolean;
   shareCopied: boolean;
-  onNavigate: (view: AppView) => void;
+  onNavigate: (view: AppView, query?: string) => void;
   onSetDrape: (drape: DrapeMode) => void;
   onToggleLinks: () => void;
   onToggleTrace: () => void;
+  onToggleRail: () => void;
+  onTogglePulse: () => void;
   onOpenFlowTab: () => void;
   onToggleMode: () => void;
   onToggleTheme: () => void;
@@ -70,6 +75,8 @@ export function TopBar({
   drapeMode,
   showLinks,
   showTrace,
+  showRail,
+  showPulse,
   readOnlyExternal,
   mutationsLocked,
   busyAction,
@@ -79,6 +86,8 @@ export function TopBar({
   onSetDrape,
   onToggleLinks,
   onToggleTrace,
+  onToggleRail,
+  onTogglePulse,
   onOpenFlowTab,
   onToggleMode,
   onToggleTheme,
@@ -97,6 +106,11 @@ export function TopBar({
   const traceEnabled = modules?.['trace-theatre-otel'] !== false;
   const crewEnabled = modules?.['crew-progress-flow'] !== false;
   const showProgressPill = Boolean(crewEnabled && pf && pf.status !== 'disabled');
+  const alertCount = state
+    ? state.repos.filter(
+        (r) => r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
+      ).length
+    : 0;
 
   return (
     <header className="topbar" data-testid="top-strip">
@@ -149,6 +163,15 @@ export function TopBar({
           >
             Guide
           </button>
+          <button
+            type="button"
+            className="site-nav-btn is-accent"
+            data-testid="nav-field-guide-btn"
+            onClick={() => onNavigate('field-guide')}
+            title="Open Field Guide — Visual Grammar, Design Theory & Base Configs"
+          >
+            Field Guide
+          </button>
         </nav>
       </div>
 
@@ -194,12 +217,44 @@ export function TopBar({
             aria-pressed={showTrace}
             className={`overlay-btn ${showTrace ? 'active' : ''}`}
             onClick={onToggleTrace}
-            title="Hotkey 6 · Toggle live OTel / commit trace replay"
+            title="Hotkey 6 · Recap chronological OTLP spans & Git hops"
           >
             <kbd>6</kbd>
             <span>Trace</span>
           </button>
         )}
+
+        <span className="bar-divider" aria-hidden="true" />
+
+        <button
+          type="button"
+          data-testid="toggle-pulse-btn"
+          aria-pressed={showPulse}
+          className={`dock-toggle-btn ${showPulse ? 'active' : ''}`}
+          onClick={onTogglePulse}
+          title="Open Time-Scrub Pulse Waveform — rewind 3D terrain & answer 'Where was I?'"
+        >
+          <span>Pulse</span>
+          {isStaticDemo && <span className="dock-toggle-tag">14d</span>}
+        </button>
+
+        <button
+          type="button"
+          data-testid="toggle-rail-btn"
+          aria-pressed={showRail}
+          className={`dock-toggle-btn ${showRail ? 'active' : ''}`}
+          onClick={onToggleRail}
+          title="Open Flow & Anomaly Radar / Plot Microscope rail"
+        >
+          <span>Radar</span>
+          {alertCount > 0 && <span className="dock-toggle-alert">{alertCount}</span>}
+        </button>
+
+        <InfoPopover
+          topicId={showTrace ? 'trace' : showLinks ? 'links' : 'drapes'}
+          align="left"
+          onOpenFieldGuide={onNavigate}
+        />
       </nav>
 
       <div className="topbar-right">
@@ -217,7 +272,7 @@ export function TopBar({
             </span>
           </span>
 
-          <span className="t-item" data-testid="snapshot-delta">
+          <span className="t-item t-secondary" data-testid="snapshot-delta">
             <span className="t-lbl">Δ</span>
             <span
               className={`t-val ${
@@ -233,7 +288,7 @@ export function TopBar({
           </span>
 
           <span
-            className="t-item"
+            className="t-item t-secondary"
             data-testid="dirty-count"
             title="Total uncommitted dirty files across estate"
           >
@@ -244,7 +299,7 @@ export function TopBar({
           </span>
 
           <span
-            className="t-item"
+            className="t-item t-secondary"
             data-testid="wt-count"
             title="Active git worktrees across estate"
           >
@@ -311,7 +366,7 @@ export function TopBar({
               </span>
             ))}
 
-          <span className="t-item" data-testid="laps-count">
+          <span className="t-item t-secondary" data-testid="laps-count">
             <span className="t-lbl">LAPS</span>
             <span
               className={`t-val ${
