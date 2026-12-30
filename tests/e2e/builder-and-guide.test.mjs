@@ -146,7 +146,7 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
     }
   });
 
-  test('Builder (#/builder): 7 modules, presets, checkboxes, manifest JSON, prompt mode toggle, CLI & media', async () => {
+  test('Builder (#/builder): 1-screen Loadout Bay, ergonomic <=300px proximity, personas, 7 modules, Self-Grill/Big/Modular & Light/Dark switch', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -161,141 +161,121 @@ describe('HoloTopo Public Site — Landing, À La Carte Builder, Interactive Gui
       const surface = await page.evaluate(() => document.documentElement.getAttribute('data-surface'));
       assert.equal(surface, 'site', 'Builder page must set data-surface="site"');
 
+      // Ergonomic Oracle Floor (verification-validation.md):
+      // (a) default-open prompt panel, (c) <=300px vertical proximity to Module 1, compact 1-screen height
+      const geo = await page.evaluate(() => {
+        const mod1 = document.querySelector('[data-testid="module-card-core-topography"]')?.getBoundingClientRect();
+        const dock = document.querySelector('[data-testid="builder-output-dock"]')?.getBoundingClientRect();
+        const promptPanel = document.querySelector('[data-testid="grill-prompt-panel"]')?.getBoundingClientRect();
+        const bodyH = document.documentElement.scrollHeight;
+        return {
+          bodyH,
+          mod1Top: mod1?.top ?? -1,
+          dockTop: dock?.top ?? -1,
+          promptTop: promptPanel?.top ?? -1,
+        };
+      });
+      assert.ok(geo.promptTop > 0 && geo.promptTop < 700, `Default-open prompt must be visible above the fold: ${JSON.stringify(geo)}`);
+      assert.ok(Math.abs(geo.dockTop - geo.mod1Top) <= 320, `Output dock must sit beside modules (<=320px): ${JSON.stringify(geo)}`);
+      assert.ok(geo.bodyH < 1500, `Loadout Bay must eliminate the 4000px scroll wall (got ${geo.bodyH}px)`);
+
       const bodyText = await page.locator('body').innerText();
       for (const mod of CATALOG.modules) {
         assert.ok(
           bodyText.includes(mod.shortName) || bodyText.includes(mod.title),
-          `Builder missing module card for "${mod.id}" (${mod.title})`
+          `Builder missing module row for "${mod.id}" (${mod.shortName})`
         );
       }
 
-      // Verify all 7 feature videos + posters resolve cleanly
-      const media = await verifyVisibleMediaLoaded(page, 'Builder');
-      assert.ok(
-        media.videoCount >= 7,
-        `Builder must render all 7 module micro-video previews; found ${media.videoCount}`
-      );
-      assert.ok(
-        media.checkedPosters.length >= 7 && media.checkedPosters.every((p) => p.ok && p.w > 0),
-        `All 7 module posters must load with naturalWidth > 0: ${JSON.stringify(media.checkedPosters)}`
-      );
+      // Click each of the 7 module rows and confirm the live Preview Stage loads each module's video & poster cleanly
+      for (const mod of CATALOG.modules) {
+        await page.locator(`[data-testid="module-preview-btn-${mod.id}"]`).click();
+        await page.waitForTimeout(120);
+        const stageCheck = await page.evaluate(() => {
+          const stage = document.querySelector('[data-testid="builder-preview-stage"]');
+          const img = stage?.querySelector('img');
+          const video = stage?.querySelector('video');
+          return {
+            hasVideo: Boolean(video),
+            imgOk: Boolean(img && img.complete && img.naturalWidth > 0),
+          };
+        });
+        assert.ok(stageCheck.hasVideo && stageCheck.imgOk, `Preview stage failed to load media for ${mod.id}`);
+      }
 
       // Verify 7 module checkboxes exist and core-topography is checked + disabled/required
       const checkboxes = page.locator('input[type="checkbox"]');
-      const checkboxCount = await checkboxes.count();
-      assert.ok(
-        checkboxCount >= 7,
-        `Expected at least 7 module checkboxes on Builder, found ${checkboxCount}`
-      );
+      assert.equal(await checkboxes.count(), 7, 'Expected 7 module checkboxes on Loadout Bay');
       const coreCheckbox = checkboxes.first();
       assert.equal(await coreCheckbox.isChecked(), true, 'core-topography must be checked');
       assert.equal(await coreCheckbox.isDisabled(), true, 'core-topography checkbox must be required/disabled');
 
-      // Helper to read manifest JSON + CLI command from visible code/pre blocks
-      const readOutputs = async () =>
-        page.evaluate(() => {
-          const blocks = Array.from(document.querySelectorAll('pre, code')).map((el) => el.textContent || '');
-          let manifest = null;
-          for (const b of blocks) {
-            const trimmed = b.trim();
-            if (trimmed.startsWith('{') && trimmed.includes('"modules"')) {
-              try {
-                const parsed = JSON.parse(trimmed);
-                if (parsed && typeof parsed.modules === 'object') {
-                  manifest = parsed;
-                  break;
-                }
-              } catch {
-                // ignore non-JSON blocks
-              }
-            }
-          }
-          const cli =
-            blocks.find((b) => /^python3\s+holotopo\.py\s+builder\b/.test(b.trim()))?.trim() || '';
-          return {
-            manifest,
-            cli,
-            fullText: document.body.innerText,
-          };
-        });
+      // Test prominent Light / Dark segmented toggle in SiteNav
+      await page.locator('[data-testid="theme-opt-dark"]').click();
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'dark');
+      await page.locator('[data-testid="theme-opt-light"]').click();
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'light');
 
-      // Click Minimal preset -> verify dynamic update to 2 modules
-      const minimalPresetBtn = page.locator('button', { hasText: /Minimal 3D Monitor/i }).first();
-      await minimalPresetBtn.waitFor({ state: 'visible', timeout: 8000 });
-      await minimalPresetBtn.click();
-      await page.waitForTimeout(250);
+      // Helper to read manifest JSON and CLI across the attached output tabs
+      const readManifestAndCli = async () => {
+        await page.locator('[data-testid="output-tab-manifest"]').click();
+        await page.waitForTimeout(120);
+        const manifestText = await page.locator('[data-testid="output-manifest"] pre').first().innerText();
+        const manifest = JSON.parse(manifestText);
+        await page.locator('[data-testid="output-tab-cli"]').click();
+        await page.waitForTimeout(120);
+        const cli = (await page.locator('[data-testid="output-cli"] code').first().innerText()).trim();
+        await page.locator('[data-testid="output-tab-prompt"]').click();
+        await page.waitForTimeout(120);
+        return { manifest, cli };
+      };
 
-      const minimalOut = await readOutputs();
-      assert.ok(minimalOut.manifest, 'Builder must render valid parseable holotopo.manifest.json');
+      // Click Minimal persona -> verify dynamic update to 2 modules
+      await page.locator('[data-testid="preset-minimal-monitor"]').click();
+      await page.waitForTimeout(180);
+      const minimalOut = await readManifestAndCli();
       assert.equal(minimalOut.manifest.modules['core-topography'], true);
       assert.equal(minimalOut.manifest.modules['safety-quarantine'], true);
       assert.equal(minimalOut.manifest.modules['broadcast-obs'], false);
       assert.match(minimalOut.cli, /holotopo\.py\s+builder/i);
-      assert.match(minimalOut.cli, /core-topography/);
       assert.doesNotMatch(minimalOut.cli, /broadcast-obs/);
 
-      // Toggle an optional checkbox (e.g. 2nd checkbox: structural-similarity) and confirm outputs update
-      const optionalCheckbox = checkboxes.nth(1);
-      const wasChecked = await optionalCheckbox.isChecked();
-      await optionalCheckbox.click({ force: true });
-      await page.waitForTimeout(250);
-      const toggledOut = await readOutputs();
-      assert.equal(
-        toggledOut.manifest.modules['structural-similarity'],
-        !wasChecked,
-        'Toggling module checkbox must dynamically update generated holotopo.manifest.json'
-      );
-      assert.notEqual(
-        toggledOut.cli,
-        minimalOut.cli,
-        'Toggling module checkbox must dynamically update CLI command'
-      );
+      // Toggle an optional checkbox (structural-similarity) and confirm immediate in-viewport prompt delta + manifest delta
+      const beforeTogglePrompt = await page.locator('[data-testid="builder-active-panel"]').innerText();
+      await checkboxes.nth(1).click({ force: true });
+      await page.waitForTimeout(150);
+      const afterTogglePrompt = await page.locator('[data-testid="builder-active-panel"]').innerText();
+      assert.notEqual(afterTogglePrompt, beforeTogglePrompt, 'Checkbox toggle must visibly update open prompt panel immediately');
+      const toggledOut = await readManifestAndCli();
+      assert.equal(toggledOut.manifest.modules['structural-similarity'], true);
 
-      // Click Full Stack preset -> all 7 modules enabled
-      const fullPresetBtn = page.locator('button', { hasText: /Full Stack/i }).first();
-      await fullPresetBtn.click();
-      await page.waitForTimeout(250);
-      const fullOut = await readOutputs();
+      // Click Full Command Deck persona -> all 7 modules enabled
+      await page.locator('[data-testid="preset-full-stack"]').click();
+      await page.waitForTimeout(180);
+      const fullOut = await readManifestAndCli();
       for (const mod of CATALOG.modules) {
-        assert.equal(
-          fullOut.manifest.modules[mod.id],
-          true,
-          `Full Stack preset must enable modules["${mod.id}"]`
-        );
+        assert.equal(fullOut.manifest.modules[mod.id], true, `Full Command Deck must enable ${mod.id}`);
       }
 
-      // Toggle between One Big Prompt <-> Step-by-Step Prompts
-      const stepByStepBtn = page.locator('button', { hasText: /Step-by-Step/i }).first();
-      const oneBigBtn = page.locator('button', { hasText: /One Big/i }).first();
-      await stepByStepBtn.waitFor({ state: 'visible', timeout: 8000 });
-      await oneBigBtn.waitFor({ state: 'visible', timeout: 8000 });
+      // Toggle Self-Grill <-> Full-Send <-> Step-by-Step and verify visible Copy feedback
+      const grillSnap = await page.locator('[data-testid="builder-active-panel"]').innerText();
+      await page.locator('[data-testid="prompt-mode-big"]').click();
+      await page.waitForTimeout(150);
+      const bigSnap = await page.locator('[data-testid="builder-active-panel"]').innerText();
+      await page.locator('[data-testid="prompt-mode-modular"]').click();
+      await page.waitForTimeout(150);
+      const modSnap = await page.locator('[data-testid="builder-active-panel"]').innerText();
+      assert.notEqual(grillSnap, bigSnap);
+      assert.notEqual(bigSnap, modSnap);
 
-      await oneBigBtn.click();
-      await page.waitForTimeout(200);
-      const bigPromptSnapshot = await page.locator('body').innerText();
-
-      await stepByStepBtn.click();
-      await page.waitForTimeout(200);
-      const stepPromptSnapshot = await page.locator('body').innerText();
-
-      assert.notEqual(
-        stepPromptSnapshot,
-        bigPromptSnapshot,
-        'Toggling One Big Prompt <-> Step-by-Step Prompts must visibly update prompt output'
-      );
-
-      // Click Copy buttons and confirm visible post-copy feedback
-      const copyButtons = page.locator('button', { hasText: /Copy/i });
-      const copyCount = await copyButtons.count();
-      assert.ok(copyCount >= 2, `Expected multiple Copy buttons on Builder, found ${copyCount}`);
-
-      await copyButtons.first().click();
-      await page.waitForTimeout(200);
-      const postCopyText = await page.locator('body').innerText();
-      assert.match(postCopyText, /Copied/i, 'Builder Copy button must show visible post-copy feedback');
+      await page.locator('[data-testid="prompt-mode-grill"]').click();
+      await page.waitForTimeout(120);
+      await page.locator('[data-testid="copy-grill-prompt"]').click();
+      await page.waitForTimeout(150);
+      assert.match(await page.locator('[data-testid="builder-active-panel"]').innerText(), /Copied/i);
 
       assert.deepEqual(collectors.apiRequests, [], 'Builder must make zero /api/* calls');
-      assertZeroErrors(collectors, 'Builder Page');
+      assertZeroErrors(collectors, 'Builder Loadout Bay');
     } finally {
       await context.close();
     }

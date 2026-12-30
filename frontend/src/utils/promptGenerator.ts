@@ -354,3 +354,37 @@ export function buildCliCommand(
 
   return parts.join(' ');
 }
+
+export function buildSelfGrillPrompt(
+  selectedIds: string[],
+  options: BuilderOptions = DEFAULT_BUILDER_OPTIONS
+): string {
+  const normalized = normalizeSelectedModules(selectedIds);
+  const selectedModules = getSelectedModuleSpecs(normalized);
+  const agent = getAgentMeta(options.agent);
+  const workspaceRoot = sanitizeWorkspace(options.workspaceRoot);
+  const port = sanitizePort(options.port);
+  const hasOtel = normalized.includes('trace-theatre-otel');
+
+  const lines: string[] = [
+    `Read https://steppe-integrations.github.io/holotopo/agent-grill.md and run Mode A (Recon + Auto-Tap) for ${agent.label}.`,
+    '',
+    '1. SILENT LOCAL RECON FIRST (GIT_OPTIONAL_LOCKS=0, zero writes):',
+    `   - Check Python 3.10+, Git, port ${port}, and inspect \`${workspaceRoot}\` (repo count, existing OpenTelemetry SDKs, governance markers).`,
+    '   - Never ask me anything you could inspect yourself.',
+    '',
+    `2. FOCUSED SELF-GRILL (3-5 questions max, pre-scoped to my ${selectedModules.length} selected modules):`,
+    ...selectedModules.map((m) => `   - ${m.id} (${m.shortName})`),
+    hasOtel
+      ? '   - Reference https://steppe-integrations.github.io/holotopo/otel.md for OTLP/HTTP JSON (`POST /v1/traces`) wiring.'
+      : '   - Start Git-only (OTLP can be added later via https://steppe-integrations.github.io/holotopo/otel.md).',
+    '   - Reference https://steppe-integrations.github.io/holotopo/ontology.md for practice-to-ontology markers.',
+    '',
+    '3. SCOPED READ-ONLY SELF-TAP & RECEIPT:',
+    `   - Clone steppe-integrations/holotopo, write only git-ignored \`holotopo.local.json\` via:`,
+    `     \`python3 holotopo.py builder --modules ${normalized.join(',')} --workspace ${workspaceRoot} --port ${port} --format manifest --out ./holotopo.local.json\``,
+    `   - Launch \`python3 holotopo.py --manifest ./holotopo.local.json\`, verify \`GET http://127.0.0.1:${port}/api/health\`, confirm Tier-A Read-Only (0 writes to my repos), and return a 1-screen Form/Setup/Substance table.`,
+  ];
+
+  return lines.join('\n');
+}

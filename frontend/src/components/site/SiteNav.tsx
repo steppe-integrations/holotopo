@@ -4,7 +4,7 @@ export interface SiteNavProps {
   currentView: AppView;
   runtimeMode: 'live' | 'static-demo';
   theme: 'light' | 'dark';
-  onToggleTheme: () => void;
+  onToggleTheme: (next?: 'light' | 'dark') => void;
   onNavigate: (view: AppView, query?: string) => void;
 }
 
@@ -107,6 +107,31 @@ export function SiteNav({
         </nav>
 
         <div className="site-nav-actions">
+          <div
+            className="site-theme-switch"
+            role="group"
+            aria-label="Color theme"
+            data-testid="site-theme-toggle"
+          >
+            <button
+              type="button"
+              className={`site-theme-opt ${theme === 'light' ? 'is-active' : ''}`}
+              aria-pressed={theme === 'light'}
+              onClick={() => onToggleTheme('light')}
+              data-testid="theme-opt-light"
+            >
+              ☀ Light
+            </button>
+            <button
+              type="button"
+              className={`site-theme-opt ${theme === 'dark' ? 'is-active' : ''}`}
+              aria-pressed={theme === 'dark'}
+              onClick={() => onToggleTheme('dark')}
+              data-testid="theme-opt-dark"
+            >
+              ☾ Dark
+            </button>
+          </div>
           <a
             href="https://github.com/steppe-integrations/holotopo"
             target="_blank"
@@ -115,15 +140,6 @@ export function SiteNav({
           >
             GitHub
           </a>
-          <button
-            type="button"
-            className="site-btn site-btn-secondary site-btn-sm"
-            onClick={onToggleTheme}
-            data-testid="site-theme-toggle"
-            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-          >
-            {theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
-          </button>
         </div>
       </div>
     </header>

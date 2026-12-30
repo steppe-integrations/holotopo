@@ -166,8 +166,12 @@ export function App() {
     [runtimeMode]
   );
 
-  const handleToggleSiteTheme = useCallback(() => {
-    setSiteTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
+  const handleToggleSiteTheme = useCallback((next?: 'light' | 'dark') => {
+    setSiteTheme((prev) => {
+      const target = next ?? (prev === 'dark' ? 'light' : 'dark');
+      trackClarityEvent(`theme:${target}`);
+      return target;
+    });
   }, []);
 
   if (view === 'demo') {

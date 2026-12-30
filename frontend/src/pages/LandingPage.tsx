@@ -94,6 +94,53 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
         </div>
       </section>
 
+      {/* WHY FIXED 3D TOPOGRAPHY BEATS WALLS OF TEXT (COGNITIVE / RTS THESIS) */}
+      <section className="site-section site-cognition-section" id="why-spatial" data-testid="landing-why-spatial">
+        <div className="site-container">
+          <div className="site-section-head">
+            <span className="site-eyebrow">Command &amp; Conquer Minimap Heritage · Cognitive Physiology</span>
+            <h2>Built to Stop Context-Shift Fatigue — Not Add Another Wall of Text</h2>
+            <p className="site-section-lead">
+              Managing 10–30 repos alongside AI agent swarms drains working memory every time you
+              alt-tab and re-read terminal walls. HoloTopo borrows real-time strategy geography so
+              your visual cortex reads the whole estate in a single glance.
+            </p>
+          </div>
+
+          <div className="site-cognition-grid">
+            <article className="site-cognition-beat">
+              <span className="site-cognition-num">01 · SPATIAL MEMORY</span>
+              <h3>Fixed Coordinates — Read Each Name Once</h3>
+              <p>
+                Every repo keeps a permanent <code>(x, z)</code> ridge position. Your brain binds
+                each repository to a physical place once — when a peak rises or settles, you know
+                which service moved without re-reading a single list.
+              </p>
+            </article>
+
+            <article className="site-cognition-beat">
+              <span className="site-cognition-num">02 · &lt; 250 MS POP-OUT</span>
+              <h3>Height &amp; Earned Sacred Red</h3>
+              <p>
+                Elevation and a single strictly reserved <strong>Sacred Red</strong> channel fire
+                early visual processing in parallel — replacing slow, serial lexical decoding of 16{' '}
+                <code>git status</code> blocks.
+              </p>
+            </article>
+
+            <article className="site-cognition-beat">
+              <span className="site-cognition-num">03 · CREATIVE HEADROOM</span>
+              <h3>Zoom In Only When a Peak Earns It</h3>
+              <p>
+                Stay at calm <code>Esc</code> overview while swarms run. Click a peak or hit{' '}
+                <code>F</code> for the Microscope Rail only when real drift, a copy-fork, or an
+                OTLP error demands a human call — leaving your brain free to build.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       {/* FLAGSHIP 1-URL AGENT SELF-GRILL + SYMBIOTIC STANDARDS TEXTBOOK */}
       <section className="site-section site-section-alt" id="agent-self-grill" data-testid="landing-agent-grill">
         <div className="site-container">
