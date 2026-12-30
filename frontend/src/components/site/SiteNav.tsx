@@ -1,0 +1,107 @@
+import type { AppView } from '../../App';
+
+export interface SiteNavProps {
+  currentView: AppView;
+  runtimeMode: 'live' | 'static-demo';
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  onNavigate: (view: AppView) => void;
+}
+
+export function SiteNav({
+  currentView,
+  runtimeMode,
+  theme,
+  onToggleTheme,
+  onNavigate,
+}: SiteNavProps) {
+  const handleNavClick = (event: React.MouseEvent<HTMLAnchorElement>, view: AppView) => {
+    event.preventDefault();
+    onNavigate(view);
+  };
+
+  return (
+    <header className="site-nav">
+      <div className="site-nav-inner">
+        <a
+          href="#/"
+          className="site-brand"
+          onClick={(e) => handleNavClick(e, 'landing')}
+        >
+          <span className="site-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
+              <path
+                d="M3 18L9 7L13.5 13.5L16.5 9L21 18H3Z"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+              <circle cx="9" cy="7" r="1.8" fill="currentColor" />
+            </svg>
+          </span>
+          <span className="site-brand-text">
+            <strong>HoloTopo</strong>
+            <span className="site-brand-sub">
+              {runtimeMode === 'live' ? 'Live Local' : 'Public Hub'}
+            </span>
+          </span>
+        </a>
+
+        <nav className="site-nav-links" aria-label="Primary navigation">
+          <a
+            href="#/"
+            className={`site-nav-link ${currentView === 'landing' ? 'is-active' : ''}`}
+            aria-current={currentView === 'landing' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'landing')}
+          >
+            Overview
+          </a>
+          <a
+            href="#/demo"
+            className={`site-nav-link ${currentView === 'demo' ? 'is-active' : ''}`}
+            aria-current={currentView === 'demo' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'demo')}
+          >
+            {runtimeMode === 'live' ? 'Live 3D Cockpit' : 'Live 3D Demo'}
+          </a>
+          <a
+            href="#/builder"
+            className={`site-nav-link ${currentView === 'builder' ? 'is-active' : ''}`}
+            aria-current={currentView === 'builder' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'builder')}
+          >
+            Feature Builder
+          </a>
+          <a
+            href="#/guide"
+            className={`site-nav-link ${currentView === 'guide' ? 'is-active' : ''}`}
+            aria-current={currentView === 'guide' ? 'page' : undefined}
+            onClick={(e) => handleNavClick(e, 'guide')}
+          >
+            Interactive Guide
+          </a>
+        </nav>
+
+        <div className="site-nav-actions">
+          <a
+            href="https://github.com/steppe-integrations/holotopo"
+            target="_blank"
+            rel="noreferrer"
+            className="site-btn site-btn-ghost site-btn-sm"
+          >
+            GitHub
+          </a>
+          <button
+            type="button"
+            className="site-btn site-btn-secondary site-btn-sm"
+            onClick={onToggleTheme}
+            data-testid="site-theme-toggle"
+            aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
+          >
+            {theme === 'dark' ? 'Light Theme' : 'Dark Theme'}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}

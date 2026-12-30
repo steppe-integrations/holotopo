@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Redirecting — HoloTopo</title>
+    <script>
+      (function () {
+        var loc = window.location;
+        var path = loc.pathname || '/';
+        var search = loc.search || '';
+        var segments = path.split('/').filter(Boolean);
+        var routeNames = { demo: 'demo', cockpit: 'demo', builder: 'builder', guide: 'guide', landing: 'landing' };
+        var last = segments.length ? segments[segments.length - 1].toLowerCase() : '';
+        var hashRoute = '#/';
+        var baseSegments = segments.slice();
+
+        if (routeNames[last]) {
+          hashRoute = '#/' + routeNames[last];
+          baseSegments.pop();
+        }
+
+        var basePath = baseSegments.length ? '/' + baseSegments.join('/') + '/' : '/';
+        var target = loc.origin + basePath + search + (loc.hash && loc.hash.length > 1 ? loc.hash : hashRoute);
+        loc.replace(target);
+      })();
+    </script>
+  </head>
+  <body>
+    <p>Redirecting to <a href="./">HoloTopo</a>...</p>
+  </body>
+</html>

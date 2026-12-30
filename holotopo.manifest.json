@@ -1,0 +1,300 @@
+{
+  "schemaVersion": "3.0.0",
+  "projectTitle": "HoloTopo · Holographic Topography",
+  "workspaceRoot": "./sandbox/repos",
+  "stateDir": "./sandbox/state",
+  "quarantineDir": "./sandbox/quarantine",
+  "modules": {
+    "core-topography": true,
+    "structural-similarity": true,
+    "trace-theatre-otel": true,
+    "safety-quarantine": true,
+    "crew-progress-flow": true,
+    "broadcast-obs": true,
+    "self-tap-onboarding": true
+  },
+  "api": {
+    "host": "127.0.0.1",
+    "defaultPort": 8896,
+    "hudPort": 4176
+  },
+  "otel": {
+    "enabled": true,
+    "otlpHttpPath": "/v1/traces",
+    "maxStoredSpans": 2000,
+    "emitInternalScanSpans": true
+  },
+  "progressFeed": {
+    "enabled": false,
+    "url": null,
+    "pollSeconds": 30,
+    "timeoutSeconds": 3.0,
+    "threadRepoMap": {}
+  },
+  "topography": {
+    "maxPeaks": 36,
+    "westTerritoryLabel": "GOVERNED CORE",
+    "eastTerritoryLabel": "EXPLORATORY R&D",
+    "ontologyMarkers": [
+      "DECISIONS.md",
+      "CHARTER.md",
+      "SPEC.md",
+      "CONTRACT.md",
+      "AGENTS.md",
+      "registry.json",
+      "app-registry.json",
+      "contracts/TEMPLATE.contract.json",
+      "holotopo.manifest.json",
+      ".holotopo/certified.json"
+    ],
+    "similarityThreshold": 0.14,
+    "copyForkThreshold": 0.72
+  },
+  "wipCap": {
+    "label": "1-2-1",
+    "activePrimary": 1,
+    "supporting": 2,
+    "spike": 1,
+    "maxActiveTotal": 16
+  },
+  "guardrails": [
+    {
+      "id": "branch_cap",
+      "label": "Branch Cap (<= 3)",
+      "maxBranches": 3,
+      "staleDays": 14,
+      "remediationAction": "prune_stale_branches",
+      "description": "Keep local branches at or below 3 and prune branches idle for more than 14 days."
+    },
+    {
+      "id": "hygiene_clean",
+      "label": "Artifact Hygiene",
+      "forbiddenPatterns": [
+        ".venv/",
+        "venv/",
+        "__pycache__/",
+        "node_modules/",
+        "*.sqlite3",
+        ".env",
+        "*-backup*.json"
+      ],
+      "remediationAction": "clean_venv_leak",
+      "description": "Zero tracked virtualenvs, node_modules, caches, runtime databases, backups, or secret env files."
+    },
+    {
+      "id": "repo_essentials",
+      "label": "License & Ignore",
+      "requiredFiles": [
+        ".gitignore",
+        "LICENSE"
+      ],
+      "remediationAction": "add_repo_essentials",
+      "description": "Every repository declares explicit .gitignore and LICENSE boundaries."
+    },
+    {
+      "id": "tier_declared",
+      "label": "Tier Declared",
+      "tierHeaderPattern": "\\bT[0-3]\\b|Superseded",
+      "remediationAction": "declare_tier_header",
+      "description": "README declares a lifecycle tier (T0-T3 or Superseded)."
+    },
+    {
+      "id": "ci_or_tests",
+      "label": "Tests / CI Gate",
+      "remediationAction": "add_ci_workflow",
+      "description": "Active repositories include automated tests or a CI workflow."
+    },
+    {
+      "id": "trunk_freshness",
+      "label": "Trunk Active (<= 14d)",
+      "maxDormantDays": 14,
+      "remediationAction": "sync_main_branch",
+      "description": "Primary trunk branch (main/master) is not dormant beyond 14 days."
+    }
+  ],
+  "practiceOntologyRules": [
+    {
+      "id": "wal_fencing_lock",
+      "intuitivePractice": "SQLite WAL + BEGIN IMMEDIATE fencing lock",
+      "ontologyAxis": "Independent Lifecycles",
+      "formalTerm": "Transactional Single-Writer Serialization & Lease Fencing",
+      "nextAction": "Pair stale-lock takeover with an explicit worker_stopped precondition and dated rationale.",
+      "fileGlobs": [
+        "**/*.py",
+        "**/*.sql"
+      ],
+      "patterns": [
+        "BEGIN IMMEDIATE",
+        "journal_mode\\s*=\\s*WAL",
+        "worker_stopped"
+      ]
+    },
+    {
+      "id": "zero_trust_token_custody",
+      "intuitivePractice": "0600 O_EXCL token custody & secret exclusion",
+      "ontologyAxis": "Zero-Trust Custody",
+      "formalTerm": "Least-Privilege Credential Isolation",
+      "nextAction": "Enforce negative-control checks blocking world-readable or tracked secrets.",
+      "fileGlobs": [
+        "**/*.py",
+        "**/*.sh",
+        "**/*.json"
+      ],
+      "patterns": [
+        "O_EXCL",
+        "0o600",
+        "chmod 600",
+        "SECRET_EXCLUDE",
+        "secret_policy"
+      ]
+    },
+    {
+      "id": "honest_degraded_none",
+      "intuitivePractice": "Returning explicit None / unknown on upstream failure",
+      "ontologyAxis": "Fail-Closed Audit vs. Best-Effort Trace",
+      "formalTerm": "Zero Proxy Substitution (Unknown != 0)",
+      "nextAction": "Render explicit OFFLINE / STALE badges beside unverified metrics instead of coercing to zero.",
+      "fileGlobs": [
+        "**/*.py",
+        "**/*.ts",
+        "**/*.js"
+      ],
+      "patterns": [
+        "overview\\s*=\\s*None",
+        "DEGRADED_OFFLINE",
+        "ctx \\?"
+      ]
+    },
+    {
+      "id": "write_ahead_audit",
+      "intuitivePractice": "Write-ahead JSONL audit stub before mutation",
+      "ontologyAxis": "Fail-Closed Audit vs. Best-Effort Trace",
+      "formalTerm": "Durable Pre-Write Intent Ledger",
+      "nextAction": "Persist every intent before side effects and reconcile uncertain outcomes instead of auto-retrying.",
+      "fileGlobs": [
+        "**/*.py",
+        "**/*.ts",
+        "**/*.js"
+      ],
+      "patterns": [
+        "write_ahead",
+        "intent_id",
+        "audit\\.jsonl",
+        "PRE_WRITE_INTENT"
+      ]
+    },
+    {
+      "id": "capability_boundary",
+      "intuitivePractice": "Explicit capability allow-list, contract scope & path boundary guard",
+      "ontologyAxis": "Orthogonal Identity",
+      "formalTerm": "Bounded Context & Path-Jail Enforcement",
+      "nextAction": "Keep actor identity, allowed_files contract scope, and filesystem jail orthogonal.",
+      "fileGlobs": [
+        "**/*.py",
+        "**/*.ts",
+        "**/*.js",
+        "**/*.json"
+      ],
+      "patterns": [
+        "is_relative_to",
+        "CAPABILITY_BOUNDARY",
+        "ALLOWED_CAPABILITIES",
+        "allowed_files",
+        "forbidden_actions"
+      ]
+    },
+    {
+      "id": "immutable_supersession",
+      "intuitivePractice": "Appending superseding records instead of overwriting",
+      "ontologyAxis": "Immutable Supersession",
+      "formalTerm": "Append-Only Decision Lineage (supersedes_id)",
+      "nextAction": "Retire or revise decisions by appending a new record citing supersedes_id.",
+      "fileGlobs": [
+        "**/*.py",
+        "**/*.md",
+        "**/*.json"
+      ],
+      "patterns": [
+        "supersedes_id",
+        "SUPERSEDES:",
+        "APPEND_ONLY"
+      ]
+    },
+    {
+      "id": "brand_vs_slug_separation",
+      "intuitivePractice": "Declaring canonical slug, capability registry & lineage separately from brand",
+      "ontologyAxis": "Disjoint Brand vs. Slug",
+      "formalTerm": "Orthogonal Naming & Lineage Identity",
+      "nextAction": "Replace copy-forked version slugs with explicit lineage metadata and archival verdicts.",
+      "fileGlobs": [
+        "**/*.json",
+        "**/*.md",
+        "**/*.py"
+      ],
+      "patterns": [
+        "canonical_slug",
+        "lineage_parent",
+        "display_name",
+        "state_events"
+      ]
+    }
+  ],
+  "laps": [
+    {
+      "id": "lap-1",
+      "number": 1,
+      "title": "Lap 1 — Hygiene & Branch Cap",
+      "goal": "Clean the drift-probe .venv leak and prune atlas-kernel branches to <= 3.",
+      "ontologyFocus": "Bounded Context Hygiene & WIP Discipline",
+      "criteria": [
+        {
+          "type": "guardrail_pass",
+          "repo": "drift-probe",
+          "guardrail": "hygiene_clean",
+          "label": "drift-probe passes Artifact Hygiene (.venv untracked)"
+        },
+        {
+          "type": "branch_count_lte",
+          "repo": "atlas-kernel",
+          "value": 3,
+          "label": "atlas-kernel local branch count <= 3"
+        }
+      ]
+    },
+    {
+      "id": "lap-2",
+      "number": 2,
+      "title": "Lap 2 — Fault Diagnosis & Stale-Lock Resolution",
+      "goal": "Inject a stale lease fault on trace-ingest, verify Sacred Red activates, then resolve with explicit worker_stopped=true and rationale.",
+      "ontologyFocus": "Independent Lifecycles & Lease Fencing",
+      "criteria": [
+        {
+          "type": "fault_resolved_with_worker_stopped",
+          "repo": "trace-ingest",
+          "faultType": "stale_lease",
+          "label": "trace-ingest stale_lease injected and resolved with worker_stopped=true + rationale"
+        }
+      ]
+    },
+    {
+      "id": "lap-3",
+      "number": 3,
+      "title": "Lap 3 — Ontology-Clean Verdict & Supersession",
+      "goal": "Record an initial 'archive' verdict on replay-forge, then supersede it non-destructively via supersedes_id.",
+      "ontologyFocus": "Immutable Supersession",
+      "criteria": [
+        {
+          "type": "verdict_exists",
+          "repo": "replay-forge",
+          "action": "archive",
+          "label": "Initial 'archive' verdict recorded on replay-forge"
+        },
+        {
+          "type": "verdict_superseded",
+          "repo": "replay-forge",
+          "label": "Superseding verdict appended via supersedes_id while preserving original"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+{
+  "name": "holotopo",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "3D Holographic Topography, Trace Theatre & modular agent-onboarding cockpit for multi-repo estates.",
+  "scripts": {
+    "seed": "python3 backend/seed_sandbox.py --reset",
+    "reset": "python3 backend/seed_sandbox.py --reset",
+    "api": "python3 backend/server.py",
+    "setup": "python3 backend/setup.py",
+    "launch": "python3 holotopo.py",
+    "builder": "python3 cli/holotopo_builder.py",
+    "hud": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "preview": "npm --prefix frontend run preview",
+    "test:backend": "python3 -m unittest discover -s backend/tests -p 'test_*.py' -v",
+    "test:cli": "python3 -m unittest discover -s cli -p 'test_*.py' -v",
+    "test:e2e": "npm --prefix tests/e2e test",
+    "audit": "python3 scripts/audit_zero_leak.py",
+    "verify": "npm run test:backend && npm run test:cli && npm run build && npm run test:e2e && npm run audit"
+  }
+}

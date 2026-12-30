@@ -1,0 +1,2169 @@
+// HoloTopo — WebGL2 (#version 300 es) 3D Holographic Topography Engine + 2.5D Fallback
+// Includes Key 6 Trace Theatre choreography: calm non-active peak dimming (0.34),
+// amber-gold origin double ring, cyan-emerald (or Sacred Red on error) destination halo + arrival
+// ripple, 3D golden->cyan ballistic guide curve + glowing comet arc & head, floating 3D hop caption
+// pill, smooth day-to-day elevation interpolation, 3D Crew Pawns, and damped auto-follow camera.
+
+import type {
+  DrapeMode,
+  LineageLink,
+  RepoTelemetry,
+  SimilarityLink,
+  ThemeMode,
+  TopographyFilter,
+  TopographySummary,
+} from '../types';
+import type { TracePlaybackSpeed, TraceTheatreHop } from '../utils/traceTheatre';
+import {
+  CAMERA_FOV_RAD,
+  DEFAULT_CAMERA,
+  clamp,
+  computeCameraEye,
+  drawProjectedBox3D,
+  drawProjectedDisc3D,
+  drawRoundedRect,
+  evalSurfaceHeight,
+  hitTestTargets,
+  mat4LookAt,
+  mat4Multiply,
+  mat4Perspective,
+  mergeRect,
+  padRect,
+  projectToScreen,
+  stepLerp,
+} from './terrainMath';
+import type { CameraTarget, HitTarget, PeakSurfacePoint, PileKind, ScreenRect } from './terrainMath';
+import {
+  ARC_FS,
+  ARC_VS,
+  GRID_X,
+  GRID_Z,
+  MAX_PEAKS,
+  MERIDIAN_FS,
+  MERIDIAN_VS,
+  PACKET_FS,
+  PACKET_VS,
+  TERRAIN_FS,
+  TERRAIN_VS,
+  WORLD_HALF_X,
+  WORLD_HALF_Z,
+  createProgram,
+  getClusterPalette,
+} from './terrainShaders';
+
+export interface ReticleState {
+  visible: boolean;
+  x: number;
+  y: number;
+  l1: string;
+  l2: string;
+}
+
+export interface TraceTheatreInput {
+  active: boolean;
+  hops: TraceTheatreHop[];
+  stepIndex: number;
+  paused: boolean;
+  speed: TracePlaybackSpeed;
+}
+
+export interface TerrainSceneData {
+  repos: RepoTelemetry[];
+  lineageLinks: LineageLink[];
+  similarityLinks: SimilarityLink[];
+  topography: TopographySummary;
+  drapeMode: DrapeMode;
+  filterMode: TopographyFilter;
+  showLinks: boolean;
+  traceTheatre: TraceTheatreInput;
+  selectedRepoId: string | null;
+  mode3am: boolean;
+  theme: ThemeMode;
+}
+
+export interface HoloTerrainCallbacks {
+  onSelectRepo: (repoId: string, pileKind?: PileKind) => void;
+  onDoubleClickRepo: (repoId: string) => void;
+  onHoverReticle: (reticle: ReticleState) => void;
+  onTraceStepAdvance?: (nextIndex: number) => void;
+  onRendererStatus?: (isWebGL2: boolean) => void;
+}
+
+interface PeakAnimState {
+  id: string;
+  x: number;
+  targetX: number;
+  z: number;
+  targetZ: number;
+  peakH: number;
+  targetH: number;
+  sigma: number;
+  drift01: number;
+  targetDrift01: number;
+  entropy01: number;
+  targetEntropy01: number;
+  ontology01: number;
+  practice01: number;
+  filterAlpha: number;
+  targetFilterAlpha: number;
+  selected01: number;
+  sacred01: number;
+  targetSacred01: number;
+  clusterRgb: [number, number, number];
+  repo: RepoTelemetry;
+}
+
+const DRAPE_TO_INT: Record<DrapeMode, number> = {
+  drift: 0,
+  entropy: 1,
+  ontology: 2,
+  similarity: 3,
+};
+
+const TRACE_BASE_HOP_SEC = 2.1;
+
+function repoMatchesFilter(repo: RepoTelemetry, filter: TopographyFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'breached') {
+    return (
+      repo.hasCriticalBreach ||
+      repo.activeFaults.length > 0 ||
+      repo.otel.errorCount > 0 ||
+      repo.dirtyFiles > 0 ||
+      repo.branchCount > 3
+    );
+  }
+  if (filter === 'ontology') return repo.governanceSide === 'ontology';
+  if (filter === 'rnd') return repo.governanceSide === 'rnd';
+  return true;
+}
+
+function isRepoSacred(repo: RepoTelemetry): boolean {
+  return (
+    repo.hasCriticalBreach ||
+    repo.activeFaults.length > 0 ||
+    repo.otel.errorCount > 0
+  );
+}
+
+export class HoloTerrainEngine {
+  private glCanvas: HTMLCanvasElement;
+  private hudCanvas: HTMLCanvasElement;
+  private callbacks: HoloTerrainCallbacks;
+
+  private gl: WebGL2RenderingContext | null = null;
+  private hudCtx: CanvasRenderingContext2D | null = null;
+  private webglOk = false;
+
+  // WebGL2 programs & VAOs
+  private terrainProg: WebGLProgram | null = null;
+  private terrainVao: WebGLVertexArrayObject | null = null;
+  private terrainIndexCount = 0;
+
+  private meridianProg: WebGLProgram | null = null;
+  private meridianVao: WebGLVertexArrayObject | null = null;
+
+  private arcProg: WebGLProgram | null = null;
+  private arcVao: WebGLVertexArrayObject | null = null;
+  private arcVbo: WebGLBuffer | null = null;
+  private arcVertexCount = 0;
+
+  private packetProg: WebGLProgram | null = null;
+  private packetVao: WebGLVertexArrayObject | null = null;
+  private packetVbo: WebGLBuffer | null = null;
+
+  // Uniform buffers
+  private peakPosElev = new Float32Array(MAX_PEAKS * 4);
+  private peakData = new Float32Array(MAX_PEAKS * 4);
+  private peakVis = new Float32Array(MAX_PEAKS * 4);
+  private peakCluster = new Float32Array(MAX_PEAKS * 4);
+
+  // Uniform locations
+  private terrainLocs: Record<string, WebGLUniformLocation | null> = {};
+  private meridianLocs: Record<string, WebGLUniformLocation | null> = {};
+  private arcLocs: Record<string, WebGLUniformLocation | null> = {};
+  private packetLocs: Record<string, WebGLUniformLocation | null> = {};
+
+  // Scene & animation state
+  private scene: TerrainSceneData | null = null;
+  private peaks = new Map<string, PeakAnimState>();
+  private peakList: PeakAnimState[] = [];
+  private hitTargets: HitTarget[] = [];
+  private hoveredHit: HitTarget | null = null;
+
+  // Camera
+  private cam: CameraTarget = { ...DEFAULT_CAMERA };
+  private camTarget: CameraTarget = { ...DEFAULT_CAMERA };
+  private closeUpRepoId: string | null = null;
+  private userOrbitedInTrace = false;
+  private camEye: [number, number, number] = [0, 6, 10];
+  private projMat = new Float32Array(16);
+  private viewMat = new Float32Array(16);
+  private viewProjMat = new Float32Array(16);
+
+  // Trace Theatre smooth playback clock
+  private traceElapsed = 0;
+  private lastTraceStepKey = '';
+  private lastTraceActive = false;
+
+  // Viewport & loop
+  private cssW = 960;
+  private cssH = 520;
+  private dpr = Math.min(window.devicePixelRatio || 1, 2);
+  private time = 0;
+  private lastFrameMs = 0;
+  private rafId: number | null = null;
+  private destroyed = false;
+  private renderedFrames = 0;
+  private arcsDirty = true;
+
+  // Pointer orbit state
+  private dragging = false;
+  private pointerDown = false;
+  private downX = 0;
+  private downY = 0;
+  private lastX = 0;
+  private lastY = 0;
+
+  private resizeObserver: ResizeObserver | null = null;
+
+  constructor(
+    glCanvas: HTMLCanvasElement,
+    hudCanvas: HTMLCanvasElement,
+    callbacks: HoloTerrainCallbacks
+  ) {
+    this.glCanvas = glCanvas;
+    this.hudCanvas = hudCanvas;
+    this.callbacks = callbacks;
+    this.hudCtx = hudCanvas.getContext('2d');
+
+    this.initWebGL2();
+    this.callbacks.onRendererStatus?.(this.webglOk);
+    this.bindEvents();
+    this.syncSize();
+    this.startLoop();
+  }
+
+  public isWebGL2Active(): boolean {
+    return this.webglOk;
+  }
+
+  public getRenderedFrameCount(): number {
+    return this.renderedFrames;
+  }
+
+  private getTraceHopDurSec(): number {
+    const speed = this.scene?.traceTheatre.speed || 1;
+    return TRACE_BASE_HOP_SEC / Math.max(0.25, speed);
+  }
+
+  private getTraceProgress01(): number {
+    const tt = this.scene?.traceTheatre;
+    if (!tt || !tt.active || tt.hops.length === 0) return 0;
+    const dur = this.getTraceHopDurSec();
+    return clamp(this.traceElapsed / Math.max(0.1, dur), 0, 1);
+  }
+
+  private getActiveTracePair(): {
+    curr: TraceTheatreHop | null;
+    prev: TraceTheatreHop | null;
+    idx: number;
+    total: number;
+  } {
+    const tt = this.scene?.traceTheatre;
+    if (!tt || !tt.active || tt.hops.length === 0) {
+      return { curr: null, prev: null, idx: 0, total: 0 };
+    }
+    const total = tt.hops.length;
+    const idx = clamp(tt.stepIndex, 0, total - 1);
+    const curr = tt.hops[idx] ?? null;
+    const prev = idx > 0 ? tt.hops[idx - 1] : null;
+    return { curr, prev, idx, total };
+  }
+
+  private initWebGL2(): void {
+    try {
+      const gl = this.glCanvas.getContext('webgl2', {
+        alpha: false,
+        antialias: true,
+        preserveDrawingBuffer: true,
+        powerPreference: 'high-performance',
+      });
+      if (!gl) {
+        this.webglOk = false;
+        return;
+      }
+
+      const terrainProg = createProgram(gl, TERRAIN_VS, TERRAIN_FS);
+      const meridianProg = createProgram(gl, MERIDIAN_VS, MERIDIAN_FS);
+      const arcProg = createProgram(gl, ARC_VS, ARC_FS);
+      const packetProg = createProgram(gl, PACKET_VS, PACKET_FS);
+      if (!terrainProg || !meridianProg || !arcProg || !packetProg) {
+        this.webglOk = false;
+        return;
+      }
+
+      this.gl = gl;
+      this.terrainProg = terrainProg;
+      this.meridianProg = meridianProg;
+      this.arcProg = arcProg;
+      this.packetProg = packetProg;
+
+      this.cacheUniformLocations(gl);
+      this.buildTerrainGridMesh(gl);
+      this.buildMeridianMesh(gl);
+      this.buildDynamicBuffers(gl);
+
+      gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LEQUAL);
+      this.webglOk = true;
+    } catch {
+      this.webglOk = false;
+    }
+  }
+
+  private onContextLost = (e: Event): void => {
+    e.preventDefault();
+    this.webglOk = false;
+    this.gl = null;
+    this.callbacks.onRendererStatus?.(false);
+  };
+
+  private cacheUniformLocations(gl: WebGL2RenderingContext): void {
+    const tp = this.terrainProg!;
+    this.terrainLocs = {
+      uViewProj: gl.getUniformLocation(tp, 'uViewProj'),
+      uPeakCount: gl.getUniformLocation(tp, 'uPeakCount'),
+      uPeakPosElev: gl.getUniformLocation(tp, 'uPeakPosElev[0]'),
+      uPeakData: gl.getUniformLocation(tp, 'uPeakData[0]'),
+      uPeakVis: gl.getUniformLocation(tp, 'uPeakVis[0]'),
+      uPeakCluster: gl.getUniformLocation(tp, 'uPeakCluster[0]'),
+      uCameraPos: gl.getUniformLocation(tp, 'uCameraPos'),
+      uTime: gl.getUniformLocation(tp, 'uTime'),
+      uDrapeMode: gl.getUniformLocation(tp, 'uDrapeMode'),
+      uDim3am: gl.getUniformLocation(tp, 'uDim3am'),
+      uLightTheme: gl.getUniformLocation(tp, 'uLightTheme'),
+    };
+
+    const mp = this.meridianProg!;
+    this.meridianLocs = {
+      uViewProj: gl.getUniformLocation(mp, 'uViewProj'),
+      uDim3am: gl.getUniformLocation(mp, 'uDim3am'),
+    };
+
+    const ap = this.arcProg!;
+    this.arcLocs = {
+      uViewProj: gl.getUniformLocation(ap, 'uViewProj'),
+      uDim3am: gl.getUniformLocation(ap, 'uDim3am'),
+    };
+
+    const pp = this.packetProg!;
+    this.packetLocs = {
+      uViewProj: gl.getUniformLocation(pp, 'uViewProj'),
+      uDpr: gl.getUniformLocation(pp, 'uDpr'),
+    };
+  }
+
+  private buildTerrainGridMesh(gl: WebGL2RenderingContext): void {
+    const vertCount = (GRID_X + 1) * (GRID_Z + 1);
+    const verts = new Float32Array(vertCount * 2);
+    let ptr = 0;
+    for (let iz = 0; iz <= GRID_Z; iz++) {
+      const z = -WORLD_HALF_Z + (iz / GRID_Z) * (WORLD_HALF_Z * 2);
+      for (let ix = 0; ix <= GRID_X; ix++) {
+        const x = -WORLD_HALF_X + (ix / GRID_X) * (WORLD_HALF_X * 2);
+        verts[ptr++] = x;
+        verts[ptr++] = z;
+      }
+    }
+
+    const indices = new Uint32Array(GRID_X * GRID_Z * 6);
+    let iPtr = 0;
+    const stride = GRID_X + 1;
+    for (let iz = 0; iz < GRID_Z; iz++) {
+      for (let ix = 0; ix < GRID_X; ix++) {
+        const a = iz * stride + ix;
+        const b = a + 1;
+        const c = a + stride;
+        const d = c + 1;
+        indices[iPtr++] = a;
+        indices[iPtr++] = c;
+        indices[iPtr++] = b;
+        indices[iPtr++] = b;
+        indices[iPtr++] = c;
+        indices[iPtr++] = d;
+      }
+    }
+    this.terrainIndexCount = indices.length;
+
+    const vao = gl.createVertexArray();
+    const vbo = gl.createBuffer();
+    const ebo = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, verts, gl.STATIC_DRAW);
+    const loc = gl.getAttribLocation(this.terrainProg!, 'aGridXZ');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ebo);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, indices, gl.STATIC_DRAW);
+    gl.bindVertexArray(null);
+    this.terrainVao = vao;
+  }
+
+  private buildMeridianMesh(gl: WebGL2RenderingContext): void {
+    const zMin = -WORLD_HALF_Z * 0.92;
+    const zMax = WORLD_HALF_Z * 0.92;
+    const hMax = 1.65;
+    const data = new Float32Array([
+      0, 0.01, zMin, 0, 0,
+      0, 0.01, zMax, 1, 0,
+      0, hMax, zMax, 1, 1,
+      0, 0.01, zMin, 0, 0,
+      0, hMax, zMax, 1, 1,
+      0, hMax, zMin, 0, 1,
+    ]);
+
+    const vao = gl.createVertexArray();
+    const vbo = gl.createBuffer();
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+    gl.bufferData(gl.ARRAY_BUFFER, data, gl.STATIC_DRAW);
+
+    const aPos = gl.getAttribLocation(this.meridianProg!, 'aPos');
+    const aUv = gl.getAttribLocation(this.meridianProg!, 'aUv');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 20, 0);
+    gl.enableVertexAttribArray(aUv);
+    gl.vertexAttribPointer(aUv, 2, gl.FLOAT, false, 20, 12);
+    gl.bindVertexArray(null);
+    this.meridianVao = vao;
+  }
+
+  private buildDynamicBuffers(gl: WebGL2RenderingContext): void {
+    const arcVao = gl.createVertexArray();
+    const arcVbo = gl.createBuffer();
+    gl.bindVertexArray(arcVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, arcVbo);
+    const ap = this.arcProg!;
+    const aPos = gl.getAttribLocation(ap, 'aPos');
+    const aEdgeT = gl.getAttribLocation(ap, 'aEdgeT');
+    const aSide = gl.getAttribLocation(ap, 'aSide');
+    const aColor = gl.getAttribLocation(ap, 'aColor');
+    gl.enableVertexAttribArray(aPos);
+    gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 36, 0);
+    gl.enableVertexAttribArray(aEdgeT);
+    gl.vertexAttribPointer(aEdgeT, 1, gl.FLOAT, false, 36, 12);
+    gl.enableVertexAttribArray(aSide);
+    gl.vertexAttribPointer(aSide, 1, gl.FLOAT, false, 36, 16);
+    gl.enableVertexAttribArray(aColor);
+    gl.vertexAttribPointer(aColor, 4, gl.FLOAT, false, 36, 20);
+    gl.bindVertexArray(null);
+    this.arcVao = arcVao;
+    this.arcVbo = arcVbo;
+
+    const pktVao = gl.createVertexArray();
+    const pktVbo = gl.createBuffer();
+    gl.bindVertexArray(pktVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, pktVbo);
+    const pp = this.packetProg!;
+    const pPos = gl.getAttribLocation(pp, 'aPos');
+    const pCol = gl.getAttribLocation(pp, 'aColor');
+    const pSize = gl.getAttribLocation(pp, 'aSize');
+    gl.enableVertexAttribArray(pPos);
+    gl.vertexAttribPointer(pPos, 3, gl.FLOAT, false, 32, 0);
+    gl.enableVertexAttribArray(pCol);
+    gl.vertexAttribPointer(pCol, 4, gl.FLOAT, false, 32, 12);
+    gl.enableVertexAttribArray(pSize);
+    gl.vertexAttribPointer(pSize, 1, gl.FLOAT, false, 32, 28);
+    gl.bindVertexArray(null);
+    this.packetVao = pktVao;
+    this.packetVbo = pktVbo;
+  }
+
+  public update(data: TerrainSceneData): void {
+    this.scene = data;
+    const tt = data.traceTheatre;
+
+    if (tt.active && !this.lastTraceActive) {
+      this.userOrbitedInTrace = false;
+    } else if (!tt.active && this.lastTraceActive) {
+      this.userOrbitedInTrace = false;
+    }
+    this.lastTraceActive = tt.active;
+
+    const { curr, prev } = this.getActiveTracePair();
+    const stepKey = tt.active && curr ? `${tt.stepIndex}:${curr.id}:${tt.hops.length}` : 'off';
+    if (stepKey !== this.lastTraceStepKey) {
+      this.lastTraceStepKey = stepKey;
+      const hopDur = this.getTraceHopDurSec();
+      // When paused (e.g. step-by-step or ?paused=1), park comet cleanly mid-flight at 72%
+      this.traceElapsed = tt.paused ? hopDur * 0.72 : 0;
+    }
+
+    const activeRepos = new Set<string>();
+    if (tt.active && curr) {
+      activeRepos.add(curr.repoId);
+      if (prev) activeRepos.add(prev.repoId);
+    }
+
+    const seen = new Set<string>();
+    const repos = data.repos.slice(0, MAX_PEAKS);
+    for (const repo of repos) {
+      seen.add(repo.id);
+      const isOnto = repo.governanceSide === 'ontology';
+      const cluster = getClusterPalette(repo.resourceCluster, isOnto);
+      const targetH = clamp(repo.elevation, 0.22, 1.95);
+
+      let targetFilter: number;
+      if (tt.active && activeRepos.size > 0) {
+        // Calm non-active terrain dimming during Trace Theatre (keeps origin & destination full 1.0)
+        targetFilter = activeRepos.has(repo.id) ? 1.0 : 0.34;
+      } else {
+        targetFilter = repoMatchesFilter(repo, data.filterMode) ? 1.0 : 0.22;
+      }
+
+      const isSacred = isRepoSacred(repo);
+      const targetDrift01 = clamp(
+        isSacred ? Math.max(0.94, repo.driftScore / 100) : Math.min(0.84, repo.driftScore / 100),
+        0,
+        1
+      );
+      const targetEntropy01 = clamp(repo.entropyScore, 0, 1);
+      const ontology01 = isOnto ? 1.0 : 0.0;
+      const practice01 = clamp(repo.ontologyScore, 0, 1);
+      const sigma = repos.length <= 6 ? 0.72 : repos.length <= 14 ? 0.56 : 0.48;
+      const isHighlightedPeak = tt.active
+        ? curr?.repoId === repo.id
+        : repo.id === data.selectedRepoId;
+      const targetSacred01 = isSacred ? 1.0 : 0.0;
+
+      const existing = this.peaks.get(repo.id);
+      if (existing) {
+        existing.targetX = repo.x;
+        existing.targetZ = repo.z;
+        existing.targetH = targetH;
+        existing.sigma = sigma;
+        existing.targetDrift01 = targetDrift01;
+        existing.targetEntropy01 = targetEntropy01;
+        existing.ontology01 = ontology01;
+        existing.practice01 = practice01;
+        existing.targetFilterAlpha = targetFilter;
+        existing.selected01 = isHighlightedPeak ? 1.0 : 0.0;
+        existing.targetSacred01 = targetSacred01;
+        existing.clusterRgb = cluster.rgb;
+        existing.repo = repo;
+      } else {
+        this.peaks.set(repo.id, {
+          id: repo.id,
+          x: repo.x,
+          targetX: repo.x,
+          z: repo.z,
+          targetZ: repo.z,
+          peakH: targetH,
+          targetH,
+          sigma,
+          drift01: targetDrift01,
+          targetDrift01,
+          entropy01: targetEntropy01,
+          targetEntropy01,
+          ontology01,
+          practice01,
+          filterAlpha: targetFilter,
+          targetFilterAlpha: targetFilter,
+          selected01: isHighlightedPeak ? 1.0 : 0.0,
+          sacred01: targetSacred01,
+          targetSacred01,
+          clusterRgb: cluster.rgb,
+          repo,
+        });
+      }
+    }
+
+    for (const key of Array.from(this.peaks.keys())) {
+      if (!seen.has(key)) this.peaks.delete(key);
+    }
+    this.peakList = Array.from(this.peaks.values());
+    this.arcsDirty = true;
+
+    this.renderNow();
+  }
+
+  public flyToRepo(repoId: string, closeUp = false): void {
+    const peak = this.peaks.get(repoId);
+    if (!peak) return;
+    this.closeUpRepoId = closeUp ? repoId : null;
+    const surfaceY = evalSurfaceHeight(peak.x, peak.z, this.peakList);
+    this.camTarget = {
+      tx: peak.x * 0.88,
+      ty: surfaceY * 0.58 + 0.16,
+      tz: peak.z * 0.88,
+      yaw: peak.x < 0 ? -0.18 : 0.18,
+      pitch: closeUp ? 0.5 : 0.58,
+      dist: closeUp ? 4.2 : 6.4,
+    };
+  }
+
+  public toggleCloseUp(repoId: string | null): void {
+    if (!repoId) {
+      this.resetCamera();
+      return;
+    }
+    if (this.closeUpRepoId === repoId) {
+      this.flyToRepo(repoId, false);
+    } else {
+      this.flyToRepo(repoId, true);
+    }
+  }
+
+  public resetCamera(): void {
+    this.closeUpRepoId = null;
+    this.userOrbitedInTrace = false;
+    this.camTarget = { ...DEFAULT_CAMERA };
+  }
+
+  private bindEvents(): void {
+    const canvas = this.hudCanvas;
+    this.glCanvas.addEventListener('webglcontextlost', this.onContextLost);
+    canvas.addEventListener('pointerdown', this.onPointerDown);
+    window.addEventListener('pointermove', this.onPointerMove);
+    window.addEventListener('pointerup', this.onPointerUp);
+    canvas.addEventListener('pointerleave', this.onPointerLeave);
+    canvas.addEventListener('wheel', this.onWheel, { passive: false });
+    canvas.addEventListener('dblclick', this.onDoubleClick);
+
+    if (typeof ResizeObserver !== 'undefined') {
+      this.resizeObserver = new ResizeObserver(() => {
+        this.syncSize();
+        this.renderNow();
+      });
+      this.resizeObserver.observe(canvas.parentElement ?? canvas);
+    }
+    window.addEventListener('resize', this.onWindowResize);
+  }
+
+  private onWindowResize = (): void => {
+    this.syncSize();
+    this.renderNow();
+  };
+
+  private syncSize(): void {
+    const targetEl = this.hudCanvas.parentElement ?? this.hudCanvas;
+    const rect = targetEl.getBoundingClientRect();
+    const w = Math.max(320, Math.round(rect.width || 960));
+    const h = Math.max(200, Math.round(rect.height || 520));
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const backingW = Math.round(w * dpr);
+    const backingH = Math.round(h * dpr);
+
+    if (
+      w !== this.cssW ||
+      h !== this.cssH ||
+      dpr !== this.dpr ||
+      this.glCanvas.width !== backingW ||
+      this.glCanvas.height !== backingH
+    ) {
+      this.cssW = w;
+      this.cssH = h;
+      this.dpr = dpr;
+      this.glCanvas.width = backingW;
+      this.glCanvas.height = backingH;
+      this.hudCanvas.width = backingW;
+      this.hudCanvas.height = backingH;
+      if (this.gl) {
+        this.gl.viewport(0, 0, backingW, backingH);
+      }
+    }
+  }
+
+  private getLocalPointer(e: MouseEvent | PointerEvent): { x: number; y: number } {
+    const rect = this.hudCanvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  private onPointerDown = (e: PointerEvent): void => {
+    if (e.button !== 0) return;
+    this.pointerDown = true;
+    this.dragging = false;
+    this.downX = e.clientX;
+    this.downY = e.clientY;
+    this.lastX = e.clientX;
+    this.lastY = e.clientY;
+  };
+
+  private onPointerMove = (e: PointerEvent): void => {
+    if (this.pointerDown) {
+      const dx = e.clientX - this.lastX;
+      const dy = e.clientY - this.lastY;
+      this.lastX = e.clientX;
+      this.lastY = e.clientY;
+
+      if (!this.dragging && Math.hypot(e.clientX - this.downX, e.clientY - this.downY) > 4) {
+        this.dragging = true;
+        this.hudCanvas.classList.add('dragging');
+        if (this.scene?.traceTheatre.active) {
+          this.userOrbitedInTrace = true;
+        }
+      }
+
+      if (this.dragging) {
+        this.camTarget.yaw = clamp(this.camTarget.yaw - dx * 0.006, -1.25, 1.25);
+        this.camTarget.pitch = clamp(this.camTarget.pitch + dy * 0.005, 0.28, 1.22);
+        this.cam.yaw = this.camTarget.yaw;
+        this.cam.pitch = this.camTarget.pitch;
+        this.callbacks.onHoverReticle({ visible: false, x: 0, y: 0, l1: '', l2: '' });
+        return;
+      }
+    }
+
+    const rect = this.hudCanvas.getBoundingClientRect();
+    const inside =
+      e.clientX >= rect.left &&
+      e.clientX <= rect.right &&
+      e.clientY >= rect.top &&
+      e.clientY <= rect.bottom;
+    if (!inside) {
+      if (this.hoveredHit) {
+        this.hoveredHit = null;
+        this.hudCanvas.classList.remove('hovering');
+        this.callbacks.onHoverReticle({ visible: false, x: 0, y: 0, l1: '', l2: '' });
+      }
+      return;
+    }
+
+    const localX = e.clientX - rect.left;
+    const localY = e.clientY - rect.top;
+    const hit = hitTestTargets(this.hitTargets, localX, localY);
+    this.hoveredHit = hit;
+    if (hit) {
+      this.hudCanvas.classList.add('hovering');
+      this.callbacks.onHoverReticle({
+        visible: true,
+        x: Math.min(this.cssW - 260, localX + 14),
+        y: Math.max(12, localY - 46),
+        l1: hit.reticleL1,
+        l2: hit.reticleL2,
+      });
+    } else {
+      this.hudCanvas.classList.remove('hovering');
+      this.callbacks.onHoverReticle({ visible: false, x: 0, y: 0, l1: '', l2: '' });
+    }
+  };
+
+  private onPointerUp = (e: PointerEvent): void => {
+    if (!this.pointerDown) return;
+    const wasDragging = this.dragging;
+    this.pointerDown = false;
+    this.dragging = false;
+    this.hudCanvas.classList.remove('dragging');
+
+    if (!wasDragging) {
+      const { x, y } = this.getLocalPointer(e);
+      if (x >= 0 && y >= 0 && x <= this.cssW && y <= this.cssH) {
+        const hit = hitTestTargets(this.hitTargets, x, y);
+        if (hit) {
+          this.flyToRepo(hit.repoId, false);
+          this.callbacks.onSelectRepo(hit.repoId, hit.pileKind);
+        }
+      }
+    }
+  };
+
+  private onPointerLeave = (): void => {
+    if (!this.dragging) {
+      this.hoveredHit = null;
+      this.hudCanvas.classList.remove('hovering');
+      this.callbacks.onHoverReticle({ visible: false, x: 0, y: 0, l1: '', l2: '' });
+    }
+  };
+
+  private onWheel = (e: WheelEvent): void => {
+    e.preventDefault();
+    if (this.scene?.traceTheatre.active) {
+      this.userOrbitedInTrace = true;
+    }
+    const factor = e.deltaY > 0 ? 1.08 : 0.92;
+    this.camTarget.dist = clamp(this.camTarget.dist * factor, 3.6, 15.8);
+  };
+
+  private onDoubleClick = (e: MouseEvent): void => {
+    const { x, y } = this.getLocalPointer(e);
+    const hit = hitTestTargets(this.hitTargets, x, y);
+    if (hit) {
+      this.toggleCloseUp(hit.repoId);
+      this.callbacks.onDoubleClickRepo(hit.repoId);
+    }
+  };
+
+  private startLoop(): void {
+    const tick = (nowMs: number) => {
+      if (this.destroyed) return;
+      const dt = this.lastFrameMs ? Math.min(0.05, (nowMs - this.lastFrameMs) / 1000) : 0.016;
+      this.lastFrameMs = nowMs;
+      this.step(dt);
+      this.renderNow();
+      this.rafId = window.requestAnimationFrame(tick);
+    };
+    this.rafId = window.requestAnimationFrame(tick);
+  }
+
+  private step(dt: number): void {
+    this.time += dt;
+
+    // Trace Theatre auto-follow camera (gentle damping, yields immediately on manual orbit)
+    const tt = this.scene?.traceTheatre;
+    if (tt && tt.active && tt.hops.length > 0) {
+      const { curr, prev, idx, total } = this.getActiveTracePair();
+      if (!this.userOrbitedInTrace && curr) {
+        const pCurr = this.peaks.get(curr.repoId);
+        const pPrev = prev ? this.peaks.get(prev.repoId) : null;
+        if (pCurr) {
+          const focusX = pPrev && pPrev !== pCurr ? pPrev.x * 0.4 + pCurr.x * 0.6 : pCurr.x;
+          const focusZ = pPrev && pPrev !== pCurr ? pPrev.z * 0.4 + pCurr.z * 0.6 : pCurr.z;
+          const span =
+            pPrev && pPrev !== pCurr ? Math.hypot(pCurr.x - pPrev.x, pCurr.z - pPrev.z) : 0;
+          const followDist = clamp(7.8 + span * 0.42, 7.6, 10.6);
+          const followYaw = clamp(focusX * 0.035, -0.22, 0.22);
+          const soft = clamp(dt * 2.7, 0.025, 0.08);
+          this.camTarget.tx = stepLerp(this.camTarget.tx, clamp(focusX * 0.55, -2.4, 2.4), soft);
+          this.camTarget.ty = stepLerp(this.camTarget.ty, 0.34, soft);
+          this.camTarget.tz = stepLerp(this.camTarget.tz, clamp(focusZ * 0.55, -1.6, 1.6), soft);
+          this.camTarget.yaw = stepLerp(this.camTarget.yaw, followYaw, soft);
+          this.camTarget.pitch = stepLerp(this.camTarget.pitch, 0.60, soft);
+          this.camTarget.dist = stepLerp(this.camTarget.dist, followDist, soft);
+        }
+      }
+
+      if (!tt.paused) {
+        const hopDur = this.getTraceHopDurSec();
+        this.traceElapsed += dt;
+        if (this.traceElapsed >= hopDur) {
+          this.traceElapsed = 0;
+          const nextIdx = (idx + 1) % total;
+          this.callbacks.onTraceStepAdvance?.(nextIdx);
+        }
+      }
+    }
+
+    const camLerp = clamp(dt * 7.5, 0.05, 0.45);
+    this.cam.tx = stepLerp(this.cam.tx, this.camTarget.tx, camLerp);
+    this.cam.ty = stepLerp(this.cam.ty, this.camTarget.ty, camLerp);
+    this.cam.tz = stepLerp(this.cam.tz, this.camTarget.tz, camLerp);
+    this.cam.yaw = stepLerp(this.cam.yaw, this.camTarget.yaw, camLerp);
+    this.cam.pitch = stepLerp(this.cam.pitch, this.camTarget.pitch, camLerp);
+    this.cam.dist = stepLerp(this.cam.dist, this.camTarget.dist, camLerp);
+
+    // Smooth elevation, position & signal interpolation across 14-day timeline scrubs
+    const peakLerp = clamp(dt * 6.5, 0.08, 0.45);
+    for (let i = 0; i < this.peakList.length; i++) {
+      const p = this.peakList[i];
+      const prevH = p.peakH;
+      const prevX = p.x;
+      const prevZ = p.z;
+      p.x = stepLerp(p.x, p.targetX, peakLerp);
+      p.z = stepLerp(p.z, p.targetZ, peakLerp);
+      p.peakH = stepLerp(p.peakH, p.targetH, peakLerp);
+      p.drift01 = stepLerp(p.drift01, p.targetDrift01, peakLerp);
+      p.entropy01 = stepLerp(p.entropy01, p.targetEntropy01, peakLerp);
+      p.sacred01 = stepLerp(p.sacred01, p.targetSacred01, peakLerp);
+      p.filterAlpha = stepLerp(p.filterAlpha, p.targetFilterAlpha, peakLerp);
+      if (
+        Math.abs(p.peakH - prevH) > 1e-4 ||
+        Math.abs(p.x - prevX) > 1e-4 ||
+        Math.abs(p.z - prevZ) > 1e-4
+      ) {
+        this.arcsDirty = true;
+      }
+    }
+  }
+
+  private updateCameraMatrices(): void {
+    this.camEye = computeCameraEye(this.cam);
+    const aspect = this.cssW / Math.max(1, this.cssH);
+    mat4Perspective(this.projMat, CAMERA_FOV_RAD, aspect, 0.2, 60.0);
+    mat4LookAt(this.viewMat, this.camEye, [this.cam.tx, this.cam.ty, this.cam.tz], [0, 1, 0]);
+    mat4Multiply(this.viewProjMat, this.projMat, this.viewMat);
+  }
+
+  private rebuildArcGeometry(gl: WebGL2RenderingContext): void {
+    if (!this.scene || !this.arcVbo) {
+      this.arcVertexCount = 0;
+      return;
+    }
+
+    const { showLinks, selectedRepoId, lineageLinks, similarityLinks, topography, traceTheatre } =
+      this.scene;
+    const copyForkThresh = topography.copyForkThreshold || 0.72;
+
+    interface ArcSpec {
+      source: string;
+      target: string;
+      rgb: [number, number, number];
+      alpha: number;
+      width: number;
+      lift: number;
+    }
+    const specs: ArcSpec[] = [];
+
+    // Keep background arcs calm/hidden during Trace Theatre unless 5 Links is explicitly toggled ON
+    for (const l of lineageLinks) {
+      const touchesSel =
+        !traceTheatre.active &&
+        selectedRepoId != null &&
+        (l.source === selectedRepoId || l.target === selectedRepoId);
+      if (!showLinks && !touchesSel) continue;
+      const isCopy = l.kind === 'copy-fork' || l.kind === 'copy_fork';
+      specs.push({
+        source: l.source,
+        target: l.target,
+        rgb: isCopy ? [0.92, 0.66, 0.2] : [0.22, 0.64, 0.78],
+        alpha: traceTheatre.active ? 0.32 : isCopy ? 0.98 : touchesSel ? 0.94 : 0.66,
+        width: isCopy ? 0.048 : touchesSel ? 0.042 : 0.028,
+        lift: isCopy ? 0.86 : 0.72,
+      });
+    }
+
+    for (const s of similarityLinks) {
+      const touchesSel =
+        !traceTheatre.active &&
+        selectedRepoId != null &&
+        (s.source === selectedRepoId || s.target === selectedRepoId);
+      const isCopyFork = s.kind === 'copy_fork' || s.score >= copyForkThresh;
+      if (!showLinks && !touchesSel) continue;
+      specs.push({
+        source: s.source,
+        target: s.target,
+        rgb: isCopyFork ? [0.92, 0.66, 0.2] : [0.31, 0.66, 0.63],
+        alpha: traceTheatre.active ? 0.24 : isCopyFork ? 0.96 : touchesSel ? 0.86 : 0.48,
+        width: isCopyFork ? 0.046 : touchesSel ? 0.032 : 0.021,
+        lift: isCopyFork ? 0.84 : 0.52,
+      });
+    }
+
+    if (specs.length === 0) {
+      this.arcVertexCount = 0;
+      return;
+    }
+
+    const segs = 24;
+    const floatsPerVert = 9;
+    const vertsPerArc = segs * 6;
+    const buf = new Float32Array(specs.length * vertsPerArc * floatsPerVert);
+    let ptr = 0;
+    const surfList: PeakSurfacePoint[] = this.peakList;
+
+    for (const spec of specs) {
+      const pA = this.peaks.get(spec.source);
+      const pB = this.peaks.get(spec.target);
+      if (!pA || !pB) continue;
+
+      const yA = evalSurfaceHeight(pA.x, pA.z, surfList) + 0.24;
+      const yB = evalSurfaceHeight(pB.x, pB.z, surfList) + 0.24;
+      const mx = (pA.x + pB.x) * 0.5;
+      const mz = (pA.z + pB.z) * 0.5;
+      const dist = Math.hypot(pB.x - pA.x, pB.z - pA.z);
+      const my = Math.max(yA, yB) + spec.lift + dist * 0.14;
+
+      const dx = pB.x - pA.x;
+      const dz = pB.z - pA.z;
+      const dLen = Math.hypot(dx, dz) || 1;
+      const nx = (-dz / dLen) * spec.width;
+      const nz = (dx / dLen) * spec.width;
+
+      const evalArc = (t: number): [number, number, number] => {
+        const u = 1 - t;
+        return [
+          u * u * pA.x + 2 * u * t * mx + t * t * pB.x,
+          u * u * yA + 2 * u * t * my + t * t * yB,
+          u * u * pA.z + 2 * u * t * mz + t * t * pB.z,
+        ];
+      };
+
+      const pushVert = (
+        pos: [number, number, number],
+        ox: number,
+        oz: number,
+        t: number,
+        side: number
+      ) => {
+        buf[ptr++] = pos[0] + ox;
+        buf[ptr++] = pos[1];
+        buf[ptr++] = pos[2] + oz;
+        buf[ptr++] = t;
+        buf[ptr++] = side;
+        buf[ptr++] = spec.rgb[0];
+        buf[ptr++] = spec.rgb[1];
+        buf[ptr++] = spec.rgb[2];
+        buf[ptr++] = spec.alpha;
+      };
+
+      for (let i = 0; i < segs; i++) {
+        const t0 = i / segs;
+        const t1 = (i + 1) / segs;
+        const q0 = evalArc(t0);
+        const q1 = evalArc(t1);
+
+        pushVert(q0, -nx, -nz, t0, -1);
+        pushVert(q0, nx, nz, t0, 1);
+        pushVert(q1, -nx, -nz, t1, -1);
+
+        pushVert(q1, -nx, -nz, t1, -1);
+        pushVert(q0, nx, nz, t0, 1);
+        pushVert(q1, nx, nz, t1, 1);
+      }
+    }
+
+    this.arcVertexCount = ptr / floatsPerVert;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.arcVbo);
+    gl.bufferData(gl.ARRAY_BUFFER, buf.subarray(0, ptr), gl.DYNAMIC_DRAW);
+    this.arcsDirty = false;
+  }
+
+  private renderWebGL2(): void {
+    const gl = this.gl;
+    if (!gl || !this.scene) return;
+
+    const isLight = this.scene.theme === 'light';
+    if (isLight) {
+      gl.clearColor(0.08, 0.11, 0.16, 1.0);
+    } else if (this.scene.mode3am) {
+      gl.clearColor(0.015, 0.022, 0.038, 1.0);
+    } else {
+      gl.clearColor(0.0196, 0.0314, 0.0588, 1.0);
+    }
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const count = Math.min(MAX_PEAKS, this.peakList.length);
+    for (let i = 0; i < count; i++) {
+      const p = this.peakList[i];
+      const o = i * 4;
+      this.peakPosElev[o + 0] = p.x;
+      this.peakPosElev[o + 1] = p.z;
+      this.peakPosElev[o + 2] = p.peakH;
+      this.peakPosElev[o + 3] = p.sigma;
+
+      this.peakData[o + 0] = p.drift01;
+      this.peakData[o + 1] = p.entropy01;
+      this.peakData[o + 2] = p.ontology01;
+      this.peakData[o + 3] = p.practice01;
+
+      this.peakVis[o + 0] = p.filterAlpha;
+      this.peakVis[o + 1] = p.selected01;
+      this.peakVis[o + 2] = p.sacred01;
+      this.peakVis[o + 3] = 0.0;
+
+      this.peakCluster[o + 0] = p.clusterRgb[0];
+      this.peakCluster[o + 1] = p.clusterRgb[1];
+      this.peakCluster[o + 2] = p.clusterRgb[2];
+      this.peakCluster[o + 3] = p.entropy01;
+    }
+
+    // 1. Gaussian Topography Mesh
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.useProgram(this.terrainProg);
+    gl.uniformMatrix4fv(this.terrainLocs.uViewProj, false, this.viewProjMat);
+    gl.uniform1i(this.terrainLocs.uPeakCount, count);
+    gl.uniform4fv(this.terrainLocs.uPeakPosElev, this.peakPosElev);
+    gl.uniform4fv(this.terrainLocs.uPeakData, this.peakData);
+    gl.uniform4fv(this.terrainLocs.uPeakVis, this.peakVis);
+    gl.uniform4fv(this.terrainLocs.uPeakCluster, this.peakCluster);
+    gl.uniform3f(this.terrainLocs.uCameraPos, this.camEye[0], this.camEye[1], this.camEye[2]);
+    gl.uniform1f(this.terrainLocs.uTime, this.time);
+    gl.uniform1i(this.terrainLocs.uDrapeMode, DRAPE_TO_INT[this.scene.drapeMode]);
+    gl.uniform1f(this.terrainLocs.uDim3am, this.scene.mode3am ? 1.0 : 0.0);
+    gl.uniform1f(this.terrainLocs.uLightTheme, isLight ? 1.0 : 0.0);
+
+    gl.bindVertexArray(this.terrainVao);
+    gl.drawElements(gl.TRIANGLES, this.terrainIndexCount, gl.UNSIGNED_INT, 0);
+
+    // 2. Translucent Architectural Meridian Wall (X = 0)
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+    gl.useProgram(this.meridianProg);
+    gl.uniformMatrix4fv(this.meridianLocs.uViewProj, false, this.viewProjMat);
+    gl.uniform1f(this.meridianLocs.uDim3am, this.scene.mode3am ? 1.0 : 0.0);
+    gl.bindVertexArray(this.meridianVao);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+    // 3. Curved 3D Arc Ribbons
+    if (this.arcsDirty) {
+      this.rebuildArcGeometry(gl);
+    }
+    if (this.arcVertexCount > 0) {
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.useProgram(this.arcProg);
+      gl.uniformMatrix4fv(this.arcLocs.uViewProj, false, this.viewProjMat);
+      gl.uniform1f(this.arcLocs.uDim3am, this.scene.mode3am ? 1.0 : 0.0);
+      gl.bindVertexArray(this.arcVao);
+      gl.drawArrays(gl.TRIANGLES, 0, this.arcVertexCount);
+    }
+
+    // 4. Luminous Moving Trace Packets in WebGL2 (synchronized with Trace Theatre comet)
+    if (this.scene.traceTheatre.active && this.packetVbo) {
+      const { curr, prev } = this.getActiveTracePair();
+      const pCur = curr ? this.peaks.get(curr.repoId) : null;
+      const pPrev = (prev ? this.peaks.get(prev.repoId) : null) ?? pCur;
+      if (pCur && pPrev && curr) {
+        const rawT = this.getTraceProgress01();
+        const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+        const y0 = evalSurfaceHeight(pPrev.x, pPrev.z, this.peakList) + 0.30;
+        const y1 = evalSurfaceHeight(pCur.x, pCur.z, this.peakList) + 0.30;
+        const dist = Math.hypot(pCur.x - pPrev.x, pCur.z - pPrev.z);
+        const mx = (pPrev.x + pCur.x) * 0.5;
+        const mz = (pPrev.z + pCur.z) * 0.5;
+        const my = Math.max(y0, y1) + 0.65 + dist * 0.22;
+
+        const pktData = new Float32Array(7 * 8);
+        const isErr = curr.severity === 'error';
+        const col: [number, number, number] = isErr
+          ? [0.898, 0.282, 0.302]
+          : [0.37, 0.92, 0.83];
+
+        for (let k = 0; k < 7; k++) {
+          const tk = clamp(eased - k * 0.05, 0, 1);
+          const u = 1 - tk;
+          const px = u * u * pPrev.x + 2 * u * tk * mx + tk * tk * pCur.x;
+          const py = u * u * y0 + 2 * u * tk * my + tk * tk * y1;
+          const pz = u * u * pPrev.z + 2 * u * tk * mz + tk * tk * pCur.z;
+          const o = k * 8;
+          pktData[o + 0] = px;
+          pktData[o + 1] = py;
+          pktData[o + 2] = pz;
+          pktData[o + 3] = k === 0 ? col[0] : 0.85;
+          pktData[o + 4] = k === 0 ? col[1] : 0.68;
+          pktData[o + 5] = k === 0 ? col[2] : 0.32;
+          pktData[o + 6] = 1.0 - k * 0.13;
+          pktData[o + 7] = 28.0 - k * 3.0;
+        }
+
+        gl.blendFunc(gl.ONE, gl.ONE);
+        gl.useProgram(this.packetProg);
+        gl.uniformMatrix4fv(this.packetLocs.uViewProj, false, this.viewProjMat);
+        gl.uniform1f(this.packetLocs.uDpr, this.dpr);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this.packetVbo);
+        gl.bufferData(gl.ARRAY_BUFFER, pktData, gl.DYNAMIC_DRAW);
+        gl.bindVertexArray(this.packetVao);
+        gl.drawArrays(gl.POINTS, 0, 7);
+      }
+    }
+
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.bindVertexArray(null);
+  }
+
+  private renderTraceTheatreOverlay(ctx: CanvasRenderingContext2D, W: number, H: number): void {
+    if (!this.scene?.traceTheatre.active) return;
+    const { curr, prev, idx, total } = this.getActiveTracePair();
+    if (!curr || total === 0) return;
+
+    const currPeak = this.peaks.get(curr.repoId);
+    if (!currPeak) return;
+    const prevPeak = prev ? this.peaks.get(prev.repoId) : null;
+
+    const rawT = this.getTraceProgress01();
+    const eased = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+    const alphaMul = this.scene.mode3am ? 0.84 : 1.0;
+    const isErr = curr.severity === 'error';
+
+    const currSurfY = evalSurfaceHeight(currPeak.x, currPeak.z, this.peakList);
+    const currDeckY = currSurfY + 0.14;
+
+    let dotScreen: { sx: number; sy: number; visible: boolean } | null = null;
+    let captionAnchor: { sx: number; sy: number } | null = null;
+
+    ctx.save();
+
+    if (prevPeak && prevPeak !== currPeak) {
+      const prevSurfY = evalSurfaceHeight(prevPeak.x, prevPeak.z, this.peakList);
+      const x0 = prevPeak.x;
+      const y0 = prevSurfY + 0.24;
+      const z0 = prevPeak.z;
+      const x2 = currPeak.x;
+      const y2 = currDeckY + 0.10;
+      const z2 = currPeak.z;
+      const dist = Math.hypot(x2 - x0, z2 - z0);
+      const x1 = (x0 + x2) * 0.5;
+      const y1 = Math.max(y0, y2) + 0.65 + dist * 0.22;
+      const z1 = (z0 + z2) * 0.5;
+
+      const sampleArc = (t: number): [number, number, number] => {
+        const u = 1 - t;
+        return [
+          u * u * x0 + 2 * u * t * x1 + t * t * x2,
+          u * u * y0 + 2 * u * t * y1 + t * t * y2,
+          u * u * z0 + 2 * u * t * z1 + t * t * z2,
+        ];
+      };
+
+      // Warm amber-gold double ellipse on Origin Peak (prevPeak)
+      const origPt = projectToScreen(x0, prevSurfY + 0.08, z0, this.viewProjMat, W, H);
+      if (origPt && origPt.visible) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.ellipse(origPt.sx, origPt.sy, 24, 12.5, 0, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(217, 155, 56, ${(0.16 * alphaMul).toFixed(3)})`;
+        ctx.fill();
+        ctx.strokeStyle = `rgba(237, 209, 138, ${(0.92 * alphaMul).toFixed(3)})`;
+        ctx.lineWidth = 1.75;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.ellipse(origPt.sx, origPt.sy, 31, 16, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = `rgba(217, 155, 56, ${(0.48 * alphaMul).toFixed(3)})`;
+        ctx.lineWidth = 1.05;
+        ctx.setLineDash([4, 3]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+
+      // Full golden -> cyan (or Sacred Red on error) ballistic guide curve
+      const fullPts: Array<{ sx: number; sy: number }> = [];
+      for (let s = 0; s <= 28; s++) {
+        const [px, py, pz] = sampleArc(s / 28);
+        const sp = projectToScreen(px, py, pz, this.viewProjMat, W, H);
+        if (sp) fullPts.push(sp);
+      }
+      if (fullPts.length >= 2) {
+        const gFull = ctx.createLinearGradient(
+          fullPts[0].sx,
+          fullPts[0].sy,
+          fullPts[fullPts.length - 1].sx,
+          fullPts[fullPts.length - 1].sy
+        );
+        gFull.addColorStop(0, `rgba(217, 155, 56, ${(0.44 * alphaMul).toFixed(3)})`);
+        gFull.addColorStop(0.55, `rgba(237, 209, 138, ${(0.38 * alphaMul).toFixed(3)})`);
+        gFull.addColorStop(
+          1,
+          isErr
+            ? `rgba(229, 72, 77, ${(0.64 * alphaMul).toFixed(3)})`
+            : `rgba(94, 234, 212, ${(0.56 * alphaMul).toFixed(3)})`
+        );
+        ctx.beginPath();
+        ctx.moveTo(fullPts[0].sx, fullPts[0].sy);
+        for (let k = 1; k < fullPts.length; k++) {
+          ctx.lineTo(fullPts[k].sx, fullPts[k].sy);
+        }
+        ctx.strokeStyle = gFull;
+        ctx.lineWidth = 1.65;
+        ctx.stroke();
+      }
+
+      // Thick 3.0px glowing progress comet arc up to eased
+      const progPts: Array<{ sx: number; sy: number }> = [];
+      const progEnd = Math.max(0.05, eased);
+      for (let s = 0; s <= 22; s++) {
+        const tt = (s / 22) * progEnd;
+        const [px, py, pz] = sampleArc(tt);
+        const sp = projectToScreen(px, py, pz, this.viewProjMat, W, H);
+        if (sp) progPts.push(sp);
+      }
+      if (progPts.length >= 2) {
+        const pFirst = progPts[0];
+        const pLast = progPts[progPts.length - 1];
+        const grad = ctx.createLinearGradient(pFirst.sx, pFirst.sy, pLast.sx, pLast.sy);
+        grad.addColorStop(0, `rgba(217, 155, 56, ${(0.35 * alphaMul).toFixed(3)})`);
+        grad.addColorStop(0.55, `rgba(237, 209, 138, ${(0.84 * alphaMul).toFixed(3)})`);
+        grad.addColorStop(
+          1,
+          isErr
+            ? `rgba(229, 72, 77, ${(0.98 * alphaMul).toFixed(3)})`
+            : `rgba(94, 234, 212, ${(0.98 * alphaMul).toFixed(3)})`
+        );
+        ctx.beginPath();
+        ctx.moveTo(pFirst.sx, pFirst.sy);
+        for (let k = 1; k < progPts.length; k++) {
+          ctx.lineTo(progPts[k].sx, progPts[k].sy);
+        }
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 3.0;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+      }
+
+      const [dx, dy, dz] = sampleArc(eased);
+      dotScreen = projectToScreen(dx, dy, dz, this.viewProjMat, W, H);
+      captionAnchor = projectToScreen(x2, y2 + 0.28, z2, this.viewProjMat, W, H) ?? dotScreen;
+    } else {
+      dotScreen = projectToScreen(currPeak.x, currDeckY + 0.22, currPeak.z, this.viewProjMat, W, H);
+      captionAnchor =
+        projectToScreen(currPeak.x, currDeckY + 0.34, currPeak.z, this.viewProjMat, W, H) ??
+        dotScreen;
+    }
+
+    // Destination Peak Halo + Double Ring + Expanding Arrival Ripple (0.65..0.99)
+    const destPt = projectToScreen(currPeak.x, currSurfY + 0.08, currPeak.z, this.viewProjMat, W, H);
+    if (destPt && destPt.visible) {
+      ctx.save();
+      ctx.save();
+      ctx.translate(destPt.sx, destPt.sy);
+      ctx.scale(1.0, 0.52);
+      const dGlow = ctx.createRadialGradient(0, 0, 3, 0, 0, 46);
+      if (isErr) {
+        dGlow.addColorStop(0.0, `rgba(229, 72, 77, ${(0.36 * alphaMul).toFixed(3)})`);
+        dGlow.addColorStop(0.5, `rgba(229, 72, 77, ${(0.16 * alphaMul).toFixed(3)})`);
+        dGlow.addColorStop(1.0, 'rgba(229, 72, 77, 0.0)');
+      } else {
+        dGlow.addColorStop(0.0, `rgba(94, 234, 212, ${(0.32 * alphaMul).toFixed(3)})`);
+        dGlow.addColorStop(0.5, `rgba(56, 189, 248, ${(0.15 * alphaMul).toFixed(3)})`);
+        dGlow.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
+      }
+      ctx.beginPath();
+      ctx.arc(0, 0, 46, 0, Math.PI * 2);
+      ctx.fillStyle = dGlow;
+      ctx.fill();
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.ellipse(destPt.sx, destPt.sy, 25, 13, 0, 0, Math.PI * 2);
+      ctx.fillStyle = isErr
+        ? `rgba(229, 72, 77, ${(0.20 * alphaMul).toFixed(3)})`
+        : `rgba(45, 212, 191, ${(0.18 * alphaMul).toFixed(3)})`;
+      ctx.fill();
+      ctx.strokeStyle = isErr
+        ? `rgba(229, 72, 77, ${(0.96 * alphaMul).toFixed(3)})`
+        : `rgba(94, 234, 212, ${(0.96 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 2.0;
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.ellipse(destPt.sx, destPt.sy, 34, 17.5, 0, 0, Math.PI * 2);
+      ctx.strokeStyle = isErr
+        ? `rgba(242, 139, 142, ${(0.76 * alphaMul).toFixed(3)})`
+        : `rgba(56, 189, 248, ${(0.76 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      if (eased > 0.65 && eased < 0.99) {
+        const landFrac = (eased - 0.65) / 0.35;
+        const rRing = 18 + landFrac * 22;
+        ctx.beginPath();
+        ctx.ellipse(destPt.sx, destPt.sy, rRing, rRing * 0.52, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = isErr
+          ? `rgba(229, 72, 77, ${((1 - landFrac) * 0.78 * alphaMul).toFixed(3)})`
+          : `rgba(103, 232, 249, ${((1 - landFrac) * 0.74 * alphaMul).toFixed(3)})`;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Luminous multi-stop radial comet head (#ffffff core + #5eead4 + #d99b38, or #e5484d on error)
+    if (dotScreen && dotScreen.visible) {
+      const halo = ctx.createRadialGradient(
+        dotScreen.sx,
+        dotScreen.sy,
+        1,
+        dotScreen.sx,
+        dotScreen.sy,
+        15
+      );
+      halo.addColorStop(0, `rgba(255, 255, 255, ${(0.98 * alphaMul).toFixed(3)})`);
+      if (isErr) {
+        halo.addColorStop(0.4, `rgba(229, 72, 77, ${(0.82 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(0.76, `rgba(229, 72, 77, ${(0.32 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(1, 'rgba(229, 72, 77, 0.0)');
+      } else {
+        halo.addColorStop(0.42, `rgba(94, 234, 212, ${(0.76 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(0.76, `rgba(217, 155, 56, ${(0.32 * alphaMul).toFixed(3)})`);
+        halo.addColorStop(1, 'rgba(217, 155, 56, 0.0)');
+      }
+      ctx.fillStyle = halo;
+      ctx.beginPath();
+      ctx.arc(dotScreen.sx, dotScreen.sy, 15, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(dotScreen.sx, dotScreen.sy, 3.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Floating 3D Hop Caption Pill
+    if (captionAnchor) {
+      const hopTitle =
+        curr.isCrossRepo && curr.prevRepoId
+          ? `${curr.prevRepoId} → ${curr.repoId}`
+          : `${curr.repoId}`;
+      const stepTag = `${idx + 1}/${total}`;
+      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const capW = ctx.measureText(hopTitle).width;
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      const stepW = ctx.measureText(stepTag).width + 10;
+
+      const boxW = capW + stepW + 22;
+      const boxH = 23;
+      const cx = clamp(captionAnchor.sx - boxW * 0.5, 14, Math.max(14, W - boxW - 14));
+      const cy = clamp(captionAnchor.sy - 46, 54, Math.max(54, H - boxH - 46));
+
+      drawRoundedRect(ctx, cx, cy, boxW, boxH, 4);
+      ctx.fillStyle = 'rgba(6, 14, 24, 0.95)';
+      ctx.fill();
+      ctx.strokeStyle = isErr ? 'rgba(229, 72, 77, 0.85)' : 'rgba(94, 234, 212, 0.78)';
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+
+      ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#f0fdfa';
+      ctx.fillText(hopTitle, cx + 8, cy + boxH * 0.5 + 0.5);
+
+      const sx = cx + 8 + capW + 6;
+      const sy = cy + 4;
+      drawRoundedRect(ctx, sx, sy, stepW, boxH - 8, 3);
+      ctx.fillStyle = isErr ? 'rgba(229, 72, 77, 0.24)' : 'rgba(45, 212, 191, 0.22)';
+      ctx.fill();
+      ctx.font = '700 9px ui-monospace, SFMono-Regular, Menlo, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isErr ? '#f28b8e' : '#5eead4';
+      ctx.fillText(stepTag, sx + stepW * 0.5, cy + boxH * 0.5 + 0.5);
+      ctx.textAlign = 'left';
+    }
+
+    ctx.restore();
+  }
+
+  private renderFallback25D(ctx: CanvasRenderingContext2D): void {
+    const W = this.cssW;
+    const H = this.cssH;
+    ctx.fillStyle = this.scene?.mode3am ? '#080b12' : '#060a12';
+    ctx.fillRect(0, 0, W, H);
+
+    ctx.strokeStyle = 'rgba(56, 163, 199, 0.10)';
+    ctx.lineWidth = 1;
+    for (let x = -6; x <= 6; x += 1) {
+      const a = projectToScreen(x, 0, -4.2, this.viewProjMat, W, H);
+      const b = projectToScreen(x, 0, 4.2, this.viewProjMat, W, H);
+      if (a && b) {
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+      }
+    }
+    for (let z = -4; z <= 4; z += 1) {
+      const a = projectToScreen(-6.2, 0, z, this.viewProjMat, W, H);
+      const b = projectToScreen(6.2, 0, z, this.viewProjMat, W, H);
+      if (a && b) {
+        ctx.beginPath();
+        ctx.moveTo(a.sx, a.sy);
+        ctx.lineTo(b.sx, b.sy);
+        ctx.stroke();
+      }
+    }
+
+    const mA = projectToScreen(0, 0.02, -4.2, this.viewProjMat, W, H);
+    const mB = projectToScreen(0, 0.02, 4.2, this.viewProjMat, W, H);
+    if (mA && mB) {
+      ctx.strokeStyle = 'rgba(56, 163, 199, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(mA.sx, mA.sy);
+      ctx.lineTo(mB.sx, mB.sy);
+      ctx.stroke();
+    }
+
+    for (const p of this.peakList) {
+      const center = projectToScreen(p.x, p.peakH * 0.5, p.z, this.viewProjMat, W, H);
+      if (!center) continue;
+      const isSacred = p.sacred01 > 0.5;
+      const stroke = isSacred
+        ? 'rgba(229, 72, 77, 0.55)'
+        : this.scene?.drapeMode === 'entropy'
+        ? 'rgba(212, 148, 58, 0.45)'
+        : this.scene?.drapeMode === 'similarity'
+        ? getClusterPalette(p.repo.resourceCluster, p.ontology01 > 0.5).hex
+        : p.ontology01 > 0.5
+        ? 'rgba(56, 163, 199, 0.42)'
+        : 'rgba(129, 104, 184, 0.45)';
+      for (let ring = 1; ring <= 3; ring++) {
+        ctx.beginPath();
+        ctx.ellipse(center.sx, center.sy + ring * 5, ring * 26, ring * 13, 0, 0, Math.PI * 2);
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = ring === 1 ? 1.5 : 1;
+        ctx.stroke();
+      }
+    }
+
+    ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = 'rgba(217, 155, 67, 0.9)';
+    ctx.fillText('2.5D FALLBACK (WebGL2 unavailable)', Math.max(12, W - 216), 22);
+  }
+
+  private renderHud2D(): void {
+    const ctx = this.hudCtx;
+    if (!ctx) return;
+
+    const W = this.cssW;
+    const H = this.cssH;
+    ctx.save();
+    ctx.scale(this.dpr, this.dpr);
+    ctx.clearRect(0, 0, W, H);
+
+    if (!this.scene) {
+      ctx.restore();
+      return;
+    }
+
+    if (!this.webglOk) {
+      this.renderFallback25D(ctx);
+    }
+
+    const sortedPeaks = this.peakList
+      .map((p) => {
+        const surfY = evalSurfaceHeight(p.x, p.z, this.peakList);
+        const proj = projectToScreen(p.x, surfY, p.z, this.viewProjMat, W, H);
+        return { p, surfY, proj };
+      })
+      .filter((item): item is { p: PeakAnimState; surfY: number; proj: NonNullable<typeof item.proj> } =>
+        Boolean(item.proj && item.proj.visible)
+      )
+      .sort((a, b) => b.proj.ndcZ - a.proj.ndcZ);
+
+    const nextHits: HitTarget[] = [];
+    const placedLabels: ScreenRect[] = [];
+    const { drapeMode, selectedRepoId, traceTheatre } = this.scene;
+
+    interface DeferredLabel {
+      p: PeakAnimState;
+      deckY: number;
+      capTopCenter: { sx: number; sy: number };
+      capNdcZ: number;
+      plotRect: ScreenRect | null;
+      alpha: number;
+    }
+    const deferredLabels: DeferredLabel[] = [];
+
+    // PASS 1 (back-to-front): Draw 3D stepped plinths, 4 physical piles & standing Crew Pawns
+    for (const { p, surfY } of sortedPeaks) {
+      const repo = p.repo;
+      const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
+      const isHovered = this.hoveredHit?.repoId === repo.id;
+      const isSacred = isRepoSacred(repo);
+      const isOnto = repo.governanceSide === 'ontology';
+      const alpha = clamp(p.filterAlpha, 0.28, 1.0);
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const plinthW = 0.62 + (isOnto ? 0.08 : 0.0);
+      const plinthD = 0.50 + (isOnto ? 0.06 : 0.0);
+      const baseH = 0.065;
+      const capH = 0.045 + repo.ontologyScore * 0.045;
+
+      const plinthTop = isSacred
+        ? '#2d1519'
+        : isSelected
+        ? '#173245'
+        : isOnto
+        ? '#132436'
+        : '#1e1931';
+      const plinthSideA = isOnto ? '#0c1824' : '#141122';
+      const plinthSideB = isOnto ? '#09121c' : '#100d1b';
+      const plinthStroke = isSacred
+        ? '#e5484d'
+        : isSelected
+        ? '#38a3c7'
+        : isHovered
+        ? '#67bdd9'
+        : isOnto
+        ? 'rgba(56, 163, 199, 0.45)'
+        : 'rgba(129, 104, 184, 0.45)';
+
+      const baseBox = drawProjectedBox3D(
+        ctx,
+        p.x,
+        surfY - 0.02,
+        p.z,
+        plinthW,
+        baseH,
+        plinthD,
+        this.camEye,
+        this.viewProjMat,
+        W,
+        H,
+        {
+          top: plinthTop,
+          sideA: plinthSideA,
+          sideB: plinthSideB,
+          stroke: plinthStroke,
+          lineWidth: isSelected ? 1.4 : 0.9,
+        }
+      );
+      const capBox = drawProjectedBox3D(
+        ctx,
+        p.x,
+        surfY - 0.02 + baseH,
+        p.z,
+        plinthW * 0.84,
+        capH,
+        plinthD * 0.84,
+        this.camEye,
+        this.viewProjMat,
+        W,
+        H,
+        {
+          top: plinthTop,
+          sideA: plinthSideA,
+          sideB: plinthSideB,
+          stroke: plinthStroke,
+          lineWidth: isSelected ? 1.3 : 0.8,
+        }
+      );
+
+      let plotRect: ScreenRect | null = mergeRect(baseBox?.rect ?? null, capBox?.rect ?? null);
+      const deckY = surfY - 0.02 + baseH + capH;
+
+      // Pile 1: Worktrees / Branches
+      const wtStacks = clamp(
+        repo.worktreeCount + (repo.branchCount > 1 ? Math.min(4, repo.branchCount - 1) : 0),
+        0,
+        5
+      );
+      if (wtStacks > 0) {
+        let pileRect: ScreenRect | null = null;
+        let lastZ = 1;
+        const branchBreach = repo.branchCount > 3;
+        for (let s = 0; s < wtStacks; s++) {
+          const isTopBreach = branchBreach && s === wtStacks - 1;
+          const b = drawProjectedBox3D(
+            ctx,
+            p.x - 0.16,
+            deckY + s * 0.075,
+            p.z - 0.11,
+            0.14,
+            0.068,
+            0.12,
+            this.camEye,
+            this.viewProjMat,
+            W,
+            H,
+            isTopBreach
+              ? { top: '#e5484d', sideA: '#b33438', sideB: '#8e272a', stroke: '#f28b8e', lineWidth: 0.9 }
+              : {
+                  top: '#7ca2c4',
+                  sideA: '#4c6d8c',
+                  sideB: '#3b5670',
+                  stroke: 'rgba(180,210,235,0.45)',
+                  lineWidth: 0.7,
+                }
+          );
+          if (b) {
+            pileRect = mergeRect(pileRect, b.rect);
+            lastZ = Math.min(lastZ, b.ndcZ);
+          }
+        }
+        if (pileRect) {
+          plotRect = mergeRect(plotRect, pileRect);
+          nextHits.push({
+            kind: 'pile',
+            repoId: repo.id,
+            pileKind: 'worktrees',
+            rect: padRect(pileRect, 3)!,
+            ndcZ: lastZ - 0.002,
+            reticleL1: `${repo.name} · Worktrees & Branches`,
+            reticleL2: `${repo.branchCount} branches (${repo.staleBranchCount} stale) · ${repo.worktreeCount} worktrees${
+              branchBreach ? ' · CAP BREACH' : ''
+            }`,
+          });
+        }
+      }
+
+      // Pile 2: Dirty / Hygiene Leaks
+      const hygieneBreach = repo.guardrails.some((g) => g.id === 'hygiene_clean' && !g.passed);
+      const dirtyStacks = clamp(
+        (repo.dirtyFiles > 0 ? Math.ceil(repo.dirtyFiles / 2) : 0) + (hygieneBreach ? 2 : 0),
+        0,
+        5
+      );
+      if (dirtyStacks > 0) {
+        let pileRect: ScreenRect | null = null;
+        let lastZ = 1;
+        for (let s = 0; s < dirtyStacks; s++) {
+          const b = drawProjectedBox3D(
+            ctx,
+            p.x - 0.16,
+            deckY + s * 0.06,
+            p.z + 0.11,
+            0.15,
+            0.052,
+            0.13,
+            this.camEye,
+            this.viewProjMat,
+            W,
+            H,
+            hygieneBreach
+              ? { top: '#e5484d', sideA: '#b33438', sideB: '#8e272a', stroke: '#f28b8e', lineWidth: 0.9 }
+              : {
+                  top: '#d4943a',
+                  sideA: '#9e6a23',
+                  sideB: '#7a5118',
+                  stroke: 'rgba(237,209,138,0.45)',
+                  lineWidth: 0.7,
+                }
+          );
+          if (b) {
+            pileRect = mergeRect(pileRect, b.rect);
+            lastZ = Math.min(lastZ, b.ndcZ);
+          }
+        }
+        if (pileRect) {
+          plotRect = mergeRect(plotRect, pileRect);
+          nextHits.push({
+            kind: 'pile',
+            repoId: repo.id,
+            pileKind: 'dirty',
+            rect: padRect(pileRect, 3)!,
+            ndcZ: lastZ - 0.002,
+            reticleL1: `${repo.name} · Dirty & Artifact Hygiene`,
+            reticleL2: `${repo.dirtyFiles} dirty files${
+              hygieneBreach ? ' · ARTIFACT LEAK BREACH' : ' · hygiene clean'
+            }`,
+          });
+        }
+      }
+
+      // Pile 3: Unpushed / Stale Drift
+      const driftStacks = clamp(repo.unpushedCommits + (repo.staleBranchCount > 0 ? 1 : 0), 0, 4);
+      if (driftStacks > 0) {
+        let pileRect: ScreenRect | null = null;
+        let lastZ = 1;
+        for (let s = 0; s < driftStacks; s++) {
+          const d = drawProjectedDisc3D(
+            ctx,
+            p.x + 0.16,
+            deckY + s * 0.06,
+            p.z - 0.11,
+            0.08,
+            0.052,
+            0.08,
+            this.camEye,
+            this.viewProjMat,
+            W,
+            H,
+            {
+              top: '#38a3c7',
+              sideA: '#236e88',
+              sideB: '#1b556b',
+              stroke: 'rgba(103,189,217,0.48)',
+              lineWidth: 0.7,
+            }
+          );
+          if (d) {
+            pileRect = mergeRect(pileRect, d.rect);
+            lastZ = Math.min(lastZ, d.ndcZ);
+          }
+        }
+        if (pileRect) {
+          plotRect = mergeRect(plotRect, pileRect);
+          nextHits.push({
+            kind: 'pile',
+            repoId: repo.id,
+            pileKind: 'unpushed',
+            rect: padRect(pileRect, 3)!,
+            ndcZ: lastZ - 0.002,
+            reticleL1: `${repo.name} · Unpushed & Trunk Drift`,
+            reticleL2: `${repo.unpushedCommits} unpushed · main ${Math.round(repo.mainAgeDays)}d old`,
+          });
+        }
+      }
+
+      // Pile 4: Commit Milestones
+      const milestoneH = clamp(
+        0.10 + repo.milestoneCount * 0.065 + Math.min(0.12, repo.commitCount * 0.012),
+        0.12,
+        0.42
+      );
+      const pinBox = drawProjectedBox3D(
+        ctx,
+        p.x + 0.16,
+        deckY,
+        p.z + 0.11,
+        0.075,
+        milestoneH,
+        0.075,
+        this.camEye,
+        this.viewProjMat,
+        W,
+        H,
+        {
+          top: '#5dc49c',
+          sideA: '#2d8a68',
+          sideB: '#21694f',
+          stroke: 'rgba(93,196,156,0.55)',
+          lineWidth: 0.75,
+        }
+      );
+      if (pinBox) {
+        plotRect = mergeRect(plotRect, pinBox.rect);
+        nextHits.push({
+          kind: 'pile',
+          repoId: repo.id,
+          pileKind: 'milestones',
+          rect: padRect(pinBox.rect, 3)!,
+          ndcZ: pinBox.ndcZ - 0.002,
+          reticleL1: `${repo.name} · Milestones & Commits`,
+          reticleL2: `${repo.milestoneCount} milestones · ${repo.commitCount} commits across ${repo.sessionCount} sessions`,
+        });
+      }
+
+      // Standing 3D Crew Pawns (Progress Feed — tapered figure on plinth shoulder)
+      const crewAgents = repo.crew?.agents ?? [];
+      if (crewAgents.length > 0) {
+        const visibleCrew = crewAgents.slice(0, 4);
+        let crewRect: ScreenRect | null = null;
+        let crewZ = 1;
+        let lastAnchor: { sx: number; sy: number } | null = null;
+
+        for (let idx = 0; idx < visibleCrew.length; idx++) {
+          const ag = visibleCrew[idx];
+          const px = p.x + 0.30 + (idx >= 2 ? 0.08 : 0.0);
+          const pz = p.z - 0.08 + (idx % 2) * 0.17;
+          const colors =
+            ag.status === 'active'
+              ? {
+                  top: '#34d399',
+                  sideA: '#10b981',
+                  sideB: '#059669',
+                  stroke: '#a7f3d0',
+                  head: '#34d399',
+                  halo: 'rgba(52, 211, 153, 0.35)',
+                }
+              : ag.status === 'recent'
+              ? {
+                  top: '#38bdf8',
+                  sideA: '#0ea5e9',
+                  sideB: '#0284c7',
+                  stroke: '#bae6fd',
+                  head: '#38bdf8',
+                  halo: 'rgba(56, 189, 248, 0.28)',
+                }
+              : {
+                  top: '#64748b',
+                  sideA: '#475569',
+                  sideB: '#334155',
+                  stroke: '#94a3b8',
+                  head: '#64748b',
+                  halo: null,
+                };
+
+          const torso = drawProjectedBox3D(
+            ctx,
+            px,
+            deckY,
+            pz,
+            0.058,
+            0.135,
+            0.058,
+            this.camEye,
+            this.viewProjMat,
+            W,
+            H,
+            {
+              top: colors.top,
+              sideA: colors.sideA,
+              sideB: colors.sideB,
+              stroke: colors.stroke,
+              lineWidth: 0.75,
+            }
+          );
+          if (torso) {
+            crewRect = mergeRect(crewRect, torso.rect);
+            crewZ = Math.min(crewZ, torso.ndcZ);
+          }
+
+          const headProj = projectToScreen(px, deckY + 0.185, pz, this.viewProjMat, W, H);
+          if (headProj && headProj.visible) {
+            lastAnchor = { sx: headProj.sx, sy: headProj.sy };
+            if (colors.halo) {
+              ctx.beginPath();
+              ctx.arc(headProj.sx, headProj.sy, 6.2, 0, Math.PI * 2);
+              ctx.fillStyle = colors.halo;
+              ctx.fill();
+            }
+            ctx.beginPath();
+            ctx.arc(headProj.sx, headProj.sy, 3.6, 0, Math.PI * 2);
+            ctx.fillStyle = colors.head;
+            ctx.fill();
+            ctx.strokeStyle = colors.stroke;
+            ctx.lineWidth = 0.9;
+            ctx.stroke();
+
+            crewRect = mergeRect(crewRect, {
+              x0: headProj.sx - 5,
+              y0: headProj.sy - 5,
+              x1: headProj.sx + 5,
+              y1: headProj.sy + 5,
+            });
+          }
+        }
+
+        if (crewAgents.length > 4 && lastAnchor) {
+          const extraText = `+${crewAgents.length - 4}`;
+          ctx.font = '700 8.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+          const tw = ctx.measureText(extraText).width + 8;
+          const bx = lastAnchor.sx + 7;
+          const by = lastAnchor.sy - 7;
+          drawRoundedRect(ctx, bx, by, tw, 13, 3);
+          ctx.fillStyle = 'rgba(10, 18, 30, 0.92)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.65)';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+          ctx.fillStyle = '#a7f3d0';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(extraText, bx + 4, by + 6.5);
+        }
+
+        if (crewRect) {
+          plotRect = mergeRect(plotRect, crewRect);
+          const namesPreview = crewAgents
+            .slice(0, 3)
+            .map((a) => a.name)
+            .join(', ');
+          nextHits.push({
+            kind: 'pile',
+            repoId: repo.id,
+            pileKind: 'crew',
+            rect: padRect(crewRect, 4)!,
+            ndcZ: crewZ - 0.003,
+            reticleL1: `${repo.name} · Crew (${repo.crew.agents.length})`,
+            reticleL2: `${repo.crew.activeCount} active · ${repo.crew.recentCount} recent${
+              repo.crew.blockedItems > 0 ? ` · ${repo.crew.blockedItems} blocked` : ''
+            } · ${namesPreview}`,
+          });
+        }
+      }
+
+      if (capBox) {
+        deferredLabels.push({
+          p,
+          deckY,
+          capTopCenter: capBox.topCenter,
+          capNdcZ: capBox.ndcZ,
+          plotRect,
+          alpha,
+        });
+      }
+
+      ctx.restore();
+    }
+
+    // PASS 2: Crisp non-occluded projected nameplates
+    for (const item of deferredLabels) {
+      const { p, deckY, capTopCenter, capNdcZ, alpha } = item;
+      let { plotRect } = item;
+      const repo = p.repo;
+      const isSelected = !traceTheatre.active && repo.id === selectedRepoId;
+      const isHovered = this.hoveredHit?.repoId === repo.id;
+      const isSacred = isRepoSacred(repo);
+      const isOnto = repo.governanceSide === 'ontology';
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      const anchor = projectToScreen(p.x, deckY + 0.34, p.z, this.viewProjMat, W, H);
+      if (anchor) {
+        const cluster = getClusterPalette(repo.resourceCluster, isOnto);
+        let badgeText = `${repo.healthPct}%`;
+        let badgeFg = repo.healthPct === 100 ? '#5dc49c' : '#9bb0cb';
+        let badgeBg = 'rgba(20, 30, 46, 0.85)';
+        if (repo.activeFaults.length > 0) {
+          badgeText = 'FAULT';
+          badgeFg = '#f28b8e';
+          badgeBg = 'rgba(229, 72, 77, 0.24)';
+        } else if (repo.otel.errorCount > 0) {
+          badgeText = `${repo.otel.errorCount} ERR`;
+          badgeFg = '#f28b8e';
+          badgeBg = 'rgba(229, 72, 77, 0.24)';
+        } else if (repo.hasCriticalBreach) {
+          badgeText = 'BREACH';
+          badgeFg = '#f28b8e';
+          badgeBg = 'rgba(229, 72, 77, 0.22)';
+        } else if (drapeMode === 'similarity') {
+          badgeText = cluster.short;
+          badgeFg = cluster.accent;
+          badgeBg = 'rgba(20, 30, 46, 0.85)';
+        } else if (drapeMode === 'entropy' && (repo.dirtyFiles > 0 || repo.worktreeCount > 0)) {
+          badgeText = `${repo.dirtyFiles}D·${repo.worktreeCount}WT`;
+          badgeFg = '#e4b165';
+          badgeBg = 'rgba(212, 148, 58, 0.20)';
+        } else if (drapeMode === 'ontology') {
+          badgeText = isOnto ? `ONT ${repo.practices.length}P` : 'R&D';
+          badgeFg = isOnto ? '#67bdd9' : '#a490cf';
+        }
+
+        ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const nameW = ctx.measureText(repo.name).width;
+        ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        const badgeW = ctx.measureText(badgeText).width + 10;
+
+        const pillW = nameW + badgeW + 18;
+        const pillH = 20;
+        const lx = clamp(anchor.sx - pillW * 0.5, 8, Math.max(8, W - pillW - 8));
+        let ly = clamp(anchor.sy - pillH - 6, 56, Math.max(56, H - pillH - 42));
+
+        for (let tries = 0; tries < 6; tries++) {
+          const overlaps = placedLabels.some(
+            (r) => lx < r.x1 + 4 && lx + pillW > r.x0 - 4 && ly < r.y1 + 3 && ly + pillH > r.y0 - 3
+          );
+          if (!overlaps) break;
+          ly = Math.max(56, ly - 23);
+        }
+
+        const labelRect: ScreenRect = { x0: lx, y0: ly, x1: lx + pillW, y1: ly + pillH };
+        placedLabels.push(labelRect);
+        plotRect = mergeRect(plotRect, labelRect);
+
+        ctx.beginPath();
+        ctx.moveTo(capTopCenter.sx, capTopCenter.sy);
+        ctx.lineTo(lx + pillW * 0.5, ly + pillH);
+        ctx.strokeStyle = isSacred
+          ? 'rgba(229, 72, 77, 0.55)'
+          : isSelected
+          ? 'rgba(56, 163, 199, 0.72)'
+          : 'rgba(98, 119, 147, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        drawRoundedRect(ctx, lx, ly, pillW, pillH, 4);
+        ctx.fillStyle = isSelected ? 'rgba(13, 30, 44, 0.96)' : 'rgba(7, 12, 20, 0.92)';
+        ctx.fill();
+        ctx.strokeStyle = isSacred
+          ? 'rgba(229, 72, 77, 0.80)'
+          : isSelected
+          ? '#38a3c7'
+          : isHovered
+          ? '#67bdd9'
+          : 'rgba(35, 51, 75, 0.90)';
+        ctx.lineWidth = isSelected ? 1.4 : 1;
+        ctx.stroke();
+
+        ctx.font = '600 10.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = '#e7effa';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(repo.name, lx + 6, ly + pillH * 0.5);
+
+        const bx = lx + nameW + 11;
+        drawRoundedRect(ctx, bx, ly + 3, badgeW, pillH - 6, 3);
+        ctx.fillStyle = badgeBg;
+        ctx.fill();
+        ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+        ctx.fillStyle = badgeFg;
+        ctx.fillText(badgeText, bx + 5, ly + pillH * 0.5 + 0.5);
+      }
+
+      if (plotRect) {
+        const padded = padRect(plotRect, 4)!;
+        const extras: string[] = [];
+        const activeRecentCrew = (repo.crew?.activeCount ?? 0) + (repo.crew?.recentCount ?? 0);
+        if (activeRecentCrew > 0 || (repo.crew?.agents?.length ?? 0) > 0) {
+          extras.push(`${activeRecentCrew}/${repo.crew.agents.length} crew`);
+        }
+        if ((repo.crew?.blockedItems ?? 0) > 0) {
+          extras.push(`${repo.crew.blockedItems} blocked`);
+        }
+        if (repo.otel.spanCount > 0) {
+          extras.push(
+            `${repo.otel.spanCount} spans${
+              repo.otel.errorCount > 0 ? ` (${repo.otel.errorCount} ERR)` : ''
+            }`
+          );
+        } else if (repo.activeFaults.length > 0) {
+          extras.push('ACTIVE FAULT');
+        } else if (repo.hasCriticalBreach) {
+          extras.push('BREACH');
+        }
+        nextHits.push({
+          kind: 'plot',
+          repoId: repo.id,
+          rect: padded,
+          ndcZ: capNdcZ,
+          reticleL1: `${repo.name} · ${repo.tierLabel} · Health ${repo.healthPct}%`,
+          reticleL2: `${isOnto ? 'West Core' : 'East R&D'} · ${repo.branchCount} br · ${repo.dirtyFiles} dirty · ${repo.worktreeCount} WT${
+            extras.length > 0 ? ` · ${extras.join(' · ')}` : ''
+          }`,
+        });
+      }
+
+      ctx.restore();
+    }
+
+    // PASS 3: Trace Theatre Choreography
+    if (traceTheatre.active) {
+      this.renderTraceTheatreOverlay(ctx, W, H);
+    }
+
+    // Territory pills anchored cleanly along front sea-floor edge
+    const westFront = projectToScreen(-2.6, 0.02, 3.65, this.viewProjMat, W, H);
+    const eastFront = projectToScreen(2.6, 0.02, 3.65, this.viewProjMat, W, H);
+    ctx.font = '700 9.5px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.textBaseline = 'middle';
+    const drawTerritoryTag = (
+      pt: { sx: number; sy: number } | null,
+      text: string,
+      fg: string,
+      border: string
+    ) => {
+      if (!pt) return;
+      const tw = ctx.measureText(text).width + 14;
+      const th = 18;
+      const tx = clamp(pt.sx - tw * 0.5, 12, Math.max(12, W - tw - 12));
+      const ty = clamp(pt.sy - th * 0.5, 56, Math.max(56, H - 52));
+      drawRoundedRect(ctx, tx, ty, tw, th, 4);
+      ctx.fillStyle = 'rgba(5, 8, 15, 0.84)';
+      ctx.fill();
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 1;
+      ctx.stroke();
+      ctx.fillStyle = fg;
+      ctx.fillText(text, tx + 7, ty + th * 0.5 + 0.5);
+    };
+    drawTerritoryTag(
+      westFront,
+      `◀ ${this.scene.topography.westLabel} (${this.scene.topography.westCount})`,
+      '#67bdd9',
+      'rgba(56, 163, 199, 0.45)'
+    );
+    drawTerritoryTag(
+      eastFront,
+      `${this.scene.topography.eastLabel} (${this.scene.topography.eastCount}) ▶`,
+      '#a490cf',
+      'rgba(129, 104, 184, 0.45)'
+    );
+
+    this.hitTargets = nextHits;
+    ctx.restore();
+  }
+
+  public renderNow(): void {
+    this.syncSize();
+    this.updateCameraMatrices();
+    if (this.webglOk) {
+      this.renderWebGL2();
+    }
+    this.renderHud2D();
+    this.renderedFrames += 1;
+  }
+
+  public destroy(): void {
+    this.destroyed = true;
+    if (this.rafId !== null) {
+      window.cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
+    this.resizeObserver?.disconnect();
+    this.glCanvas.removeEventListener('webglcontextlost', this.onContextLost);
+    this.hudCanvas.removeEventListener('pointerdown', this.onPointerDown);
+    window.removeEventListener('pointermove', this.onPointerMove);
+    window.removeEventListener('pointerup', this.onPointerUp);
+    this.hudCanvas.removeEventListener('pointerleave', this.onPointerLeave);
+    this.hudCanvas.removeEventListener('wheel', this.onWheel);
+    this.hudCanvas.removeEventListener('dblclick', this.onDoubleClick);
+    window.removeEventListener('resize', this.onWindowResize);
+  }
+}

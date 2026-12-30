@@ -1,0 +1,951 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  fetchHudState,
+  getEffectiveSearchParams,
+  isSimulatedOffline,
+  postFaultAction,
+  postMode,
+  postQuarantineClone,
+  postQuarantineDiff,
+  postQuarantineDiscard,
+  postQuarantineFix,
+  postSandboxReset,
+  postSelfcapFix,
+  postSnapshot,
+  postVerdict,
+} from '../../api';
+import {
+  DEFAULT_DEMO_DAY_INDEX,
+  getCachedDemoDay,
+  loadDemoDay,
+  loadDemoTimeline,
+  preloadDemoDays,
+} from '../../data/demoLoader';
+import type { PileKind } from '../../engine/terrainMath';
+import '../../styles/cockpit.css';
+import type {
+  ActionReceipt,
+  AppMode,
+  CockpitViewProps,
+  DemoTimelineManifest,
+  DrapeMode,
+  HudState,
+  QuarantineDiffExport,
+  RepoTelemetry,
+  RiverDetent,
+  RiverTab,
+  ThemeMode,
+  TopographyFilter,
+} from '../../types';
+import { TRACE_SPEEDS, buildTraceTheatreHops } from '../../utils/traceTheatre';
+import type {
+  TracePlaybackSpeed,
+  TraceSourceFilter,
+  TraceTimeWindow,
+} from '../../utils/traceTheatre';
+import { ActivityRiver } from './ActivityRiver';
+import { HoloStage } from './HoloStage';
+import type { HoloStageHandle } from './HoloStage';
+import { MicroscopeRail } from './MicroscopeRail';
+import { TimelineScrubber } from './TimelineScrubber';
+import { TopBar } from './TopBar';
+import { TracePlaylistRail } from './TracePlaylistRail';
+
+const DEMO_LOCK_BANNER =
+  '3 AM LOCK (DEMO PREVIEW) — Read-only replay mode; in live local mode the backend enforces HTTP 423 Locked on every mutation.';
+
+function readInitialUrlOptions(): {
+  drape: DrapeMode;
+  showLinks: boolean;
+  showTrace: boolean;
+  riverTab: RiverTab;
+  initialHop1Based: number | null;
+  initialPaused: boolean;
+  initialSpeed: TracePlaybackSpeed;
+  initialDay1Based: number | null;
+  obsMode: boolean;
+} {
+  if (typeof window === 'undefined') {
+    return {
+      drape: 'drift',
+      showLinks: false,
+      showTrace: false,
+      riverTab: 'river',
+      initialHop1Based: null,
+      initialPaused: false,
+      initialSpeed: 1,
+      initialDay1Based: null,
+      obsMode: false,
+    };
+  }
+  const params = getEffectiveSearchParams();
+  const drapeParam = (params.get('drape') || params.get('lens') || '').toLowerCase();
+  let drape: DrapeMode = 'drift';
+  if (drapeParam === '2' || drapeParam === 'entropy' || drapeParam === 'buildup') drape = 'entropy';
+  else if (drapeParam === '3' || drapeParam === 'ontology') drape = 'ontology';
+  else if (drapeParam === '4' || drapeParam === 'similarity') drape = 'similarity';
+
+  const tabParam = (params.get('tab') || '').toLowerCase();
+  let riverTab: RiverTab = 'river';
+  if (
+    tabParam === 'flow' ||
+    tabParam === 'workstreams' ||
+    tabParam === 'otel' ||
+    tabParam === 'snapshots' ||
+    tabParam === 'ontology' ||
+    tabParam === 'laps'
+  ) {
+    riverTab = tabParam;
+  }
+
+  const hopRaw = params.get('hop');
+  const hopNum = hopRaw ? Number.parseInt(hopRaw, 10) : Number.NaN;
+  const initialHop1Based = Number.isFinite(hopNum) && hopNum >= 1 ? hopNum : null;
+
+  const dayRaw = params.get('day');
+  const dayNum = dayRaw ? Number.parseInt(dayRaw, 10) : Number.NaN;
+  const initialDay1Based = Number.isFinite(dayNum) && dayNum >= 1 ? dayNum : null;
+
+  const speedRaw = Number.parseFloat(params.get('speed') || '1');
+  const initialSpeed: TracePlaybackSpeed =
+    speedRaw === 0.5 || speedRaw === 1 || speedRaw === 2 || speedRaw === 4 ? speedRaw : 1;
+
+  const obsRaw = params.get('obs');
+  const obsMode = params.has('obs') && obsRaw !== '0' && obsRaw !== 'false';
+
+  return {
+    drape,
+    showLinks: params.get('links') === '1',
+    showTrace: params.get('trace') === '1',
+    riverTab,
+    initialHop1Based,
+    initialPaused: params.get('paused') === '1',
+    initialSpeed,
+    initialDay1Based,
+    obsMode,
+  };
+}
+
+export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
+  const initialOpts = useMemo(() => readInitialUrlOptions(), []);
+  const isStaticDemo = runtimeMode === 'static-demo';
+
+  const [state, setState] = useState<HudState | null>(null);
+  const [online, setOnline] = useState<boolean>(!isSimulatedOffline());
+  const [offlineReason, setOfflineReason] = useState<string | null>(
+    isSimulatedOffline()
+      ? 'Simulated offline mode (?simulateOffline=1) — telemetry intentionally withheld.'
+      : null
+  );
+  const [drapeMode, setDrapeMode] = useState<DrapeMode>(initialOpts.drape);
+  const [filterMode, setFilterMode] = useState<TopographyFilter>('all');
+  const [showLinks, setShowLinks] = useState<boolean>(initialOpts.showLinks);
+
+  // 14-Day Historical Time Scrubber state (static-demo mode)
+  const [demoManifest, setDemoManifest] = useState<DemoTimelineManifest | null>(null);
+  const [demoDayIndex, setDemoDayIndex] = useState<number>(
+    initialOpts.initialDay1Based ? Math.max(0, initialOpts.initialDay1Based - 1) : DEFAULT_DEMO_DAY_INDEX
+  );
+  const [timelinePlaying, setTimelinePlaying] = useState<boolean>(false);
+  const [loadingDemoDay, setLoadingDemoDay] = useState<boolean>(false);
+  const dayRequestSeqRef = useRef<number>(0);
+
+  // Key 6 Trace Theatre state
+  const [showTrace, setShowTrace] = useState<boolean>(initialOpts.showTrace);
+  const [traceSourceFilter, setTraceSourceFilter] = useState<TraceSourceFilter>('all');
+  const [traceTimeWindow, setTraceTimeWindow] = useState<TraceTimeWindow>('all');
+  const [tracePaused, setTracePaused] = useState<boolean>(initialOpts.initialPaused);
+  const [traceSpeed, setTraceSpeed] = useState<TracePlaybackSpeed>(initialOpts.initialSpeed);
+  const [traceStepIndex, setTraceStepIndex] = useState<number>(
+    initialOpts.initialHop1Based ? initialOpts.initialHop1Based - 1 : 0
+  );
+  const initialHopAppliedRef = useRef<boolean>(false);
+
+  const [riverTab, setRiverTab] = useState<RiverTab>(initialOpts.riverTab);
+  const [riverDetent, setRiverDetent] = useState<RiverDetent>('std');
+
+  const [selectedRepoId, setSelectedRepoId] = useState<string | null>(null);
+  const [railMode, setRailMode] = useState<'radar' | 'microscope'>('microscope');
+  const [focusedPile, setFocusedPile] = useState<PileKind | null>(null);
+  const [focusedRuleId, setFocusedRuleId] = useState<string | null>(null);
+  const [quarantineDiff, setQuarantineDiff] = useState<QuarantineDiffExport | null>(null);
+
+  const [theme, setTheme] = useState<ThemeMode>('graphite');
+  const [localMode, setLocalMode] = useState<AppMode>('observe');
+  const [confirmReset, setConfirmReset] = useState<boolean>(false);
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const [receipt, setReceipt] = useState<ActionReceipt | null>(null);
+
+  const stageHandleRef = useRef<HoloStageHandle | null>(null);
+
+  const effectiveMode: AppMode = isStaticDemo ? localMode : state ? state.mode : localMode;
+  const is3am = effectiveMode === '3am';
+  const readOnlyExternal = Boolean(state?.workspace.readOnlyExternal);
+  const mutationsLocked = isStaticDemo || !online || is3am || readOnlyExternal || busyAction !== null;
+
+  const traceTheatreHops = useMemo(
+    () => buildTraceTheatreHops(state, traceSourceFilter, traceTimeWindow),
+    [state, traceSourceFilter, traceTimeWindow]
+  );
+
+  // Clamp traceStepIndex whenever filtered hop list changes; honor initial ?hop= or first OTel hop
+  useEffect(() => {
+    const len = traceTheatreHops.length;
+    if (len === 0) {
+      setTraceStepIndex(0);
+      return;
+    }
+    if (!initialHopAppliedRef.current && showTrace) {
+      initialHopAppliedRef.current = true;
+      if (initialOpts.initialHop1Based !== null) {
+        setTraceStepIndex(Math.max(0, Math.min(len - 1, initialOpts.initialHop1Based - 1)));
+        return;
+      }
+      const firstOtelIdx = traceTheatreHops.findIndex((h) => h.isOtel);
+      if (firstOtelIdx >= 0) {
+        setTraceStepIndex(firstOtelIdx);
+        return;
+      }
+    }
+    setTraceStepIndex((prev) => Math.max(0, Math.min(len - 1, prev)));
+  }, [traceTheatreHops, showTrace, initialOpts.initialHop1Based]);
+
+  const applyNewState = useCallback(
+    (next: HudState, resetSelection = false) => {
+      setState(next);
+      if (!isStaticDemo) {
+        setLocalMode(next.mode);
+      }
+      setOnline(true);
+      setOfflineReason(null);
+      setSelectedRepoId((prev) => {
+        if (!resetSelection && prev && next.repos.some((r) => r.id === prev)) {
+          return prev;
+        }
+        return next.portfolio.highestRiskRepoId ?? next.repos[0]?.id ?? null;
+      });
+      if (resetSelection) {
+        setQuarantineDiff(null);
+        setFocusedPile(null);
+        setFocusedRuleId(null);
+        stageHandleRef.current?.resetCamera();
+      }
+    },
+    [isStaticDemo]
+  );
+
+  const selectDemoDay = useCallback(
+    async (targetIdx: number, manifestOverride?: DemoTimelineManifest | null) => {
+      const activeManifest = manifestOverride ?? demoManifest;
+      const total = activeManifest?.days.length ?? 14;
+      const clamped = Math.max(0, Math.min(total - 1, targetIdx));
+      setDemoDayIndex(clamped);
+
+      const cached = getCachedDemoDay(clamped);
+      if (cached) {
+        setLoadingDemoDay(false);
+        applyNewState(cached, false);
+        return;
+      }
+
+      const seq = ++dayRequestSeqRef.current;
+      setLoadingDemoDay(true);
+      try {
+        const loaded = await loadDemoDay(clamped, activeManifest);
+        if (seq !== dayRequestSeqRef.current) return;
+        applyNewState(loaded, false);
+      } catch (err) {
+        if (seq !== dayRequestSeqRef.current) return;
+        setOnline(false);
+        setOfflineReason(
+          err instanceof Error ? err.message : 'Unable to load static replay dataset.'
+        );
+      } finally {
+        if (seq === dayRequestSeqRef.current) {
+          setLoadingDemoDay(false);
+        }
+      }
+    },
+    [demoManifest, applyNewState]
+  );
+
+  const refreshState = useCallback(async () => {
+    if (isSimulatedOffline()) {
+      setOnline(false);
+      setState(null);
+      setOfflineReason(
+        'Simulated offline mode (?simulateOffline=1) — telemetry intentionally withheld.'
+      );
+      return;
+    }
+
+    if (isStaticDemo) {
+      try {
+        const manifest = await loadDemoTimeline();
+        setDemoManifest(manifest);
+        const total = manifest.days.length;
+        const startIdx =
+          initialOpts.initialDay1Based !== null
+            ? Math.max(0, Math.min(total - 1, initialOpts.initialDay1Based - 1))
+            : Math.max(0, Math.min(total - 1, DEFAULT_DEMO_DAY_INDEX));
+        await selectDemoDay(startIdx, manifest);
+      } catch (err) {
+        setOnline(false);
+        setState(null);
+        setOfflineReason(
+          err instanceof Error ? err.message : 'Static demo dataset could not be loaded.'
+        );
+      }
+      return;
+    }
+
+    const result = await fetchHudState();
+    setOnline(result.online);
+    setOfflineReason(result.error);
+    if (result.state) {
+      applyNewState(result.state);
+    } else {
+      setState(null);
+    }
+  }, [isStaticDemo, initialOpts.initialDay1Based, selectDemoDay, applyNewState]);
+
+  // Initial hydrate
+  useEffect(() => {
+    void refreshState();
+  }, [refreshState]);
+
+  // Smooth background preloading of all 14 days once manifest is ready
+  useEffect(() => {
+    if (!isStaticDemo || !demoManifest || !online) return;
+    return preloadDemoDays(demoManifest, demoDayIndex);
+  }, [isStaticDemo, demoManifest, online]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // 14-Day timeline auto-play stepping (every 1.4s, loops Day 1 -> Day 14)
+  useEffect(() => {
+    if (!isStaticDemo || !timelinePlaying || !demoManifest || !online || showTrace) {
+      return;
+    }
+    const total = demoManifest.days.length;
+    if (total <= 1) return;
+
+    const timer = window.setInterval(() => {
+      setDemoDayIndex((prev) => {
+        const next = (prev + 1) % total;
+        void selectDemoDay(next, demoManifest);
+        return next;
+      });
+    }, 1400);
+
+    return () => window.clearInterval(timer);
+  }, [isStaticDemo, timelinePlaying, demoManifest, online, showTrace, selectDemoDay]);
+
+  const handleSelectDay = useCallback(
+    (idx: number) => {
+      setTimelinePlaying(false);
+      void selectDemoDay(idx);
+    },
+    [selectDemoDay]
+  );
+
+  const handlePrevDay = useCallback(() => {
+    if (!demoManifest || demoManifest.days.length === 0) return;
+    setTimelinePlaying(false);
+    const total = demoManifest.days.length;
+    const prev = (demoDayIndex - 1 + total) % total;
+    void selectDemoDay(prev);
+  }, [demoManifest, demoDayIndex, selectDemoDay]);
+
+  const handleNextDay = useCallback(() => {
+    if (!demoManifest || demoManifest.days.length === 0) return;
+    setTimelinePlaying(false);
+    const total = demoManifest.days.length;
+    const next = (demoDayIndex + 1) % total;
+    void selectDemoDay(next);
+  }, [demoManifest, demoDayIndex, selectDemoDay]);
+
+  const handleToggleTimelinePlay = useCallback(() => {
+    if (!demoManifest || demoManifest.days.length === 0) return;
+    setTimelinePlaying((wasPlaying) => {
+      const nextPlaying = !wasPlaying;
+      // Starting Play while sitting on the final day immediately steps to Day 1 so evolution runs Day 1 -> Day 14
+      if (nextPlaying && demoDayIndex >= demoManifest.days.length - 1) {
+        void selectDemoDay(0, demoManifest);
+      }
+      return nextPlaying;
+    });
+  }, [demoManifest, demoDayIndex, selectDemoDay]);
+
+  const handleToggleTrace = useCallback(() => {
+    setShowTrace((prev) => {
+      const next = !prev;
+      if (next) {
+        setTimelinePlaying(false);
+        const hops = buildTraceTheatreHops(state, traceSourceFilter, traceTimeWindow);
+        const firstOtelIdx = hops.findIndex((h) => h.isOtel);
+        setTraceStepIndex(firstOtelIdx >= 0 ? firstOtelIdx : 0);
+        setTracePaused(false);
+        initialHopAppliedRef.current = true;
+      } else {
+        stageHandleRef.current?.resetCamera();
+      }
+      return next;
+    });
+  }, [state, traceSourceFilter, traceTimeWindow]);
+
+  const handleExitTrace = useCallback(() => {
+    setShowTrace(false);
+    stageHandleRef.current?.resetCamera();
+  }, []);
+
+  const handleTracePrev = useCallback(() => {
+    setTraceStepIndex((prev) => {
+      const len = traceTheatreHops.length;
+      if (len === 0) return 0;
+      return (prev - 1 + len) % len;
+    });
+  }, [traceTheatreHops.length]);
+
+  const handleTraceNext = useCallback(() => {
+    setTraceStepIndex((prev) => {
+      const len = traceTheatreHops.length;
+      if (len === 0) return 0;
+      return (prev + 1) % len;
+    });
+  }, [traceTheatreHops.length]);
+
+  const handleCycleTraceSpeed = useCallback(() => {
+    setTraceSpeed((prev) => {
+      const i = TRACE_SPEEDS.indexOf(prev);
+      return TRACE_SPEEDS[(i + 1) % TRACE_SPEEDS.length];
+    });
+  }, []);
+
+  const handleSetTraceSourceFilter = useCallback((src: TraceSourceFilter) => {
+    setTraceSourceFilter(src);
+    setTraceStepIndex(0);
+  }, []);
+
+  const handleSetTraceTimeWindow = useCallback((win: TraceTimeWindow) => {
+    setTraceTimeWindow(win);
+    setTraceStepIndex(0);
+  }, []);
+
+  const handleSelectRepo = useCallback((repoId: string, pileKind?: PileKind) => {
+    setShowTrace(false);
+    setSelectedRepoId(repoId);
+    setRailMode('microscope');
+    setFocusedPile(pileKind ?? null);
+    setFocusedRuleId(null);
+    stageHandleRef.current?.flyToRepo(repoId, false);
+  }, []);
+
+  const handleInspectFromTrace = useCallback((repoId: string) => {
+    setShowTrace(false);
+    setSelectedRepoId(repoId);
+    setRailMode('microscope');
+    setFocusedPile(null);
+    setFocusedRuleId(null);
+    stageHandleRef.current?.flyToRepo(repoId, false);
+  }, []);
+
+  const handleFocusRepoFromRiver = useCallback((repoId: string, ruleId?: string) => {
+    setSelectedRepoId(repoId);
+    setRailMode('microscope');
+    setFocusedPile(null);
+    setFocusedRuleId(ruleId ?? null);
+    stageHandleRef.current?.flyToRepo(repoId, false);
+  }, []);
+
+  const handleOpenFlowTab = useCallback(() => {
+    setShowTrace(false);
+    setRiverTab('flow');
+    if (riverDetent === 'compact') {
+      setRiverDetent('std');
+    }
+  }, [riverDetent]);
+
+  const handleReturnOverview = useCallback(() => {
+    setConfirmReset(false);
+    setFocusedPile(null);
+    setFocusedRuleId(null);
+    setRailMode('radar');
+    stageHandleRef.current?.resetCamera();
+  }, []);
+
+  const obsMode = initialOpts.obsMode;
+
+  // Global cockpit hotkeys — ignores keystrokes when focus is inside an input/textarea/select
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === 'INPUT' ||
+          target.tagName === 'TEXTAREA' ||
+          target.tagName === 'SELECT' ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+
+      if (showTrace) {
+        if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          setTracePaused((p) => !p);
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handleTracePrev();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleTraceNext();
+          return;
+        }
+        if (e.key === 'Escape' || e.key === '6') {
+          e.preventDefault();
+          handleExitTrace();
+          return;
+        }
+      } else if (isStaticDemo && !obsMode && demoManifest && online) {
+        if (e.key === ' ' || e.code === 'Space') {
+          e.preventDefault();
+          handleToggleTimelinePlay();
+          return;
+        }
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          handlePrevDay();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          handleNextDay();
+          return;
+        }
+      }
+
+      if (e.key === '1') setDrapeMode('drift');
+      else if (e.key === '2') setDrapeMode('entropy');
+      else if (e.key === '3') setDrapeMode('ontology');
+      else if (e.key === '4') setDrapeMode('similarity');
+      else if (e.key === '5') setShowLinks((prev) => !prev);
+      else if (e.key === '6') handleToggleTrace();
+      else if (e.key === '0') stageHandleRef.current?.resetCamera();
+      else if (e.key === 'f' || e.key === 'F') {
+        stageHandleRef.current?.toggleCloseUp(selectedRepoId);
+      } else if (e.key === 'Escape') {
+        handleReturnOverview();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    showTrace,
+    isStaticDemo,
+    obsMode,
+    demoManifest,
+    online,
+    selectedRepoId,
+    handleToggleTrace,
+    handleExitTrace,
+    handleTracePrev,
+    handleTraceNext,
+    handleToggleTimelinePlay,
+    handlePrevDay,
+    handleNextDay,
+    handleReturnOverview,
+  ]);
+
+  const sortedRepos = useMemo(() => {
+    if (!state) return [];
+    return [...state.repos].sort(
+      (a, b) => b.riskScore - a.riskScore || a.name.localeCompare(b.name)
+    );
+  }, [state]);
+
+  const selectedRepo: RepoTelemetry | null = useMemo(() => {
+    if (!state || state.repos.length === 0) return null;
+    return (
+      state.repos.find((r) => r.id === selectedRepoId) ??
+      state.repos.find((r) => r.id === state.portfolio.highestRiskRepoId) ??
+      state.repos[0]
+    );
+  }, [state, selectedRepoId]);
+
+  const repoVerdicts = useMemo(() => {
+    if (!state || !selectedRepo) return [];
+    return state.verdicts.filter((v) => v.repoId === selectedRepo.id);
+  }, [state, selectedRepo]);
+
+  const repoOtelSpans = useMemo(() => {
+    if (!state || !selectedRepo) return [];
+    return state.otel.recentSpans.filter((s) => s.repoId === selectedRepo.id);
+  }, [state, selectedRepo]);
+
+  const handleToggleMode = async () => {
+    const nextMode: AppMode = effectiveMode === 'observe' ? '3am' : 'observe';
+    if (isStaticDemo || !online) {
+      setLocalMode(nextMode);
+      return;
+    }
+    setConfirmReset(false);
+    setBusyAction('mode');
+    const res = await postMode(nextMode);
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleTakeSnapshot = async () => {
+    if (isStaticDemo) return;
+    setBusyAction('snapshot');
+    const res = await postSnapshot();
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleResetSandbox = async () => {
+    if (isStaticDemo) return;
+    if (!confirmReset) {
+      setConfirmReset(true);
+      return;
+    }
+    setConfirmReset(false);
+    setBusyAction('reset');
+    const res = await postSandboxReset();
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state, true);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleApplyFix = async (repoId: string, action: string) => {
+    if (isStaticDemo) return;
+    setBusyAction(action);
+    const res = await postSelfcapFix(repoId, action);
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleQuarantineClone = async (repoId: string) => {
+    if (isStaticDemo) return;
+    setBusyAction(`quarantine:clone:${repoId}`);
+    const res = await postQuarantineClone(repoId);
+    setReceipt(res.receipt);
+    setQuarantineDiff(null);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleQuarantineFix = async (repoId: string, action: string) => {
+    if (isStaticDemo) return;
+    setBusyAction(`quarantine:fix:${action}`);
+    const res = await postQuarantineFix(repoId, action);
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleQuarantineDiff = async (repoId: string) => {
+    if (isStaticDemo) return;
+    setBusyAction(`quarantine:diff:${repoId}`);
+    const res = await postQuarantineDiff(repoId);
+    setReceipt(res.receipt);
+    if (res.ok && res.diff) {
+      setQuarantineDiff(res.diff);
+    }
+    setBusyAction(null);
+  };
+
+  const handleQuarantineDiscard = async (repoId: string) => {
+    if (isStaticDemo) return;
+    setBusyAction(`quarantine:discard:${repoId}`);
+    const res = await postQuarantineDiscard(repoId);
+    setReceipt(res.receipt);
+    setQuarantineDiff(null);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleInjectFault = async (repoId: string, faultType: string) => {
+    if (isStaticDemo) return;
+    setBusyAction('fault:inject');
+    const res = await postFaultAction({ op: 'inject', repoId, faultType });
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleResolveFault = async (
+    repoId: string,
+    faultType: string,
+    workerStopped: boolean,
+    rationale: string
+  ) => {
+    if (isStaticDemo) return;
+    setBusyAction('fault:resolve');
+    const res = await postFaultAction({
+      op: 'resolve',
+      repoId,
+      faultType,
+      workerStopped,
+      rationale,
+    });
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+  };
+
+  const handleRecordVerdict = async (params: {
+    repoId: string;
+    action: string;
+    rationale: string;
+    supersedesId: number | null;
+  }): Promise<boolean> => {
+    if (isStaticDemo) return false;
+    setBusyAction('verdict');
+    const res = await postVerdict(params);
+    setReceipt(res.receipt);
+    if (res.state) applyNewState(res.state);
+    else if (res.ok) await refreshState();
+    setBusyAction(null);
+    return res.ok;
+  };
+
+  const showScrubber = isStaticDemo && !obsMode && online;
+
+  return (
+    <div
+      className="cockpit-shell"
+      data-surface="cockpit"
+      data-theme={theme}
+      data-mode={effectiveMode}
+      data-runtime={runtimeMode}
+      data-obs={obsMode ? 'true' : undefined}
+      data-obs-trace={obsMode && showTrace ? 'true' : undefined}
+      data-testid={obsMode ? 'obs-broadcast-shell' : 'cockpit-shell'}
+    >
+      <TopBar
+        state={state}
+        online={online}
+        runtimeMode={runtimeMode}
+        effectiveMode={effectiveMode}
+        theme={theme}
+        drapeMode={drapeMode}
+        showLinks={showLinks}
+        showTrace={showTrace}
+        readOnlyExternal={readOnlyExternal}
+        mutationsLocked={mutationsLocked}
+        busyAction={busyAction}
+        confirmReset={confirmReset}
+        onNavigate={onNavigate}
+        onSetDrape={setDrapeMode}
+        onToggleLinks={() => setShowLinks((prev) => !prev)}
+        onToggleTrace={handleToggleTrace}
+        onOpenFlowTab={handleOpenFlowTab}
+        onToggleMode={() => void handleToggleMode()}
+        onToggleTheme={() => setTheme((prev) => (prev === 'graphite' ? 'light' : 'graphite'))}
+        onResetCamera={() => stageHandleRef.current?.resetCamera()}
+        onTakeSnapshot={() => void handleTakeSnapshot()}
+        onResetSandbox={() => void handleResetSandbox()}
+        onCancelReset={() => setConfirmReset(false)}
+      />
+
+      <div className="status-strip">
+        {!online ? (
+          <div className="offline-banner" data-testid="offline-banner" role="status">
+            <div>
+              <span className="offline-pill">OFFLINE / STALE</span>
+              <span>
+                {offlineReason ??
+                  'Telemetry unreachable. Unverified metrics are shown honestly as ctx ?.'}
+              </span>
+            </div>
+            <button type="button" className="ctrl-btn" onClick={() => void refreshState()}>
+              Retry
+            </button>
+          </div>
+        ) : isStaticDemo && is3am ? (
+          <div className="demo-lock-banner" data-testid="demo-lock-banner" role="status">
+            <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+              <span className="receipt-status is-refused">3 AM LOCK</span>
+              <span>{DEMO_LOCK_BANNER}</span>
+            </div>
+            <button
+              type="button"
+              className="ctrl-btn"
+              onClick={() => setLocalMode('observe')}
+            >
+              Exit 3 AM
+            </button>
+          </div>
+        ) : (
+          <div className="receipt-bar" data-testid="action-receipt" role="status">
+            {receipt ? (
+              <>
+                <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                  <span className={`receipt-status is-${receipt.status}`}>{receipt.status}</span>
+                  <span className="mono">{receipt.action}</span>
+                  {receipt.intentId != null && (
+                    <span className="muted mono"> · intent #{String(receipt.intentId)}</span>
+                  )}
+                  <span> — {receipt.summary}</span>
+                </div>
+                <button type="button" className="ctrl-btn" onClick={() => setReceipt(null)}>
+                  Clear
+                </button>
+              </>
+            ) : (
+              <div
+                className="muted small"
+                style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+              >
+                <span className="receipt-status is-idle">
+                  {is3am
+                    ? '3am lock'
+                    : isStaticDemo
+                    ? 'static replay'
+                    : readOnlyExternal
+                    ? 'read-only tier a'
+                    : 'observe'}
+                </span>
+                <span>
+                  {is3am
+                    ? 'Mutations locked in 3 AM posture (HTTP 423 enforced; passive OTLP ingest active).'
+                    : isStaticDemo
+                    ? `${demoManifest?.estateName ?? 'Northwind Mesh'} · Anonymized 14-day statistical topology replay — zero backend API requests.`
+                    : readOnlyExternal
+                    ? 'External workspace mounted read-only (Tier A) — direct writes return HTTP 403; use Tier-B Quarantine to test fixes.'
+                    : 'Read-only Observe topography active — native OTLP POST /v1/traces ready.'}
+                </span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <main className="cockpit-grid">
+        <section
+          className={`instrument-column ${showScrubber ? 'has-scrubber' : ''}`}
+          data-detent={riverDetent}
+        >
+          <HoloStage
+            state={state}
+            online={online}
+            offlineReason={offlineReason}
+            drapeMode={drapeMode}
+            filterMode={filterMode}
+            showLinks={showLinks}
+            traceActive={showTrace}
+            traceHops={traceTheatreHops}
+            traceStepIndex={traceStepIndex}
+            tracePaused={tracePaused}
+            traceSpeed={traceSpeed}
+            traceSourceFilter={traceSourceFilter}
+            traceTimeWindow={traceTimeWindow}
+            selectedRepo={railMode === 'microscope' ? selectedRepo : null}
+            mode3am={is3am}
+            theme={theme}
+            stageHandleRef={stageHandleRef}
+            onSetFilter={setFilterMode}
+            onSetTraceSourceFilter={handleSetTraceSourceFilter}
+            onSetTraceTimeWindow={handleSetTraceTimeWindow}
+            onTraceStepAdvance={setTraceStepIndex}
+            onSelectRepo={handleSelectRepo}
+            onReturnOverview={handleReturnOverview}
+            onRetryTelemetry={() => void refreshState()}
+          />
+
+          {showScrubber && (
+            <TimelineScrubber
+              manifest={demoManifest}
+              dayIndex={demoDayIndex}
+              playing={timelinePlaying}
+              loadingDay={loadingDemoDay}
+              onSelectDay={handleSelectDay}
+              onPrevDay={handlePrevDay}
+              onNextDay={handleNextDay}
+              onTogglePlay={handleToggleTimelinePlay}
+            />
+          )}
+
+          <ActivityRiver
+            state={state}
+            online={online}
+            activeTab={riverTab}
+            detent={riverDetent}
+            selectedRepoId={selectedRepo?.id ?? null}
+            traceActive={showTrace}
+            traceHops={traceTheatreHops}
+            traceStepIndex={traceStepIndex}
+            tracePaused={tracePaused}
+            traceSpeed={traceSpeed}
+            onSetTab={setRiverTab}
+            onSetDetent={setRiverDetent}
+            onFocusRepo={handleFocusRepoFromRiver}
+            onInspectFromTrace={handleInspectFromTrace}
+          />
+        </section>
+
+        {showTrace && online ? (
+          <TracePlaylistRail
+            hops={traceTheatreHops}
+            stepIndex={traceStepIndex}
+            paused={tracePaused}
+            speed={traceSpeed}
+            onPrev={handleTracePrev}
+            onNext={handleTraceNext}
+            onTogglePause={() => setTracePaused((p) => !p)}
+            onCycleSpeed={handleCycleTraceSpeed}
+            onJumpToHop={(i) => setTraceStepIndex(i)}
+            onExitTrace={handleExitTrace}
+          />
+        ) : (
+          <MicroscopeRail
+            online={online}
+            runtimeMode={runtimeMode}
+            mode={effectiveMode}
+            readOnlyExternal={readOnlyExternal}
+            mutationsLocked={mutationsLocked}
+            busyAction={busyAction}
+            sortedRepos={sortedRepos}
+            selectedRepo={selectedRepo}
+            progressFeed={state?.progressFeed ?? null}
+            railMode={railMode}
+            focusedPile={focusedPile}
+            focusedRuleId={focusedRuleId}
+            repoVerdicts={repoVerdicts}
+            repoOtelSpans={repoOtelSpans}
+            quarantineDiff={quarantineDiff}
+            onSelectRepo={(id) => handleSelectRepo(id)}
+            onShowRadar={handleReturnOverview}
+            onApplyFix={(id, act) => void handleApplyFix(id, act)}
+            onQuarantineClone={(id) => void handleQuarantineClone(id)}
+            onQuarantineFix={(id, act) => void handleQuarantineFix(id, act)}
+            onQuarantineDiff={(id) => void handleQuarantineDiff(id)}
+            onQuarantineDiscard={(id) => void handleQuarantineDiscard(id)}
+            onInjectFault={(id, ft) => void handleInjectFault(id, ft)}
+            onResolveFault={(id, ft, ws, rat) => void handleResolveFault(id, ft, ws, rat)}
+            onRecordVerdict={handleRecordVerdict}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
+
+export default CockpitView;

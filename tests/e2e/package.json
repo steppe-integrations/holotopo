@@ -1,0 +1,13 @@
+{
+  "name": "holotopo-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Playwright E2E verification, static demo checks, safety assertions, and live media checks for HoloTopo.",
+  "scripts": {
+    "test": "node --test --test-concurrency=1 backend-and-safety.test.mjs cockpit-and-static-demo.test.mjs builder-and-guide.test.mjs"
+  },
+  "devDependencies": {
+    "playwright": "^1.50.0"
+  }
+}

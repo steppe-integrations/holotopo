@@ -1,0 +1,39 @@
+name: Feature Idea
+description: Suggest a new capability, drape, hotkey, or à la carte module for HoloTopo.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or Workflow Gap
+      description: What are you trying to see or decide across your repositories that is hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution
+      description: Describe the user-visible behavior, CLI flags, or 3D encoding.
+    validations:
+      required: true
+  - type: dropdown
+    id: module
+    attributes:
+      label: Target À La Carte Module
+      options:
+        - core-topography
+        - structural-similarity
+        - trace-theatre-otel
+        - safety-quarantine
+        - crew-progress-flow
+        - broadcast-obs
+        - self-tap-onboarding
+        - New optional module
+    validations:
+      required: true
+  - type: textarea
+    id: safety
+    attributes:
+      label: Safety & Visual Discipline Notes
+      description: Does this stay read-only by default and preserve Sacred Red strictly for real faults/breaches?

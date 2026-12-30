@@ -1,0 +1,56 @@
+name: Bug Report
+description: Report a bug in HoloTopo's backend, 3D WebGL2 cockpit, CLI builder, or public site.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! Please remove any private repository names, local paths, or secrets before submitting.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected Area
+      options:
+        - Backend / Git Collector (Python)
+        - 3D WebGL2 Cockpit / 2.5D Fallback
+        - Trace Theatre / OTLP Receiver
+        - Safety Posture / 3 AM Lock / Quarantine
+        - À La Carte Builder (Web or CLI)
+        - Public Site / Offline GUIDE.html
+        - Documentation / GitHub Pages
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. Run `python3 holotopo.py`
+        2. Open `http://127.0.0.1:8896/`
+        3. Press key `6` ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      placeholder: What did you expect to happen, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: |
+        - OS:
+        - Python version (`python3 --version`):
+        - Browser + GPU / WebGL2 status:
+        - Runtime mode (Live Local / Static Demo):
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console or Terminal Output (Sanitized)
+      render: shell

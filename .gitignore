@@ -1,0 +1,31 @@
+# Generated synthetic sandbox repositories & runtime SQLite state (NEVER commit)
+sandbox/
+sandbox/repos/
+sandbox/state/
+sandbox/worktrees/
+sandbox/quarantine/
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Node / Playwright caches (NOTE: frontend/dist/ IS tracked so zero-Node local runtime works out of the box)
+node_modules/
+frontend/node_modules/
+tests/e2e/node_modules/
+tests/e2e/test-results/
+.vite/
+*.log
+
+# Local personal overrides & secrets
+.env
+.env.*
+*.local.json
+*.tmp
+.DS_Store

@@ -1,0 +1,104 @@
+# HoloTopo Verification Receipts (v1.0.0)
+
+Unfiltered end-to-end verification ledger for HoloTopo, separated by **Form**, **Setup**, and **Substance** checks. Every count below is unfiltered (`0` skipped, `0` suppressed).
+
+## Summary Matrix
+
+| Category | Suite / Gate | Command | Result (Pass / Total) | Notes |
+|---|---|---|---|---|
+| **Form** | TypeScript + Vite Production Bundle | `npm run build` | **PASS** (`0` TS errors, `53` modules) | `frontend/dist/` rebuilt after live media capture (`index.html`, JS/CSS, 14-day dataset, media, OG card) |
+| **Form** | Zero-Leak & Media Metadata Audit | `python3 scripts/audit_zero_leak.py` (+ local denylist gate) | **PASS** (`0` leaks / `0` findings) | Scans all tracked text files, built `frontend/dist/`, `frontend/public/demo-data/`, all `.webm`/`.gif`/`.png` media metadata, and sibling workspace names |
+| **Setup** | Backend & CLI Environment Bootstrap | `npm run test:backend` + `npm run test:cli` | **23 / 23 PASS** (`16/16` backend, `7/7` CLI) | Zero external pip packages (Python 3 stdlib only); `GIT_OPTIONAL_LOCKS=0` enforced across git probes |
+| **Setup** | Live Playwright Media Capture Pipeline | `node scripts/capture_media.mjs` | **19 / 19 assets PASS** | Dynamic Chromium + ffmpeg discovery (zero hardcoded user paths); all 7 feature `.webm` loops `< 350 KB`, hero `.gif` `3.63 MB <= 4.00 MB`, `-map_metadata -1` + PNG text chunk stripping |
+| **Substance** | Backend Safety, OTLP & Quarantine E2E | `tests/e2e/backend-and-safety.test.mjs` | **8 / 8 PASS** | Live `python3 holotopo.py` on ephemeral port, `<meta name="holotopo-runtime" content="live" />`, OTLP `POST /v1/traces`, `3 AM` HTTP `423`, `/guide-offline`, Tier-A HTTP `403`, Tier-B clone + Tier-C diff export + discard |
+| **Substance** | Dual-Mode 3D Cockpit & Time Scrubber E2E | `tests/e2e/cockpit-and-static-demo.test.mjs` | **6 / 6 PASS** | Both Static Preview (`vite preview`, zero `/api/*` calls) and Live Local Mode (`python3 holotopo.py`); WebGL2 non-blank canvas, hotkeys `1`–`6`/`F`/`0`/`Esc`, 14-day Time Scrubber step + play delta, `3 AM` static banner, `?obs=1` 16:9 overlay, `?simulateOffline=1` (`OFFLINE` + `ctx ?`) |
+| **Substance** | Public Site, À La Carte Builder & Offline Guide E2E | `tests/e2e/builder-and-guide.test.mjs` | **4 / 4 PASS** | Landing (`/`), Builder (`#/builder` 7 modules, presets, checkboxes, manifest JSON, One Big vs Step-by-Step toggle, CLI, Copy feedback, live posters/videos), Guide (`#/guide` localStorage persistence), and standalone `docs/GUIDE.html` over `file://` (`0` external requests) |
+
+**Combined Automated Test Total:** **41 / 41 PASS** (`16/16` backend unittest + `7/7` CLI builder unittest + `18/18` Playwright E2E; `0` failed, `0` skipped).
+
+---
+
+## 1. Form Checks (Build Hygiene, Bundle Parity & Zero-Leak Gate)
+
+- **TypeScript + Vite Production Build (`npm run build`):**
+  - `tsc --noEmit`: `0` errors
+  - `vite build`: `53` modules transformed into `frontend/dist/` (`index.html`, CSS/JS bundle, `./demo-data/` 14-day replay snapshots, `./media/` videos + posters, and `./social-preview-1200x630.png`)
+- **Zero-Leak Publish Gate (`scripts/audit_zero_leak.py`):**
+  - Result: **PASS (`0` leaks)** across all repository text files, compiled `frontend/dist/`, `frontend/public/demo-data/`, all `37` `.webm`/`.gif`/`.png` media assets, sibling workspace directory checks, and external private denylist check.
+  - Media metadata verification: all `.webm` streams encoded with `-map_metadata -1 -fflags +bitexact`; all `.png` files stripped of `tEXt`/`zTXt`/`iTXt`/`tIME`/`eXIf` chunks; animated hero `.gif` assembled with global median-cut palette + inter-frame transparency delta encoding (`0` comment tags).
+
+---
+
+## 2. Setup Checks (Zero-Pip Runtime, CLI Configurator & Media Capture)
+
+### Backend Unit & Integration Suite (`npm run test:backend`) — `16 / 16 PASS`
+1. `test_01_deterministic_16_repo_northwind_mesh_seeding_and_trace_ingest_unittest` — PASS
+2. `test_02_collector_spatial_topography_guardrails_ontology_and_modules` — PASS
+3. `test_03_tfidf_similarity_and_replay_forge_copy_fork` — PASS
+4. `test_04_live_snapshot_and_delta_calculation` — PASS
+5. `test_05_lap_1_hygiene_and_branch_cap` — PASS
+6. `test_06_lap_2_fault_inject_refuse_and_fenced_resolve` — PASS
+7. `test_07_lap_3_immutable_verdict_and_supersession` — PASS
+8. `test_08_all_selfcap_fixes_reach_100_pct_health` — PASS
+9. `test_09_3am_lock_http_423_negative_control_including_quarantine` — PASS
+10. `test_10_path_traversal_jail_negative_control` — PASS
+11. `test_11_external_workspace_tier_a_403_and_tier_b_c_quarantine_e2e` — PASS
+12. `test_12_otlp_http_traces_ingest_parent_child_errors_and_sources` — PASS
+13. `test_13_progress_feed_disabled_live_mock_and_honest_offline` — PASS
+14. `test_14_static_serving_live_meta_injection_spa_routes_and_guide_offline` — PASS
+15. `test_15_setup_wizard_launch_prepare_and_holotopo_cli` — PASS
+16. `test_16_env_var_overrides_and_sandbox_reset` — PASS
+
+### À La Carte Builder CLI Suite (`npm run test:cli`) — `7 / 7 PASS`
+1. `test_01_list_modules_text_and_json` — PASS
+2. `test_02_all_presets_and_manifest_validity` — PASS
+3. `test_03_custom_subset_always_includes_core_topography` — PASS
+4. `test_04_disabling_otel_sets_otel_enabled_false` — PASS
+5. `test_05_all_agents_and_output_formats` — PASS
+6. `test_06_cli_formats_json_and_error_handling` — PASS
+7. `test_07_interactive_mode_smoke` — PASS
+
+### Live Captured Media Budget Receipts (`scripts/capture_media.mjs`)
+
+All assets below were captured from the live built `frontend/dist/` running over the scrubbed 14-day Northwind Mesh replay dataset in headless Chromium (WebGL2), with zero synthetic mockups:
+
+| Asset | Format / Resolution | Size | Budget |
+|---|---|---|---|
+| `frontend/public/media/feat-01-core-topography.webm` (+ `.png`) | VP9 `800x450` (`4.8s`) | `176.0 KB` (`368.1 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/feat-02-similarity-links.webm` (+ `.png`) | VP9 `800x450` (`4.5s`) | `268.0 KB` (`444.1 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/feat-03-trace-theatre.webm` (+ `.png`) | VP9 `800x450` (`4.8s`) | `227.3 KB` (`401.9 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/feat-04-safety-quarantine.webm` (+ `.png`) | VP9 `800x450` (`4.5s`) | `104.1 KB` (`438.7 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/feat-05-crew-flow.webm` (+ `.png`) | VP9 `800x450` (`4.5s`) | `136.1 KB` (`365.1 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/feat-06-broadcast-obs.webm` (+ `.png`) | VP9 `800x450` (`4.8s`) | `208.4 KB` (`437.0 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/feat-07-self-tap-guide.webm` (+ `.png`) | VP9 `800x450` (`4.8s`) | `123.3 KB` (`121.6 KB` poster) | `< 350 KB` PASS |
+| `frontend/public/media/holotopo-hero.webm` (+ `.png`) | VP9 `960x540` (`10.8s`) | `743.9 KB` (`410.1 KB` poster) | Web hero PASS |
+| `docs/media/holotopo-hero.gif` (+ `.png`) | Optimized global-palette GIF `800x450` @ `10fps` | `3.63 MB` (`410.1 KB` poster) | `<= 4.00 MB` PASS |
+| `docs/media/social-preview-1200x630.png` & `frontend/public/social-preview-1200x630.png` | Lossless PNG `1200x630` (live WebGL2 backdrop) | `428.2 KB` | OG card PASS |
+
+---
+
+## 3. Substance Checks (Real Browser + Live Server Behavioral E2E — `18 / 18 PASS`)
+
+### `tests/e2e/backend-and-safety.test.mjs` — `8 / 8 PASS`
+- `GET /api/health` returns `200` with all 7 module flags (`core-topography: true`)
+- `GET /api/state` returns 16 canonical Northwind Mesh repos with clean schema (zero legacy bridge properties)
+- `GET /` dynamically injects `<meta name="holotopo-runtime" content="live" />` (replacing `static`)
+- `POST /v1/traces` ingests native OTLP/HTTP JSON cross-repo spans and exposes them via `/api/otel/traces` and `/api/state`
+- `3 AM` lock enforces `HTTP 423 Locked` on mutating endpoints (`POST /api/snapshots`, `POST /api/verdicts`) and unlocks cleanly on return to `observe`
+- `GET /guide-offline` serves self-contained offline HTML guide with zero external script tags
+- Tier-A external workspace rejects direct mutation (`POST /api/actions/selfcap-fix`) with `HTTP 403` and leaves external repo `HEAD` and working tree untouched
+- Tier-B Quarantine clone + isolated fix (`POST /api/quarantine/fix`) + Tier-C unified diff export (`GET /api/quarantine/diff`) + clean discard (`POST /api/quarantine/discard`) leaves source external repo 100% untouched
+
+### `tests/e2e/cockpit-and-static-demo.test.mjs` — `6 / 6 PASS`
+- Static Preview Mode (`#/demo` via `vite preview`, zero backend): `0` `/api/*` requests, `0` console/page/HTTP errors, WebGL2 non-blank pixel verification, hotkeys `1`–`4` (with real canvas pixel delta), `5`, `6` (Trace Theatre), `F`, `0`, `Esc`
+- Static Preview 14-day Time Scrubber: defaults to Day 14, stepping across days updates headline + WebGL2 terrain pixels, Play auto-advances and Pause halts cleanly
+- Static Preview `3 AM` lock: displays honest read-only replay / `HTTP 423` preview banner with `0` backend calls
+- Static Preview `?obs=1&trace=1&speed=2` (`1280x720`): hides topbar & scrubber chrome, fills 16:9 stage with live WebGL2 frames, `0` overflow, `0` `/api/*` calls
+- Static Preview `?simulateOffline=1`: displays explicit `OFFLINE` banner and `ctx ?` degraded placeholder (zero proxy substitution) with `0` errors
+- Live Local Mode (`python3 holotopo.py`): verifies injected `<meta name="holotopo-runtime" content="live" />`, `/api/state` hydration, non-blank WebGL2 stage, hotkeys `1`–`6`/`F`/`0`/`Esc`, and live `3 AM` toggle
+
+### `tests/e2e/builder-and-guide.test.mjs` — `4 / 4 PASS`
+- Landing (`/`): hero showcase video & poster (`naturalWidth > 0`), primary CTAs, `< 60 s` quickstart, Copy next-step feedback, `0` errors, `0` `/api/*` calls
+- Builder (`#/builder`): all 7 module cards + micro-video previews & posters (`naturalWidth > 0`), required `core-topography` checkbox, presets & checkbox toggling dynamically update Requirements, valid `holotopo.manifest.json`, One Big Prompt <-> Step-by-Step Prompts toggle, CLI command, and Copy next-step feedback
+- Guide (`#/guide`): renders hotkeys & `?obs=1` broadcast recipes, checklist persists across reload in `localStorage`, Copy feedback works, `0` errors
+- Standalone `docs/GUIDE.html` over `file://`: loads with `0` external HTTP/HTTPS requests, `0` console/page errors, interactive checklist and Copy buttons work offline

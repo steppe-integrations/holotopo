@@ -1,0 +1,345 @@
+{
+  "schemaVersion": "1.0.0",
+  "presets": [
+    {
+      "id": "full-stack",
+      "label": "Full Stack (All 7)",
+      "description": "Everything enabled: 3D terrain, similarity arcs, OTLP Trace Theatre, 3 AM lock, crew flow, OBS mode, and self-tap guide.",
+      "modules": [
+        "core-topography",
+        "structural-similarity",
+        "trace-theatre-otel",
+        "safety-quarantine",
+        "crew-progress-flow",
+        "broadcast-obs",
+        "self-tap-onboarding"
+      ]
+    },
+    {
+      "id": "minimal-monitor",
+      "label": "Minimal 3D Monitor (2)",
+      "description": "Read-only 3D holographic topography with 4 drapes and backend-enforced safety posture.",
+      "modules": [
+        "core-topography",
+        "safety-quarantine"
+      ]
+    },
+    {
+      "id": "agent-observability",
+      "label": "Agent Observability (5)",
+      "description": "3D terrain, similarity clustering, OTLP Trace Theatre, 3 AM quarantine safety, and Crew Tripartite Flow.",
+      "modules": [
+        "core-topography",
+        "structural-similarity",
+        "trace-theatre-otel",
+        "safety-quarantine",
+        "crew-progress-flow"
+      ]
+    },
+    {
+      "id": "creator-broadcast",
+      "label": "Demo & Streamer Kit (4)",
+      "description": "3D topography, similarity arcs, Trace Theatre comet replay, and chrome-stripped 16:9 ?obs=1 capture URLs.",
+      "modules": [
+        "core-topography",
+        "structural-similarity",
+        "trace-theatre-otel",
+        "broadcast-obs"
+      ]
+    }
+  ],
+  "modules": [
+    {
+      "id": "core-topography",
+      "order": 1,
+      "shortName": "3D Topography & 4 Drapes",
+      "title": "Core 3D Holographic Topography & 4 Drapes",
+      "badge": "BASE MODULE",
+      "hotkey": "1 · 2 · 3 · 4",
+      "required": true,
+      "defaultEnabled": true,
+      "tagline": "Vanilla WebGL2 holographic terrain over local Git repos with Weariness, Build-Up, Ontology / R&D, and Similarity drapes plus automatic 2.5D fallback.",
+      "whatItAdds": [
+        "Zero-pip Python 3 stdlib collector scanning local git repositories with GIT_OPTIONAL_LOCKS=0",
+        "WebGL2 (#version 300 es) elevation peaks, 3D artifact stacks, and damped orbit/focus camera",
+        "4 instant drape switches (1 Weariness, 2 Build-Up, 3 Ontology/R&D, 4 Similarity) with Sacred Red reserved strictly for real faults/breaches",
+        "Microscope Rail for single-repo deep inspection and bottom Activity River"
+      ],
+      "runtimePrereqs": [
+        "Python 3.10+ (stdlib only — zero pip packages)",
+        "Git CLI on PATH",
+        "Modern browser with WebGL2 (automatic 2.5D canvas fallback included)"
+      ],
+      "ports": [
+        "127.0.0.1:8896 (single-process HTTP API + prebuilt static UI)"
+      ],
+      "files": [
+        "holotopo.py",
+        "holotopo.manifest.json",
+        "backend/collector.py",
+        "backend/server.py",
+        "backend/launch.py",
+        "frontend/src/engine/holoTerrainEngine.ts",
+        "frontend/src/components/cockpit/HoloStage.tsx"
+      ],
+      "media": {
+        "video": "./media/feat-01-core-topography.webm",
+        "poster": "./media/feat-01-core-topography.png",
+        "durationLabel": "5s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "core-topography": true
+        }
+      },
+      "verificationCheck": "Open http://127.0.0.1:8896/ and press keys 1, 2, 3, 4 to confirm all 4 drapes render with 0 console errors.",
+      "stepPrompt": "Install and launch the Core 3D Holographic Topography base module of HoloTopo. Clone steppe-integrations/holotopo (zero-pip Python 3 stdlib runtime; prebuilt frontend/dist/ is already included so Node.js is optional). Point holotopo.local.json at my target workspace folder in Tier-A Read-Only Observe mode, start `python3 holotopo.py --manifest ./holotopo.local.json`, verify `GET http://127.0.0.1:8896/api/health` returns 200 OK, and confirm keys 1-4 switch drapes cleanly without mutating any repository."
+    },
+    {
+      "id": "structural-similarity",
+      "order": 2,
+      "shortName": "5 Links & Similarity",
+      "title": "Structural Links & Pure-Stdlib Similarity (5 Links)",
+      "badge": "CODE KINSHIP",
+      "hotkey": "4 · 5",
+      "required": false,
+      "defaultEnabled": true,
+      "tagline": "Pure Python TF-IDF + Jaccard fingerprinting detects duplicate scaffolds, copy-forks, and cross-repo lineage rendered as 3D glowing arcs.",
+      "whatItAdds": [
+        "Zero-dependency TF-IDF + Jaccard structural similarity analyzer across repo file trees and manifests",
+        "Copy-fork detection threshold (default >= 0.72) highlighted in Microscope Rail",
+        "Key 5 Links overlay rendering 3D curved lineage, similarity, and copy-fork arcs above the terrain"
+      ],
+      "runtimePrereqs": [
+        "Included in Python 3 stdlib (zero embeddings model or GPU required)"
+      ],
+      "ports": [],
+      "files": [
+        "backend/similarity.py",
+        "backend/assessment.py",
+        "frontend/src/engine/holoTerrainEngine.ts"
+      ],
+      "media": {
+        "video": "./media/feat-02-similarity-links.webm",
+        "poster": "./media/feat-02-similarity-links.png",
+        "durationLabel": "5s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "structural-similarity": true
+        },
+        "topography": {
+          "similarityThreshold": 0.14,
+          "copyForkThreshold": 0.72
+        }
+      },
+      "verificationCheck": "Press 4 (Similarity drape) and 5 (Links) in the cockpit and confirm 3D arcs and shared-term scores appear in the Microscope Rail.",
+      "stepPrompt": "Enable the Structural Links & Pure-Stdlib Similarity module in HoloTopo (`modules.structural-similarity: true`). Tune `topography.similarityThreshold` (default 0.14) and `topography.copyForkThreshold` (default 0.72) in `holotopo.local.json` for my workspace, reload `/api/state`, press keys 4 and 5, and report the top 3 highest-similarity repo pairs and any suspected copy-forks."
+    },
+    {
+      "id": "trace-theatre-otel",
+      "order": 3,
+      "shortName": "6 Trace & OTLP",
+      "title": "Trace Theatre & Native OTLP Receiver (6 Trace)",
+      "badge": "TELEMETRY",
+      "hotkey": "6 · Space · ←/→",
+      "required": false,
+      "defaultEnabled": true,
+      "tagline": "Ingest native OpenTelemetry OTLP/HTTP JSON spans at POST /v1/traces and replay cross-repo hops as glowing 3D comet arcs.",
+      "whatItAdds": [
+        "Native OTLP/HTTP JSON receiver at POST http://127.0.0.1:8896/v1/traces (SQLite WAL ring buffer)",
+        "Trace Theatre mode (Key 6) with glowing 3D Origin -> Destination comet arcs and halo rings",
+        "Chronological Playlist Rail + split Origin -> Destination Trace Deck with Space play/pause, arrow stepping, and 0.5x-4x speed"
+      ],
+      "runtimePrereqs": [
+        "Any OpenTelemetry SDK or curl posting OTLP/HTTP JSON to /v1/traces"
+      ],
+      "ports": [
+        "127.0.0.1:8896/v1/traces (OTLP/HTTP JSON ingest)"
+      ],
+      "files": [
+        "backend/otel.py",
+        "backend/store.py",
+        "frontend/src/utils/traceTheatre.ts",
+        "frontend/src/components/cockpit/TraceDeck.tsx",
+        "frontend/src/components/cockpit/TracePlaylistRail.tsx"
+      ],
+      "media": {
+        "video": "./media/feat-03-trace-theatre.webm",
+        "poster": "./media/feat-03-trace-theatre.png",
+        "durationLabel": "6s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "trace-theatre-otel": true
+        },
+        "otel": {
+          "enabled": true,
+          "otlpHttpPath": "/v1/traces",
+          "maxStoredSpans": 2000,
+          "emitInternalScanSpans": true
+        }
+      },
+      "verificationCheck": "POST a sample OTLP/HTTP JSON trace to http://127.0.0.1:8896/v1/traces, verify HTTP 200 and OTEL pill increment, then press 6 to play the comet arc.",
+      "stepPrompt": "Wire OpenTelemetry tracing into HoloTopo's Trace Theatre module (`modules.trace-theatre-otel: true`). Configure my local app or agent runtime with `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8896/v1/traces` (JSON/HTTP), send one smoke-test trace referencing a repo service name, confirm `GET /api/otel/traces` records it, and verify Key 6 Trace Theatre animates the Origin -> Destination comet hop."
+    },
+    {
+      "id": "safety-quarantine",
+      "order": 4,
+      "shortName": "3 AM Lock & Quarantine",
+      "title": "Safety Posture & 3-Tier Quarantine (3 AM Lock)",
+      "badge": "SAFETY",
+      "hotkey": "3 AM Toggle",
+      "required": false,
+      "defaultEnabled": true,
+      "tagline": "Observe-by-default reads, backend-enforced HTTP 423 mutation lock for tired late-night triage, and isolated Tier-B clone/patch quarantine.",
+      "whatItAdds": [
+        "Tier-A Read-Only protection: external workspace repositories reject direct mutation calls with HTTP 403",
+        "3 AM Lock mode: dims glare in the UI AND enforces HTTP 423 Locked on every mutating backend endpoint",
+        "Tier-B isolated clone into sandbox/quarantine/<repo> and Tier-C copyable git diff + apply recipe export",
+        "Pre-write intent ledger and non-destructive verdict supersession (supersedes_id)"
+      ],
+      "runtimePrereqs": [
+        "Write access to local sandbox/quarantine/ folder inside the HoloTopo checkout"
+      ],
+      "ports": [],
+      "files": [
+        "backend/quarantine.py",
+        "backend/actions.py",
+        "backend/store.py",
+        "frontend/src/components/cockpit/MicroscopeRail.tsx"
+      ],
+      "media": {
+        "video": "./media/feat-04-safety-quarantine.webm",
+        "poster": "./media/feat-04-safety-quarantine.png",
+        "durationLabel": "5s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "safety-quarantine": true
+        }
+      },
+      "verificationCheck": "Toggle 3 AM mode and confirm mutating POST requests return HTTP 423; clone a repo into Quarantine and export a clean git diff without touching the source repo.",
+      "stepPrompt": "Verify HoloTopo's Safety Posture & 3-Tier Quarantine module (`modules.safety-quarantine: true`). Confirm external workspaces enforce Tier-A Read-Only (HTTP 403 on direct writes), toggle 3 AM mode via `POST /api/mode` (`{\"mode\":\"3am\"}`) and assert mutating endpoints return HTTP 423 Locked, then demonstrate a Tier-B Quarantine clone + Tier-C diff export on a non-production repo and discard the clone cleanly."
+    },
+    {
+      "id": "crew-progress-flow",
+      "order": 5,
+      "shortName": "Crew & Tripartite Flow",
+      "title": "Crew Progress Feed & Tripartite Flow",
+      "badge": "MULTI-AGENT",
+      "hotkey": "Flow Tab",
+      "required": false,
+      "defaultEnabled": true,
+      "tagline": "Connect any read-only JSON crew status endpoint to plot 3D agent pawns on repo peaks and spot orphan-blocked workstreams in a Tripartite Flow SVG.",
+      "whatItAdds": [
+        "Generic read-only progressFeed HTTP JSON adapter (disabled by default; zero vendor lock-in)",
+        "3D Crew Pawns rendered directly on peaks where agents are active or recently checked in",
+        "Tripartite Flow SVG mapping Crew <-> Workstreams <-> Repositories with automatic orphan-blocker and identity-collision alerts"
+      ],
+      "runtimePrereqs": [
+        "Optional: any HTTP endpoint serving HoloTopo's documented read-only progressFeed JSON shape"
+      ],
+      "ports": [],
+      "files": [
+        "backend/progress_feed.py",
+        "frontend/src/components/cockpit/TripartiteFlow.tsx"
+      ],
+      "media": {
+        "video": "./media/feat-05-crew-flow.webm",
+        "poster": "./media/feat-05-crew-flow.png",
+        "durationLabel": "5s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "crew-progress-flow": true
+        },
+        "progressFeed": {
+          "enabled": true,
+          "url": "http://127.0.0.1:9000/api/progress.json",
+          "pollSeconds": 30,
+          "timeoutSeconds": 3.0,
+          "threadRepoMap": {}
+        }
+      },
+      "verificationCheck": "Point progressFeed.url at a JSON status endpoint (or inspect the demo dataset), open the Flow tab in the Activity River, and confirm Crew -> Workstream -> Repo paths render.",
+      "stepPrompt": "Connect HoloTopo's Crew Progress Feed & Tripartite Flow module (`modules.crew-progress-flow: true`). Inspect the generic JSON contract in `docs/EXTENDING.md`, configure `progressFeed.url` and `threadRepoMap` in `holotopo.local.json`, confirm `GET /api/progress` returns `connected: true` (or honest `offline` when unreachable), and verify the Crew <-> Workstream <-> Repo SVG highlights any orphan-blocked workstreams."
+    },
+    {
+      "id": "broadcast-obs",
+      "order": 6,
+      "shortName": "16:9 ?obs=1 Overlay",
+      "title": "16:9 Broadcast & Video Overlay (?obs=1)",
+      "badge": "STREAM / DEMO",
+      "hotkey": "?obs=1",
+      "required": false,
+      "defaultEnabled": true,
+      "tagline": "Strip cockpit chrome into a crisp 16:9 broadcast overlay for OBS Browser Sources, release videos, and executive live walkthroughs.",
+      "whatItAdds": [
+        "URL-driven chrome-stripped capture mode: ?obs=1&drape=1, ?obs=1&links=1, ?obs=1&trace=1&speed=2",
+        "Deterministic camera vantage and clean minimal corner legend for screen recording",
+        "Works identically in Live Local Mode and Static Demo / GitHub Pages Replay Mode"
+      ],
+      "runtimePrereqs": [
+        "OBS Studio Browser Source, Playwright capture, or any 16:9 screen recorder"
+      ],
+      "ports": [],
+      "files": [
+        "frontend/src/components/cockpit/CockpitView.tsx",
+        "frontend/src/styles/cockpit.css"
+      ],
+      "media": {
+        "video": "./media/feat-06-broadcast-obs.webm",
+        "poster": "./media/feat-06-broadcast-obs.png",
+        "durationLabel": "5s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "broadcast-obs": true
+        }
+      },
+      "verificationCheck": "Open http://127.0.0.1:8896/?obs=1&trace=1&speed=2 at 1920x1080 or 1280x720 and confirm top/side chrome hides while Trace Theatre replays cleanly.",
+      "stepPrompt": "Configure HoloTopo's 16:9 Broadcast & Video Overlay module (`modules.broadcast-obs: true`). Verify `?obs=1&drape=1`, `?obs=1&links=1`, and `?obs=1&trace=1&speed=2` open cleanly with zero sidebars or scrollbars at 16:9, and provide me with ready-to-paste OBS Browser Source URLs for my local port."
+    },
+    {
+      "id": "self-tap-onboarding",
+      "order": 7,
+      "shortName": "Wizard & Agent Pack",
+      "title": "Self-Tap Wizard, Interactive Cutover Guide & Multi-Agent Pack",
+      "badge": "ONBOARDING",
+      "hotkey": "/guide · /builder",
+      "required": false,
+      "defaultEnabled": true,
+      "tagline": "Under-60-second setup wizard, offline/live HTML checklist with localStorage progress, and copy-paste prompts for Claude Code, Codex, Cursor, Hermes, and Antigravity.",
+      "whatItAdds": [
+        "Plain-English backend/setup.py wizard generating git-ignored holotopo.local.json without touching tracked files",
+        "Interactive /guide view plus standalone offline docs/GUIDE.html (works over file:// with zero server)",
+        "CLI + Web À La Carte configurator generating exact manifests and tailored agent prompts"
+      ],
+      "runtimePrereqs": [
+        "Python 3.10+ for setup.py and cli/holotopo_builder.py"
+      ],
+      "ports": [],
+      "files": [
+        "backend/setup.py",
+        "cli/holotopo_builder.py",
+        "docs/GUIDE.html",
+        "docs/AGENT-ONBOARDING.md",
+        "frontend/src/pages/BuilderPage.tsx",
+        "frontend/src/pages/GuidePage.tsx"
+      ],
+      "media": {
+        "video": "./media/feat-07-self-tap-guide.webm",
+        "poster": "./media/feat-07-self-tap-guide.png",
+        "durationLabel": "5s loop"
+      },
+      "manifestPatch": {
+        "modules": {
+          "self-tap-onboarding": true
+        }
+      },
+      "verificationCheck": "Run `python3 holotopo.py setup --yes --workspace ./sandbox/repos --out holotopo.local.json` and open `/guide` and `/builder` to verify interactive checklists and manifest export.",
+      "stepPrompt": "Complete HoloTopo's Self-Tap Onboarding Pack (`modules.self-tap-onboarding: true`). Run `python3 holotopo.py setup --yes --workspace <my-workspace> --out holotopo.local.json` without modifying tracked files, confirm `git status` remains clean, verify `/builder` and `/guide` load locally, and verify `docs/GUIDE.html` opens cleanly offline."
+    }
+  ]
+}

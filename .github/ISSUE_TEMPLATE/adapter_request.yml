@@ -1,0 +1,43 @@
+name: Adapter Request
+description: Propose a new read-only telemetry, progressFeed, or workspace adapter.
+title: "[Adapter]: "
+labels: ["adapter", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        HoloTopo keeps its Python backend zero-pip and Observe-by-default. Describe the read-only data contract you want supported.
+  - type: input
+    id: source_name
+    attributes:
+      label: Upstream System or Protocol
+      placeholder: e.g. OpenTelemetry Logs, Linear JSON bridge, GitHub Actions read-only feed
+    validations:
+      required: true
+  - type: textarea
+    id: payload_example
+    attributes:
+      label: Sample Sanitized JSON Payload or Schema
+      description: Paste a minimal anonymized example of the data shape.
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: mapping
+    attributes:
+      label: How Should It Map to HoloTopo?
+      placeholder: |
+        - Maps to repository peaks via:
+        - Shows up in (Drape / Trace Theatre / Tripartite Flow / Microscope Rail):
+        - Offline/degraded behavior when unreachable:
+    validations:
+      required: true
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: Compatibility Check
+      options:
+        - label: Can be consumed strictly read-only over HTTP JSON / local files without external pip dependencies
+          required: true
+        - label: Contains zero private hostnames, credentials, or internal URLs
+          required: true
