@@ -16,6 +16,7 @@ import {
 } from '../utils/promptGenerator';
 import { CopyBlock } from '../components/site/CopyBlock';
 import { MediaPreview } from '../components/site/MediaPreview';
+import { trackClarityEvent } from '../utils/analytics';
 
 type PromptMode = 'big' | 'modular';
 
@@ -87,6 +88,7 @@ export function BuilderPage() {
   };
 
   const handleDownloadManifest = () => {
+    trackClarityEvent('download:holotopo.manifest.json');
     const blob = new Blob([manifestJson + '\n'], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');

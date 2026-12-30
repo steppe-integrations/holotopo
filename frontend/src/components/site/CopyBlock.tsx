@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { trackClarityEvent } from '../../utils/analytics';
 
 export interface CopyBlockProps {
   text: string;
@@ -53,6 +54,9 @@ export function CopyBlock({
   const handleCopy = async () => {
     const ok = await writeToClipboard(text);
     setStatus(ok ? 'copied' : 'fallback');
+    if (ok && testId) {
+      trackClarityEvent(`copy:${testId}`);
+    }
   };
 
   if (variant === 'cmd') {

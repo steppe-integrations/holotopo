@@ -405,8 +405,11 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
             <h2>About the Live Browser Demo Dataset</h2>
             <p className="site-prose">
               The live 3D demo hosted on GitHub Pages runs 100% client-side in{' '}
-              <strong>Static Replay Mode</strong> — zero backend calls, zero cookies, and zero
-              telemetry leaves your browser. Its 14-day interactive timeline is an{' '}
+              <strong>Static Replay Mode</strong> with zero backend API calls (the public{' '}
+              <code>steppe-integrations.github.io</code> demo uses Microsoft Clarity UX analytics
+              only; local self-hosted instances run via <code>python3 holotopo.py</code> and{' '}
+              <code>?obs=1</code> overlays load zero third-party scripts or external telemetry).
+              Its 14-day interactive timeline is an{' '}
               <strong>anonymized statistical topology replay</strong> projected onto a fictional
               16-repository workspace (<strong>Northwind Mesh</strong>: 7 Governed Core repos on
               the West ridge, 9 Exploratory R&amp;D repos on the East ridge, and 6 fictional crew

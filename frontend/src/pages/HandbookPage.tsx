@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { AppView } from '../types';
+import { trackClarityEvent } from '../utils/analytics';
 
 export interface HandbookPageProps {
   runtimeMode: 'live' | 'static-demo';
@@ -77,6 +78,7 @@ function MonochromeCopyBox({
       document.body.removeChild(ta);
     }
     setCopied(true);
+    if (testId) trackClarityEvent(`copy:${testId}`);
     window.setTimeout(() => setCopied(false), 4500);
   };
 

@@ -9,6 +9,7 @@ import { HandbookPage } from './pages/HandbookPage';
 import { LandingPage } from './pages/LandingPage';
 import { OntologySpecPage } from './pages/OntologySpecPage';
 import { OtelSpecPage } from './pages/OtelSpecPage';
+import { setClarityTag, trackClarityEvent } from './utils/analytics';
 import type { AppView } from './types';
 
 export type { AppView };
@@ -109,6 +110,8 @@ export function App() {
     const root = document.documentElement;
     root.setAttribute('data-surface', view === 'demo' ? 'cockpit' : 'site');
     root.setAttribute('data-site-theme', siteTheme);
+    setClarityTag('holotopo_view', view);
+    trackClarityEvent(`view:${view}`);
   }, [view, siteTheme]);
 
   useEffect(() => {
