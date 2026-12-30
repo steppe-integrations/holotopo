@@ -2,7 +2,7 @@
 // 4-zone factory spatial classifier, 3D projected plinth & physical pile primitives,
 // and screen-space hit-testing.
 
-import type { FactoryZoneId, RepoTelemetry } from '../types';
+import type { FactoryZoneId, RepoTelemetry, SimilarityLink } from '../types';
 
 export type { FactoryZoneId };
 
@@ -58,6 +58,366 @@ export function getFactoryZone(
     return repo.x <= -3.0 ? FACTORY_ZONE_META.product_offering : FACTORY_ZONE_META.production_line;
   }
   return repo.x <= 3.0 ? FACTORY_ZONE_META.rnd_lab : FACTORY_ZONE_META.creative_space;
+}
+
+export type SimilarityCommunityKind = 'copy_fork' | 'cluster' | 'unique';
+
+export interface SimilarityCommunityInfo {
+  clusterId: string;
+  kind: SimilarityCommunityKind;
+  label: string;
+  shortTag: string;
+  topScore: number;
+  topPeerId: string | null;
+  sharedTerms: string[];
+  hex: string;
+  accent: string;
+  lightInk: string;
+  rgb: [number, number, number];
+}
+
+interface CommunityColorEntry {
+  hex: string;
+  accent: string;
+  lightInk: string;
+  rgb: [number, number, number];
+}
+
+// High-contrast orthogonal non-red palette (strictly avoiding Sacred Red #e5484d)
+const SIMILARITY_CLUSTER_PALETTE: CommunityColorEntry[] = [
+  { hex: '#2dd4bf', accent: '#5eead4', lightInk: '#0f766e', rgb: [0.18, 0.83, 0.75] }, // 1. Emerald Teal
+  { hex: '#8b5cf6', accent: '#c4b5fd', lightInk: '#6d28d9', rgb: [0.55, 0.36, 0.96] }, // 2. Royal Violet
+  { hex: '#38bdf8', accent: '#7dd3fc', lightInk: '#0369a1', rgb: [0.22, 0.74, 0.97] }, // 3. Glacial Sky Cyan
+  { hex: '#d946ef', accent: '#f0abfc', lightInk: '#a21caf', rgb: [0.85, 0.27, 0.94] }, // 4. Orchid Magenta
+  { hex: '#84cc16', accent: '#bef264', lightInk: '#4d7c0f', rgb: [0.52, 0.80, 0.09] }, // 5. Spring Lime-Mint
+  { hex: '#60a5fa', accent: '#93c5fd', lightInk: '#1d4ed8', rgb: [0.38, 0.65, 0.98] }, // 6. Cornflower Blue
+];
+
+const COPY_FORK_COLOR: CommunityColorEntry = {
+  hex: '#f0a846',
+  accent: '#fbbf24',
+  lightInk: '#b45309',
+  rgb: [0.94, 0.66, 0.27],
+};
+
+const UNIQUE_SLATE_COLOR: CommunityColorEntry = {
+  hex: '#475569',
+  accent: '#94a3b8',
+  lightInk: '#64748b',
+  rgb: [0.22, 0.29, 0.4],
+};
+
+/**
+ * Graph-driven code-similarity community detection (100% generalized for any repo set):
+ * 1. Lock connected components linked by edges >= copyForkThreshold into Warm Amber Gold.
+ * 2. Run greedy capped Union-Find on remaining unlocked repos (edges >= 0.28, fallback >= 0.14
+ *    only for still-unattached nodes joining a < 4 community) to form distinct code families.
+ * 3. Deterministically assign high-contrast non-red orthogonal hues sorted by peak internal score.
+ * 4. Standalone repos without a qualifying community edge recede into Quiet Neutral Slate.
+ */
+export function computeSimilarityCommunities(
+  repos: RepoTelemetry[],
+  similarityLinks: SimilarityLink[],
+  copyForkThreshold = 0.72
+): Map<string, SimilarityCommunityInfo> {
+  const result = new Map<string, SimilarityCommunityInfo>();
+  const validIds = new Set<string>();
+  for (let i = 0; i < repos.length; i++) {
+    validIds.add(repos[i].id);
+  }
+
+  interface NormEdge {
+    a: string;
+    b: string;
+    score: number;
+    sharedTerms: string[];
+  }
+  const edgeMap = new Map<string, NormEdge>();
+  const addEdge = (src: string, tgt: string, score: number, terms?: string[]) => {
+    if (!src || !tgt || src === tgt) return;
+    if (!validIds.has(src) || !validIds.has(tgt)) return;
+    if (!Number.isFinite(score) || score <= 0) return;
+    const [a, b] = src < tgt ? [src, tgt] : [tgt, src];
+    const key = `${a}\0${b}`;
+    const existing = edgeMap.get(key);
+    const cleanTerms = Array.isArray(terms) ? terms.filter(Boolean) : [];
+    if (!existing) {
+      edgeMap.set(key, { a, b, score, sharedTerms: cleanTerms });
+    } else {
+      if (score > existing.score) {
+        existing.score = score;
+      }
+      if (cleanTerms.length > 0 && existing.sharedTerms.length === 0) {
+        existing.sharedTerms = cleanTerms;
+      }
+    }
+  };
+
+  for (let i = 0; i < similarityLinks.length; i++) {
+    const l = similarityLinks[i];
+    addEdge(l.source, l.target, l.score, l.sharedTerms);
+  }
+  for (let i = 0; i < repos.length; i++) {
+    const r = repos[i];
+    const sims = r.similarRepos ?? [];
+    for (let j = 0; j < sims.length; j++) {
+      addEdge(r.id, sims[j].repoId, sims[j].score, sims[j].sharedTerms);
+    }
+  }
+
+  const edges = Array.from(edgeMap.values()).sort(
+    (x, y) => y.score - x.score || x.a.localeCompare(y.a) || x.b.localeCompare(y.b)
+  );
+
+  // Per-repo strongest overall neighbor (for hover reticle & fallback scoring)
+  const topNeighbor = new Map<string, { peerId: string; score: number; sharedTerms: string[] }>();
+  const recordNeighbor = (id: string, peerId: string, score: number, sharedTerms: string[]) => {
+    const cur = topNeighbor.get(id);
+    if (!cur || score > cur.score || (score === cur.score && peerId < cur.peerId)) {
+      topNeighbor.set(id, { peerId, score, sharedTerms });
+    }
+  };
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    recordNeighbor(e.a, e.b, e.score, e.sharedTerms);
+    recordNeighbor(e.b, e.a, e.score, e.sharedTerms);
+  }
+
+  const makeUnionFind = (ids: Iterable<string>) => {
+    const parent = new Map<string, string>();
+    const size = new Map<string, number>();
+    for (const id of ids) {
+      parent.set(id, id);
+      size.set(id, 1);
+    }
+    const find = (x: string): string => {
+      let r = x;
+      while (parent.get(r) !== r) {
+        r = parent.get(r)!;
+      }
+      let cur = x;
+      while (cur !== r) {
+        const nxt = parent.get(cur)!;
+        parent.set(cur, r);
+        cur = nxt;
+      }
+      return r;
+    };
+    const union = (x: string, y: string): void => {
+      let rx = find(x);
+      let ry = find(y);
+      if (rx === ry) return;
+      if ((size.get(rx) ?? 1) < (size.get(ry) ?? 1)) {
+        const tmp = rx;
+        rx = ry;
+        ry = tmp;
+      }
+      parent.set(ry, rx);
+      size.set(rx, (size.get(rx) ?? 1) + (size.get(ry) ?? 1));
+    };
+    return { find, union, size };
+  };
+
+  // Step 1: Lock Copy-Fork Twins (score >= copyForkThreshold)
+  const forkUf = makeUnionFind(validIds);
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.score >= copyForkThreshold) {
+      forkUf.union(e.a, e.b);
+    }
+  }
+  const forkGroups = new Map<string, string[]>();
+  for (const id of validIds) {
+    const root = forkUf.find(id);
+    const list = forkGroups.get(root);
+    if (list) list.push(id);
+    else forkGroups.set(root, [id]);
+  }
+  const lockedForkIds = new Set<string>();
+  const forkGroupList: Array<{ members: string[]; maxScore: number; minId: string }> = [];
+  for (const members of forkGroups.values()) {
+    if (members.length < 2) continue;
+    members.sort();
+    const mSet = new Set(members);
+    let maxScore = copyForkThreshold;
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      if (mSet.has(e.a) && mSet.has(e.b) && e.score > maxScore) {
+        maxScore = e.score;
+      }
+    }
+    for (const m of members) lockedForkIds.add(m);
+    forkGroupList.push({ members, maxScore, minId: members[0] });
+  }
+  forkGroupList.sort((a, b) => b.maxScore - a.maxScore || a.minId.localeCompare(b.minId));
+
+  for (let gIdx = 0; gIdx < forkGroupList.length; gIdx++) {
+    const grp = forkGroupList[gIdx];
+    const mSet = new Set(grp.members);
+    for (const id of grp.members) {
+      let bestScore = grp.maxScore;
+      let bestPeer: string | null = null;
+      let bestTerms: string[] = [];
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const peer = e.a === id ? e.b : e.b === id ? e.a : null;
+        if (!peer || !mSet.has(peer)) continue;
+        if (bestPeer === null || e.score > bestScore) {
+          bestScore = e.score;
+          bestPeer = peer;
+          bestTerms = e.sharedTerms;
+        }
+      }
+      const pct = Math.round(bestScore * 100);
+      result.set(id, {
+        clusterId: `sim-fork-${gIdx + 1}`,
+        kind: 'copy_fork',
+        label: 'Copy-Fork Twin',
+        shortTag: `FORK ${pct}%`,
+        topScore: bestScore,
+        topPeerId: bestPeer ?? topNeighbor.get(id)?.peerId ?? null,
+        sharedTerms: bestTerms.length > 0 ? bestTerms : topNeighbor.get(id)?.sharedTerms ?? [],
+        hex: COPY_FORK_COLOR.hex,
+        accent: COPY_FORK_COLOR.accent,
+        lightInk: COPY_FORK_COLOR.lightInk,
+        rgb: COPY_FORK_COLOR.rgb,
+      });
+    }
+  }
+
+  // Step 2: Greedy capped Union-Find on remaining unlocked repos
+  const unlockedIds = Array.from(validIds)
+    .filter((id) => !lockedForkIds.has(id))
+    .sort();
+  const maxCommunitySize = Math.max(4, Math.ceil(repos.length * 0.3));
+  const simUf = makeUnionFind(unlockedIds);
+
+  // Pass A: Strong/moderate similarity edges >= 0.28
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.score < 0.28) break;
+    if (lockedForkIds.has(e.a) || lockedForkIds.has(e.b)) continue;
+    const ra = simUf.find(e.a);
+    const rb = simUf.find(e.b);
+    if (ra === rb) continue;
+    const combined = (simUf.size.get(ra) ?? 1) + (simUf.size.get(rb) ?? 1);
+    if (combined <= maxCommunitySize) {
+      simUf.union(ra, rb);
+    }
+  }
+
+  // Pass B: Soft fallback >= 0.14 ONLY for still-unattached nodes joining a small (< 4) cluster
+  for (let i = 0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.score >= 0.28) continue;
+    if (e.score < 0.14) break;
+    if (lockedForkIds.has(e.a) || lockedForkIds.has(e.b)) continue;
+    const ra = simUf.find(e.a);
+    const rb = simUf.find(e.b);
+    if (ra === rb) continue;
+    const sa = simUf.size.get(ra) ?? 1;
+    const sb = simUf.size.get(rb) ?? 1;
+    const oneUnattached = (sa === 1 && sb < 4) || (sb === 1 && sa < 4);
+    if (oneUnattached && sa + sb <= maxCommunitySize) {
+      simUf.union(ra, rb);
+    }
+  }
+
+  const unlockedGroups = new Map<string, string[]>();
+  for (const id of unlockedIds) {
+    const root = simUf.find(id);
+    const list = unlockedGroups.get(root);
+    if (list) list.push(id);
+    else unlockedGroups.set(root, [id]);
+  }
+
+  interface PendingCluster {
+    members: string[];
+    maxInternalScore: number;
+    minId: string;
+  }
+  const clusters: PendingCluster[] = [];
+  const uniqueIds: string[] = [];
+
+  for (const members of unlockedGroups.values()) {
+    members.sort();
+    if (members.length < 2) {
+      uniqueIds.push(members[0]);
+      continue;
+    }
+    const mSet = new Set(members);
+    let maxInternal = 0;
+    for (let i = 0; i < edges.length; i++) {
+      const e = edges[i];
+      if (mSet.has(e.a) && mSet.has(e.b) && e.score > maxInternal) {
+        maxInternal = e.score;
+      }
+    }
+    clusters.push({ members, maxInternalScore: maxInternal, minId: members[0] });
+  }
+
+  // Step 3: Deterministic palette assignment (sorted by highest internal score, then min repoId)
+  clusters.sort(
+    (a, b) => b.maxInternalScore - a.maxInternalScore || a.minId.localeCompare(b.minId)
+  );
+
+  for (let cIdx = 0; cIdx < clusters.length; cIdx++) {
+    const cl = clusters[cIdx];
+    const pal = SIMILARITY_CLUSTER_PALETTE[cIdx % SIMILARITY_CLUSTER_PALETTE.length];
+    const mSet = new Set(cl.members);
+    for (const id of cl.members) {
+      let bestScore = 0;
+      let bestPeer: string | null = null;
+      let bestTerms: string[] = [];
+      for (let i = 0; i < edges.length; i++) {
+        const e = edges[i];
+        const peer = e.a === id ? e.b : e.b === id ? e.a : null;
+        if (!peer || !mSet.has(peer)) continue;
+        if (bestPeer === null || e.score > bestScore) {
+          bestScore = e.score;
+          bestPeer = peer;
+          bestTerms = e.sharedTerms;
+        }
+      }
+      const fallback = topNeighbor.get(id);
+      const finalScore = bestScore > 0 ? bestScore : fallback?.score ?? cl.maxInternalScore;
+      const pct = Math.round(finalScore * 100);
+      result.set(id, {
+        clusterId: `sim-cluster-${cIdx + 1}`,
+        kind: 'cluster',
+        label: `Cluster ${cIdx + 1}`,
+        shortTag: `${pct}% SIM`,
+        topScore: finalScore,
+        topPeerId: bestPeer ?? fallback?.peerId ?? null,
+        sharedTerms: bestTerms.length > 0 ? bestTerms : fallback?.sharedTerms ?? [],
+        hex: pal.hex,
+        accent: pal.accent,
+        lightInk: pal.lightInk,
+        rgb: pal.rgb,
+      });
+    }
+  }
+
+  // Step 4: Unique / standalone repos recede into Quiet Neutral Slate
+  for (let i = 0; i < uniqueIds.length; i++) {
+    const id = uniqueIds[i];
+    const nb = topNeighbor.get(id);
+    result.set(id, {
+      clusterId: `sim-unique-${id}`,
+      kind: 'unique',
+      label: 'Unique',
+      shortTag: 'UNIQUE',
+      topScore: nb?.score ?? 0,
+      topPeerId: nb?.peerId ?? null,
+      sharedTerms: nb?.sharedTerms ?? [],
+      hex: UNIQUE_SLATE_COLOR.hex,
+      accent: UNIQUE_SLATE_COLOR.accent,
+      lightInk: UNIQUE_SLATE_COLOR.lightInk,
+      rgb: UNIQUE_SLATE_COLOR.rgb,
+    });
+  }
+
+  return result;
 }
 
 export interface ProjectedPoint {

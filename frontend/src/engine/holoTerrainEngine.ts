@@ -19,6 +19,7 @@ import {
   DEFAULT_CAMERA,
   clamp,
   computeCameraEye,
+  computeSimilarityCommunities,
   drawProjectedBox3D,
   drawProjectedDisc3D,
   drawRoundedRect,
@@ -42,6 +43,7 @@ import type {
   PeakSurfacePoint,
   PileKind,
   ScreenRect,
+  SimilarityCommunityInfo,
   UiObstacleRect,
 } from './terrainMath';
 import {
@@ -128,6 +130,7 @@ interface PeakAnimState {
   beaconEnergy: number;
   targetBeaconEnergy: number;
   clusterRgb: [number, number, number];
+  clusterKindWeight: number;
   repo: RepoTelemetry;
 }
 
@@ -216,6 +219,7 @@ export class HoloTerrainEngine {
   private hoverBeaconRepoId: string | null = null;
   private textScale = 1.0;
   private uiObstacles: UiObstacleRect[] = [];
+  private similarityCommunities = new Map<string, SimilarityCommunityInfo>();
 
   // Camera
   private cam: CameraTarget = { ...DEFAULT_CAMERA };
@@ -579,10 +583,22 @@ export class HoloTerrainEngine {
 
     const seen = new Set<string>();
     const repos = data.repos.slice(0, MAX_PEAKS);
+    const copyForkThresh = data.topography.copyForkThreshold || 0.72;
+    this.similarityCommunities = computeSimilarityCommunities(
+      repos,
+      data.similarityLinks,
+      copyForkThresh
+    );
+
     for (const repo of repos) {
       seen.add(repo.id);
       const isOnto = repo.governanceSide === 'ontology';
-      const cluster = getClusterPalette(repo.resourceCluster, isOnto);
+      const simComm = this.similarityCommunities.get(repo.id);
+      const clusterRgb: [number, number, number] = simComm
+        ? simComm.rgb
+        : getClusterPalette(repo.resourceCluster, isOnto).rgb;
+      const clusterKindWeight =
+        simComm?.kind === 'copy_fork' ? 1.0 : simComm?.kind === 'cluster' ? 0.65 : 0.0;
       const rawElev = clamp(repo.elevation, 0.22, 1.95);
       // Soft-knee ridge sculpting: give healthy repos clean terraced relief (0.30+)
       // while shaping high-drift summits into broad monumental massifs (~1.52) instead of steep cones
@@ -631,7 +647,8 @@ export class HoloTerrainEngine {
         existing.selected01 = isHighlightedPeak ? 1.0 : 0.0;
         existing.targetSacred01 = targetSacred01;
         existing.targetBeaconEnergy = targetBeaconEnergy;
-        existing.clusterRgb = cluster.rgb;
+        existing.clusterRgb = clusterRgb;
+        existing.clusterKindWeight = clusterKindWeight;
         existing.repo = repo;
       } else {
         this.peaks.set(repo.id, {
@@ -656,7 +673,8 @@ export class HoloTerrainEngine {
           targetSacred01,
           beaconEnergy: targetBeaconEnergy,
           targetBeaconEnergy,
-          clusterRgb: cluster.rgb,
+          clusterRgb,
+          clusterKindWeight,
           repo,
         });
       }
@@ -1180,13 +1198,39 @@ export class HoloTerrainEngine {
         (s.source === selectedRepoId || s.target === selectedRepoId);
       const isCopyFork = s.kind === 'copy_fork' || s.score >= copyForkThresh;
       if (!showLinks && !touchesSel) continue;
+      const srcComm = this.similarityCommunities.get(s.source);
+      const tgtComm = this.similarityCommunities.get(s.target);
+      const sameCluster =
+        Boolean(srcComm && tgtComm && srcComm.kind === 'cluster' && srcComm.clusterId === tgtComm.clusterId);
+      const isSimDrape = this.scene.drapeMode === 'similarity';
+      const arcRgb: [number, number, number] = isCopyFork
+        ? [0.94, 0.66, 0.27]
+        : sameCluster && srcComm
+        ? srcComm.rgb
+        : srcComm?.kind === 'cluster'
+        ? srcComm.rgb
+        : tgtComm?.kind === 'cluster'
+        ? tgtComm.rgb
+        : [0.35, 0.56, 0.68];
       specs.push({
         source: s.source,
         target: s.target,
-        rgb: isCopyFork ? [0.92, 0.66, 0.2] : [0.31, 0.66, 0.63],
-        alpha: traceTheatre.active ? 0.24 : isCopyFork ? 0.96 : touchesSel ? 0.86 : 0.48,
-        width: isCopyFork ? 0.046 : touchesSel ? 0.032 : 0.021,
-        lift: isCopyFork ? 0.84 : 0.52,
+        rgb: arcRgb,
+        alpha: traceTheatre.active
+          ? 0.24
+          : isCopyFork
+          ? 0.98
+          : touchesSel
+          ? 0.90
+          : sameCluster
+          ? isSimDrape
+            ? 0.80
+            : 0.62
+          : isSimDrape
+          ? 0.44
+          : 0.42,
+        width: isCopyFork ? 0.048 : touchesSel ? 0.036 : sameCluster && isSimDrape ? 0.030 : 0.022,
+        lift: isCopyFork ? 0.86 : sameCluster ? 0.56 : 0.48,
       });
     }
 
@@ -1305,7 +1349,7 @@ export class HoloTerrainEngine {
       this.peakCluster[o + 0] = p.clusterRgb[0];
       this.peakCluster[o + 1] = p.clusterRgb[1];
       this.peakCluster[o + 2] = p.clusterRgb[2];
-      this.peakCluster[o + 3] = p.entropy01;
+      this.peakCluster[o + 3] = p.clusterKindWeight;
     }
 
     // 1. Gaussian Topography Mesh
@@ -2159,7 +2203,8 @@ export class HoloTerrainEngine {
         : this.scene?.drapeMode === 'entropy'
         ? 'rgba(212, 148, 58, 0.45)'
         : this.scene?.drapeMode === 'similarity'
-        ? getClusterPalette(p.repo.resourceCluster, p.ontology01 > 0.5).hex
+        ? this.similarityCommunities.get(p.id)?.hex ??
+          getClusterPalette(p.repo.resourceCluster, p.ontology01 > 0.5).hex
         : p.ontology01 > 0.5
         ? 'rgba(56, 163, 199, 0.42)'
         : 'rgba(129, 104, 184, 0.45)';
@@ -2241,8 +2286,13 @@ export class HoloTerrainEngine {
       const plinthD = 0.58 + (isOnto ? 0.05 : 0.0);
       const baseH = 0.075;
       const capH = 0.048 + repo.ontologyScore * 0.045;
-      const cluster = getClusterPalette(repo.resourceCluster, isOnto);
-      const [cr, cg, cb] = cluster.rgb.map((v) => Math.round(v * 255));
+      const simComm = this.similarityCommunities.get(repo.id);
+      const isSimDrape = drapeMode === 'similarity';
+      const activeRgb: [number, number, number] =
+        isSimDrape && simComm
+          ? simComm.rgb
+          : getClusterPalette(repo.resourceCluster, isOnto).rgb;
+      const [cr, cg, cb] = activeRgb.map((v) => Math.round(v * 255));
       const isBuildup = !isSacred && (repo.dirtyFiles >= 5 || repo.branchCount > 3);
 
       // Architectural outer parcel footprint polygon conformed to terrain slope
@@ -2267,15 +2317,25 @@ export class HoloTerrainEngine {
           ctx.moveTo(parcelPts[0].sx, parcelPts[0].sy);
           for (let ci = 1; ci < 4; ci++) ctx.lineTo(parcelPts[ci].sx, parcelPts[ci].sy);
           ctx.closePath();
-          ctx.fillStyle = isSacred
+          ctx.fillStyle = isSimDrape
+            ? simComm?.kind === 'unique'
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.08)`
+              : `rgba(${cr}, ${cg}, ${cb}, ${simComm?.kind === 'copy_fork' ? 0.17 : 0.13})`
+            : isSacred
             ? 'rgba(229, 72, 77, 0.09)'
-            : drapeMode === 'similarity'
-            ? `rgba(${cr}, ${cg}, ${cb}, 0.11)`
             : isOnto
             ? 'rgba(56, 163, 199, 0.07)'
             : 'rgba(129, 104, 184, 0.07)';
           ctx.fill();
-          ctx.strokeStyle = isSacred
+          ctx.strokeStyle = isSimDrape
+            ? isSelected
+              ? 'rgba(56, 189, 248, 0.94)'
+              : simComm?.kind === 'copy_fork'
+              ? 'rgba(240, 168, 70, 0.92)'
+              : simComm?.kind === 'cluster'
+              ? `rgba(${cr}, ${cg}, ${cb}, 0.78)`
+              : 'rgba(100, 116, 139, 0.45)'
+            : isSacred
             ? 'rgba(229, 72, 77, 0.85)'
             : isSelected
             ? 'rgba(56, 189, 248, 0.92)'
@@ -2286,18 +2346,25 @@ export class HoloTerrainEngine {
             : isOnto
             ? 'rgba(56, 163, 199, 0.48)'
             : 'rgba(148, 126, 204, 0.48)';
-          ctx.lineWidth = isSelected || isSacred ? 1.5 : 1.0;
-          if (!isOnto && !isSacred) ctx.setLineDash([4, 3]);
+          ctx.lineWidth =
+            isSelected || (isSimDrape ? simComm?.kind === 'copy_fork' : isSacred) ? 1.5 : 1.0;
+          if ((isSimDrape && simComm?.kind === 'unique') || (!isSimDrape && !isOnto && !isSacred)) {
+            ctx.setLineDash([4, 3]);
+          }
           ctx.stroke();
           ctx.setLineDash([]);
           ctx.restore();
         }
       }
 
-      const plinthTop = isSacred
+      const plinthTop = isSimDrape
+        ? simComm?.kind === 'copy_fork'
+          ? 'rgba(92, 62, 16, 0.68)'
+          : simComm?.kind === 'cluster'
+          ? `rgba(${cr}, ${cg}, ${cb}, 0.36)`
+          : 'rgba(34, 44, 62, 0.50)'
+        : isSacred
         ? 'rgba(54, 21, 27, 0.72)'
-        : drapeMode === 'similarity'
-        ? `rgba(${cr}, ${cg}, ${cb}, 0.34)`
         : isBuildup
         ? 'rgba(82, 56, 22, 0.60)'
         : isSelected
@@ -2305,17 +2372,39 @@ export class HoloTerrainEngine {
         : isOnto
         ? 'rgba(18, 44, 62, 0.58)'
         : 'rgba(34, 28, 58, 0.56)';
-      const plinthSideA = isSacred
+      const plinthSideA = isSimDrape
+        ? simComm?.kind === 'copy_fork'
+          ? 'rgba(56, 38, 11, 0.86)'
+          : simComm?.kind === 'cluster'
+          ? `rgba(${Math.round(cr * 0.42)}, ${Math.round(cg * 0.42)}, ${Math.round(cb * 0.42)}, 0.84)`
+          : 'rgba(20, 27, 39, 0.80)'
+        : isSacred
         ? 'rgba(34, 13, 17, 0.86)'
         : isOnto
         ? 'rgba(12, 29, 44, 0.80)'
         : 'rgba(22, 18, 40, 0.78)';
-      const plinthSideB = isSacred
+      const plinthSideB = isSimDrape
+        ? simComm?.kind === 'copy_fork'
+          ? 'rgba(38, 26, 8, 0.90)'
+          : simComm?.kind === 'cluster'
+          ? `rgba(${Math.round(cr * 0.30)}, ${Math.round(cg * 0.30)}, ${Math.round(cb * 0.30)}, 0.88)`
+          : 'rgba(13, 18, 28, 0.86)'
+        : isSacred
         ? 'rgba(24, 9, 12, 0.90)'
         : isOnto
         ? 'rgba(8, 20, 32, 0.86)'
         : 'rgba(15, 12, 28, 0.84)';
-      const plinthStroke = isSacred
+      const plinthStroke = isSimDrape
+        ? isSelected
+          ? 'rgba(56, 189, 248, 0.94)'
+          : isHovered
+          ? 'rgba(125, 211, 252, 0.86)'
+          : simComm?.kind === 'copy_fork'
+          ? 'rgba(240, 168, 70, 0.94)'
+          : simComm?.kind === 'cluster'
+          ? `rgba(${cr}, ${cg}, ${cb}, 0.82)`
+          : 'rgba(100, 116, 139, 0.52)'
+        : isSacred
         ? 'rgba(229, 72, 77, 0.90)'
         : isSelected
         ? 'rgba(56, 189, 248, 0.92)'
@@ -2852,6 +2941,7 @@ export class HoloTerrainEngine {
       isHovered: boolean;
       isSacred: boolean;
       isBuildup: boolean;
+      simComm: SimilarityCommunityInfo | null;
       badgeText: string;
       badgeFg: string;
       badgeBg: string | null;
@@ -2868,6 +2958,7 @@ export class HoloTerrainEngine {
       tagPadX: number;
       tagPadY: number;
       accentStripW: number;
+      accentStripColor: string | null;
       zoneLabel: string;
     }
 
@@ -2891,6 +2982,9 @@ export class HoloTerrainEngine {
       const isSacred = isRepoSacred(repo);
       const isOnto = repo.governanceSide === 'ontology';
       const zone = getFactoryZone(repo);
+      const simComm = this.similarityCommunities.get(repo.id) ?? null;
+      const isSimDrape = drapeMode === 'similarity';
+      const isCopyForkOnSim = isSimDrape && simComm?.kind === 'copy_fork';
       const isBuildup =
         !isSacred &&
         (repo.dirtyFiles >= 5 ||
@@ -2899,10 +2993,11 @@ export class HoloTerrainEngine {
 
       const salience: NameplateSalience = isSacred
         ? 'critical'
-        : isSelected || isHovered || isBeaconed || isBuildup
+        : isCopyForkOnSim || isSelected || isHovered || isBeaconed || isBuildup
         ? 'elevated'
         : 'calm';
-      const priority: 1 | 2 | 3 = salience === 'critical' ? 3 : salience === 'elevated' ? 2 : 1;
+      const priority: 1 | 2 | 3 =
+        isCopyForkOnSim || salience === 'critical' ? 3 : salience === 'elevated' ? 2 : 1;
 
       const anchor = projectToScreen(p.x, deckY + 0.34, p.z, this.viewProjMat, W, H);
       if (!anchor) continue;
@@ -2913,7 +3008,25 @@ export class HoloTerrainEngine {
       let badgeBg: string | null = null;
       let badgeUseMono = false;
 
-      if (repo.activeFaults.length > 0) {
+      if (isSimDrape && simComm) {
+        badgeText = simComm.shortTag;
+        if (simComm.kind === 'copy_fork') {
+          badgeFg = isLight ? simComm.lightInk : simComm.accent;
+          badgeBg = isLight ? 'rgba(253, 230, 138, 0.78)' : 'rgba(240, 168, 70, 0.24)';
+          badgeUseMono = true;
+        } else if (simComm.kind === 'cluster') {
+          const [sr, sg, sb] = simComm.rgb.map((v) => Math.round(v * 255));
+          badgeFg = isLight ? simComm.lightInk : simComm.accent;
+          badgeBg = isLight
+            ? `rgba(${sr}, ${sg}, ${sb}, 0.14)`
+            : `rgba(${sr}, ${sg}, ${sb}, 0.20)`;
+          badgeUseMono = true;
+        } else {
+          badgeFg = isLight ? simComm.lightInk : simComm.accent;
+          badgeBg = null;
+          badgeUseMono = false;
+        }
+      } else if (repo.activeFaults.length > 0) {
         badgeText = 'FAULT';
         badgeFg = isLight ? '#b91c1c' : '#fda4af';
         badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
@@ -2976,7 +3089,6 @@ export class HoloTerrainEngine {
               : 'rgba(56, 163, 199, 0.22)'
             : null;
       } else {
-        // Similarity drape
         badgeText = cluster.short;
         badgeFg = isLight ? '#1e293b' : cluster.accent;
         badgeBg =
@@ -2987,8 +3099,18 @@ export class HoloTerrainEngine {
             : null;
       }
 
-      const nameWeight = salience === 'calm' ? 600 : 700;
-      const accentStripW = salience === 'critical' ? 2.5 : 0;
+      const nameWeight = salience === 'calm' && !isCopyForkOnSim ? 600 : 700;
+      const accentStripW = salience === 'critical' || isCopyForkOnSim ? 2.5 : 0;
+      const accentStripColor =
+        salience === 'critical'
+          ? isLight
+            ? '#dc2626'
+            : '#e5484d'
+          : isCopyForkOnSim
+          ? isLight
+            ? '#d97706'
+            : '#f0a846'
+          : null;
       const leftPad = basePadX + (accentStripW > 0 ? Math.round(3.5 * Math.max(1, eff * 0.9)) : 0);
       const rightPad = basePadX;
       const effectiveTagPadX = badgeBg ? chipPadX : 0;
@@ -3009,6 +3131,7 @@ export class HoloTerrainEngine {
         isHovered,
         isSacred,
         isBuildup,
+        simComm,
         badgeText,
         badgeFg,
         badgeBg,
@@ -3025,6 +3148,7 @@ export class HoloTerrainEngine {
         tagPadX: effectiveTagPadX,
         tagPadY: chipPadY,
         accentStripW,
+        accentStripColor,
         zoneLabel: zone.label,
       });
 
@@ -3144,11 +3268,18 @@ export class HoloTerrainEngine {
         ctx.fill();
       }
 
-      // 3-Tier Status Salience Pill Surface
+      // 3-Tier Status Salience Pill Surface (with community glass highlight on Drape 4 Similarity)
+      const isSimDrape = drapeMode === 'similarity';
+      const simComm = plate.simComm;
+      const isCopyForkPill = isSimDrape && simComm?.kind === 'copy_fork';
       const pillRadius = Number((4.5 * Math.max(1, eff * 0.9)).toFixed(2));
       drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
-      if (salience === 'critical') {
+      if (isCopyForkPill) {
+        ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.97)' : 'rgba(38, 26, 8, 0.96)';
+      } else if (salience === 'critical' && !isSimDrape) {
         ctx.fillStyle = isLight ? 'rgba(255, 245, 246, 0.96)' : 'rgba(32, 10, 14, 0.96)';
+      } else if (isSimDrape && simComm?.kind === 'cluster') {
+        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.94)' : 'rgba(9, 15, 27, 0.91)';
       } else if (salience === 'elevated') {
         ctx.fillStyle = isLight
           ? isBeaconed
@@ -3166,21 +3297,35 @@ export class HoloTerrainEngine {
       }
       ctx.fill();
 
-      // 2.5px Sacred Red left accent strip on Critical pills
-      if (plate.accentStripW > 0) {
+      // 2.5px left accent strip on Critical pills (Sacred Red) or Copy-Fork twins on Drape 4 (Gold)
+      if (plate.accentStripW > 0 && plate.accentStripColor) {
         ctx.save();
         drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
         ctx.clip();
-        ctx.fillStyle = isLight ? '#dc2626' : '#e5484d';
+        ctx.fillStyle = plate.accentStripColor;
         ctx.fillRect(lx, ly, plate.accentStripW, ph);
         ctx.restore();
       }
 
-      // Border stroke by salience tier
+      // Border stroke by salience tier (community-colored on Drape 4 Similarity)
       drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
       if (isBeaconed) {
         ctx.strokeStyle = isLight ? '#0891b2' : '#67e8f9';
         ctx.lineWidth = 1.8;
+      } else if (isCopyForkPill) {
+        ctx.strokeStyle = isLight ? '#d97706' : '#f0a846';
+        ctx.lineWidth = 1.6;
+      } else if (isSimDrape && simComm?.kind === 'cluster') {
+        const [sr, sg, sb] = simComm.rgb.map((v) => Math.round(v * 255));
+        ctx.strokeStyle =
+          isSelected || isHovered
+            ? isLight
+              ? '#0284c7'
+              : '#38bdf8'
+            : isLight
+            ? simComm.lightInk
+            : `rgba(${sr}, ${sg}, ${sb}, 0.78)`;
+        ctx.lineWidth = isSelected || isHovered ? 1.5 : 1.25;
       } else if (salience === 'critical') {
         ctx.strokeStyle = isLight ? '#dc2626' : '#e5484d';
         ctx.lineWidth = 1.6;
@@ -3201,14 +3346,14 @@ export class HoloTerrainEngine {
       ctx.stroke();
 
       // Voice 1 Geometric Sans repo name
-      const nameWeight = salience === 'calm' ? 600 : 700;
+      const nameWeight = salience === 'calm' && !isCopyForkPill ? 600 : 700;
       ctx.font = `${nameWeight} ${plate.namePx}px ${CANVAS_FONT_SANS}`;
       ctx.fillStyle =
-        salience === 'critical'
+        isCopyForkPill || salience === 'critical'
           ? isLight
             ? '#18181b'
             : '#ffffff'
-          : salience === 'elevated'
+          : salience === 'elevated' || (isSimDrape && simComm?.kind === 'cluster')
           ? isLight
             ? '#0f172a'
             : '#f8fafc'
@@ -3219,7 +3364,7 @@ export class HoloTerrainEngine {
       ctx.textBaseline = 'middle';
       ctx.fillText(repo.name, lx + plate.leftPad, ly + ph * 0.5 + 0.5);
 
-      // Status / Zone Tag (bordered chip for Critical/Elevated, borderless muted text for Calm)
+      // Status / Zone / Similarity Tag
       const bx = lx + plate.leftPad + plate.nameW + plate.gapX;
       if (plate.badgeBg) {
         drawRoundedRect(
@@ -3237,7 +3382,7 @@ export class HoloTerrainEngine {
       ctx.fillStyle = plate.badgeFg;
       ctx.fillText(plate.badgeText, bx + plate.tagPadX, ly + ph * 0.5 + 0.5);
 
-      // Zero-Truncation Hover Reticle Data (Zone moved to Row 1 so Row 2 stays concise & unclipped)
+      // Zero-Truncation Hover Reticle Data (shows top similarity match & shared terms on Drape 4)
       if (plotRect) {
         const padded = padRect(plotRect, 4)!;
         const statusStr =
@@ -3249,21 +3394,44 @@ export class HoloTerrainEngine {
             ? `BREACH · Health ${repo.healthPct}%`
             : `Health ${repo.healthPct}%`;
 
-        const row2Parts: string[] = [
-          `${repo.branchCount} br`,
-          `${repo.dirtyFiles} dirty`,
-          `${repo.worktreeCount} WT`,
-        ];
-        const activeRecentCrew = (repo.crew?.activeCount ?? 0) + (repo.crew?.recentCount ?? 0);
-        if (activeRecentCrew > 0 || (repo.crew?.agents?.length ?? 0) > 0) {
-          const blkSuffix =
-            (repo.crew?.blockedItems ?? 0) > 0 ? ` (${repo.crew.blockedItems} blk)` : '';
-          row2Parts.push(`${activeRecentCrew}/${repo.crew.agents.length} crew${blkSuffix}`);
-        }
-        if (repo.otel.spanCount > 0) {
-          const spanWord = repo.otel.spanCount === 1 ? 'span' : 'spans';
-          const errSuffix = repo.otel.errorCount > 0 ? ` (${repo.otel.errorCount} ERR)` : '';
-          row2Parts.push(`${repo.otel.spanCount} ${spanWord}${errSuffix}`);
+        let reticleL1 = `${repo.id} · ${plate.zoneLabel} · ${statusStr}`;
+        let reticleL2: string;
+
+        if (isSimDrape && simComm) {
+          const simLabel =
+            simComm.kind === 'copy_fork'
+              ? `Copy-Fork Twin (${Math.round(simComm.topScore * 100)}%)`
+              : simComm.kind === 'cluster'
+              ? `${simComm.label} (${simComm.shortTag})`
+              : 'Unique Codebase';
+          reticleL1 = `${repo.id} · ${simLabel} · ${statusStr}`;
+          if (simComm.topPeerId && simComm.topScore > 0) {
+            const peerPct = Math.round(simComm.topScore * 100);
+            const termsPreview = simComm.sharedTerms.slice(0, 4).join(', ');
+            reticleL2 = `Closest: ${simComm.topPeerId} (${peerPct}%)${
+              termsPreview ? ` · shared: ${termsPreview}` : ''
+            }`;
+          } else {
+            reticleL2 = `No shared TF-IDF terms above threshold · ${repo.branchCount} br · ${repo.dirtyFiles} dirty`;
+          }
+        } else {
+          const row2Parts: string[] = [
+            `${repo.branchCount} br`,
+            `${repo.dirtyFiles} dirty`,
+            `${repo.worktreeCount} WT`,
+          ];
+          const activeRecentCrew = (repo.crew?.activeCount ?? 0) + (repo.crew?.recentCount ?? 0);
+          if (activeRecentCrew > 0 || (repo.crew?.agents?.length ?? 0) > 0) {
+            const blkSuffix =
+              (repo.crew?.blockedItems ?? 0) > 0 ? ` (${repo.crew.blockedItems} blk)` : '';
+            row2Parts.push(`${activeRecentCrew}/${repo.crew.agents.length} crew${blkSuffix}`);
+          }
+          if (repo.otel.spanCount > 0) {
+            const spanWord = repo.otel.spanCount === 1 ? 'span' : 'spans';
+            const errSuffix = repo.otel.errorCount > 0 ? ` (${repo.otel.errorCount} ERR)` : '';
+            row2Parts.push(`${repo.otel.spanCount} ${spanWord}${errSuffix}`);
+          }
+          reticleL2 = row2Parts.join(' · ');
         }
 
         nextHits.push({
@@ -3271,8 +3439,8 @@ export class HoloTerrainEngine {
           repoId: repo.id,
           rect: padded,
           ndcZ: capNdcZ,
-          reticleL1: `${repo.id} · ${plate.zoneLabel} · ${statusStr}`,
-          reticleL2: row2Parts.join(' · '),
+          reticleL1,
+          reticleL2,
         });
       }
 

@@ -84,7 +84,7 @@ uniform int uPeakCount;
 uniform vec4 uPeakPosElev[MAX_PEAKS]; // (x, z, peakH, sigma)
 uniform vec4 uPeakData[MAX_PEAKS];    // (drift01, entropy01, ontology01, practice01)
 uniform vec4 uPeakVis[MAX_PEAKS];     // (filterAlpha, selected01, sacredBreach01, beaconEnergy)
-uniform vec4 uPeakCluster[MAX_PEAKS]; // (r, g, b, buildup01)
+uniform vec4 uPeakCluster[MAX_PEAKS]; // (r, g, b, simKindWeight: 0=unique, 0.65=cluster, 1.0=copy_fork)
 
 out vec3 vWorldPos;
 out vec3 vNormal;
@@ -98,6 +98,7 @@ out float vSelected;
 out float vSacred;
 out float vBeacon;
 out vec3 vClusterCol;
+out float vClusterKind;
 out float vPeakCover;
 
 void main() {
@@ -107,12 +108,14 @@ void main() {
   float dHdz = 0.0;
 
   float sumW = 0.0001;
+  float sumClusterW = 0.0001;
   float wDrift = 0.0;
   float wEntropy = 0.0;
   float wOntology = 0.0;
   float wPractice = 0.0;
   float wFilter = 0.0;
   vec3 wCluster = vec3(0.0);
+  float wClusterKind = 0.0;
   float maxSelected = 0.0;
   float maxSacred = 0.0;
   float maxBeacon = 0.0;
@@ -142,14 +145,18 @@ void main() {
     float g01875 = g0125 * sqrt(g0125);
     float gw = g05 * g01875;
     float weight = gw * (0.24 + p.z * 0.95);
+    // Sharpen similarity community weights so neighboring clusters hold distinct saturated hues
+    float cw = weight * weight;
 
     sumW += weight;
+    sumClusterW += cw;
     wDrift += weight * d.x;
     wEntropy += weight * d.y;
     wOntology += weight * d.z;
     wPractice += weight * d.w;
     wFilter += weight * v.x;
-    wCluster += weight * c.rgb;
+    wCluster += cw * c.rgb;
+    wClusterKind += cw * c.w;
 
     float localSpot = g * g01875;
     float beaconSpot = g05 * g025;
@@ -177,7 +184,8 @@ void main() {
   vSelected = maxSelected;
   vSacred = maxSacred;
   vBeacon = maxBeacon;
-  vClusterCol = wCluster / sumW;
+  vClusterCol = wCluster / sumClusterW;
+  vClusterKind = wClusterKind / sumClusterW;
   vPeakCover = smoothstep(0.015, 0.24, peakCover);
 
   gl_Position = uViewProj * vec4(worldPos, 1.0);
@@ -199,6 +207,7 @@ in float vSelected;
 in float vSacred;
 in float vBeacon;
 in vec3 vClusterCol;
+in float vClusterKind;
 in float vPeakCover;
 
 uniform vec3 uCameraPos;
@@ -296,12 +305,24 @@ vec3 paletteOntology(float hNorm, float onto, float practice, float cover, float
   return mix(zoned, min(zoned * 1.12 + vec3(0.022, 0.030, 0.042), vec3(0.95)), lightTheme * 0.65);
 }
 
-vec3 paletteSimilarity(float hNorm, vec3 clusterCol, float cover) {
-  vec3 sea = vec3(0.020, 0.040, 0.072);
-  vec3 wash = mix(sea, clusterCol * 0.52, cover * 0.92);
-  vec3 mid = mix(wash, clusterCol * 0.88, smoothstep(0.03, 0.46, hNorm));
-  vec3 hi = mix(mid, min(clusterCol * 1.16 + vec3(0.09), vec3(0.97)), smoothstep(0.46, 0.90, hNorm));
-  return hi;
+vec3 paletteSimilarity(float hNorm, vec3 clusterCol, float cover, float kindWeight, float lightTheme) {
+  vec3 sea = mix(vec3(0.020, 0.036, 0.064), vec3(0.045, 0.064, 0.098), lightTheme * 0.55);
+  float isVibrant = smoothstep(0.12, 0.55, kindWeight);
+  float isFork = smoothstep(0.75, 0.98, kindWeight);
+
+  // Quiet standalone repos recede in cool low-saturation slate; communities & copy-forks pop crisply
+  vec3 quietWash = mix(sea, clusterCol * 0.38, cover * 0.75);
+  vec3 quietMid = mix(quietWash, clusterCol * 0.62, smoothstep(0.04, 0.52, hNorm));
+  vec3 quietHi = mix(quietMid, clusterCol * 0.80, smoothstep(0.52, 0.92, hNorm));
+
+  vec3 vividWash = mix(sea, clusterCol * 0.56, cover * 0.94);
+  vec3 vividMid = mix(vividWash, clusterCol * 0.94, smoothstep(0.03, 0.44, hNorm));
+  vec3 vividHi = mix(vividMid, min(clusterCol * 1.18 + vec3(0.07), vec3(0.98)), smoothstep(0.44, 0.88, hNorm));
+  // Subtle warm golden lift on copy-fork twin summits
+  vividHi = mix(vividHi, min(vividHi * 1.12 + vec3(0.08, 0.05, 0.01), vec3(0.99)), isFork * (0.35 + 0.55 * hNorm));
+
+  vec3 base = mix(quietHi, vividHi, isVibrant);
+  return mix(base, min(base * 1.10 + vec3(0.020, 0.026, 0.036), vec3(0.96)), lightTheme * 0.60);
 }
 
 void main() {
@@ -318,7 +339,7 @@ void main() {
   } else if (uDrapeMode == 2) {
     surfaceCol = paletteOntology(hNorm, vOntology, vPractice, vPeakCover, vWorldPos.x, uLightTheme);
   } else {
-    surfaceCol = paletteSimilarity(hNorm, vClusterCol, vPeakCover);
+    surfaceCol = paletteSimilarity(hNorm, vClusterCol, vPeakCover, vClusterKind, uLightTheme);
   }
 
   float diff = clamp(dot(N, L) * 0.55 + 0.45, 0.26, 1.0);
@@ -354,7 +375,10 @@ void main() {
     vec3 eastContour = mix(vec3(0.62, 0.54, 0.88), vec3(0.78, 0.64, 0.98), creativeBand);
     contourTint = mix(eastContour, westContour, vOntology);
   } else {
-    contourTint = mix(vec3(0.30, 0.56, 0.78), min(vClusterCol * 1.18 + vec3(0.10), vec3(0.97)), vPeakCover);
+    float isVibrant = smoothstep(0.12, 0.55, vClusterKind);
+    vec3 quietLine = vec3(0.42, 0.50, 0.64);
+    vec3 vividLine = min(vClusterCol * 1.24 + vec3(0.10), vec3(0.99));
+    contourTint = mix(vec3(0.28, 0.40, 0.58), mix(quietLine, vividLine, isVibrant), vPeakCover);
   }
 
   float contourPower = (uDrapeMode == 3) ? 0.72 : 0.80;
@@ -413,9 +437,11 @@ void main() {
   }
 
   // Localized Sacred Red summit beacon strictly on critical breaches / active faults / OTel errors
+  // (gentler on Drape 4 Similarity so faulted repos retain their clear code-kinship community hue)
   if (vSacred > 0.01) {
     float calmBreath = 0.84 + 0.16 * sin(uTime * 1.6);
-    col += vec3(0.898, 0.282, 0.302) * vSacred * smoothstep(0.18, 0.65, hNorm) * 0.34 * calmBreath;
+    float sacredStrength = (uDrapeMode == 3) ? 0.14 : 0.34;
+    col += vec3(0.898, 0.282, 0.302) * vSacred * smoothstep(0.18, 0.65, hNorm) * sacredStrength * calmBreath;
   }
 
   col *= mix(0.28, 1.0, clamp(vFilterVis, 0.0, 1.0));

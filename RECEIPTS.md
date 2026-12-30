@@ -284,3 +284,25 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`498ms`, `0` errors)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (incl. `detent-half`, drag-resize, double-click toggle, and full 16-cell `G1–G5` matrix)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 14. HoloTopo v2.6 — Graph-Driven Code-Similarity Clustering, Copy-Fork Highlighting & Crisp Drape 4 Separation (`45 / 45` Automated + Zero Leaks)
+
+- **Root Cause & Engine Upgrade (`terrainMath.ts`, `terrainShaders.ts`, `holoTerrainEngine.ts`):**
+  - Replaced `repo.resourceCluster` (`buildup_hotspot`, which painted 11/16 peaks uniform orange on `4 Similar`) with generalized graph-driven community detection (`computeSimilarityCommunities(repos, similarityLinks, copyForkThreshold = 0.72)`) computed directly from live `similarityLinks` + `repo.similarRepos` with zero hardcoded repo names.
+  - **Day-14 Partition (6 Distinct Visual Bands):**
+    - **Copy-Fork Twins (Warm Amber Gold `#f0a846`):** `acme-telemetry-bus` (`FORK 78%`) ↔ `rnd-telemetry-v2` (`FORK 78%`) bridged across the meridian with twin golden plinth highlights and luminous gold arc.
+    - **Cluster 1 (Emerald Teal `#2dd4bf`):** `acme-storefront` (`54% SIM`), `acme-billing-api` (`54% SIM`), `acme-public-sdk` (`46% SIM`).
+    - **Cluster 2 (Royal Violet `#8b5cf6`):** `studio-shader-toy` (`52% SIM`), `studio-ui-sketch` (`52% SIM`), `studio-story-decks` (`37% SIM`), `studio-audio-synth` (`29% SIM`).
+    - **Cluster 3 (Glacial Sky Cyan `#38bdf8`):** `acme-orchestrator` (`49% SIM`), `acme-build-line` (`49% SIM`), `acme-qa-gate` (`42% SIM`), `rnd-drift-probe` (`42% SIM`).
+    - **Cluster 4 (Orchid Magenta `#d946ef`):** `rnd-prompt-forge` (`45% SIM`), `rnd-model-bench` (`45% SIM`).
+    - **Standalone (Quiet Neutral Slate `#475569`):** `rnd-chaos-sim` (`UNIQUE`).
+  - Sharpened `TERRAIN_VS` cluster weighting (`cw = weight * weight`) so adjacent peaks retain crisp community boundaries; upgraded `paletteSimilarity` + Drape-4 contours (`vClusterKind`), tinted plinths/arcs/Drape-4 nameplates, and surfaced closest peer + shared TF-IDF terms in the Drape-4 hover reticle (`0` collisions across all 4 viewports × 4 scale tiers).
+- **Refreshed Preview Media:**
+  - `scripts/capture_media.mjs --only feat-02`: **PASS** (`feat-02-similarity-links.webm` `343.8 KiB <= 350 KiB`, `feat-02-similarity-links.png` synced into `frontend/dist/media/`).
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`518ms`, `0` errors)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS**
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
