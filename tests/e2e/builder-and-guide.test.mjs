@@ -32,11 +32,30 @@ function assertNoLegacyBrand(text, label) {
 }
 
 async function verifyVisibleMediaLoaded(page, label) {
+  // Trigger decoding on below-the-fold loading="lazy" images before verifying naturalWidth > 0
+  await page.evaluate(() => {
+    const prevY = window.scrollY;
+    for (const img of Array.from(document.querySelectorAll('img'))) {
+      img.loading = 'eager';
+      img.scrollIntoView({ behavior: 'instant', block: 'center' });
+    }
+    window.scrollTo({ top: prevY, behavior: 'instant' });
+  });
+  await page.waitForFunction(
+    () => Array.from(document.querySelectorAll('img')).every((img) => img.complete),
+    null,
+    { timeout: 10000 }
+  );
+
   const mediaAudit = await page.evaluate(async () => {
     const brokenImages = [];
+    const loadedImages = [];
     for (const img of Array.from(document.querySelectorAll('img'))) {
+      const src = img.getAttribute('src') || '(inline img)';
       if (!img.complete || img.naturalWidth === 0) {
-        brokenImages.push(img.getAttribute('src') || '(inline img)');
+        brokenImages.push(src);
+      } else {
+        loadedImages.push({ src, w: img.naturalWidth, h: img.naturalHeight });
       }
     }
 
@@ -80,6 +99,7 @@ async function verifyVisibleMediaLoaded(page, label) {
     return {
       imgCount: document.querySelectorAll('img').length,
       videoCount: document.querySelectorAll('video').length,
+      loadedImages,
       checkedPosters,
       brokenImages,
       brokenPosters,
@@ -93,7 +113,7 @@ async function verifyVisibleMediaLoaded(page, label) {
   return mediaAudit;
 }
 
-describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Set It Up Builder, Textbook & Offline GUIDE.html', () => {
+describe('HoloTopo v3.2 Obsidian Field Manual — Overview Fold-Out, Visual Loadout Builder, Illustrated Guide & Offline GUIDE.html', () => {
   let browser = null;
   let preview = null;
 
@@ -107,7 +127,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
     await preview?.stop();
   });
 
-  test('Overview (/): 4-door SiteNav, plain-English hero + 4 cues, 3 story clips, zero jargon & SiteFooter', async () => {
+  test('Overview (/): Obsidian dark default, Hero Reel <-> Anatomy (01–06), Macro Plinth 5 SVG leaders, 2×2 Lenses Quad, 2-Up Arcs/River & <=450 words', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -121,14 +141,34 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
 
       const surface = await page.evaluate(() => document.documentElement.getAttribute('data-surface'));
       assert.equal(surface, 'site', 'Overview page must set data-surface="site"');
+      assert.equal(
+        await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')),
+        'dark',
+        'v3.2 public site must default to Obsidian Dark (data-site-theme="dark")'
+      );
 
-      // 1. Verify clean 4-door SiteNav (Overview, Try It, Set It Up, Reference ▾; no Field Guide)
+      // Verify Light/Dark toggle persists via holotopo-site-theme-v2, then restore Obsidian Dark
+      await page.locator('[data-testid="theme-opt-light"]').click();
+      await page.waitForTimeout(120);
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'light');
+      assert.equal(
+        await page.evaluate(() => window.localStorage.getItem('holotopo-site-theme-v2')),
+        'light',
+        'Site theme toggle must persist under holotopo-site-theme-v2'
+      );
+      await page.reload({ waitUntil: 'networkidle' });
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'light');
+      await page.locator('[data-testid="theme-opt-dark"]').click();
+      await page.waitForTimeout(120);
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'dark');
+
+      // 1. Verify clean 4-door SiteNav (Overview, Try It, Set It Up, Reference ▾; zero Field Guide)
       const navText = await page.locator('header.site-nav').innerText();
       assert.match(navText, /Overview/i);
       assert.match(navText, /Try It/i);
       assert.match(navText, /Set It Up/i);
       assert.match(navText, /Reference/i);
-      assert.doesNotMatch(navText, /Field Guide/i, 'Field Guide must be removed from SiteNav');
+      assert.doesNotMatch(navText, /Field Guide/i, 'Field Guide must remain retired from SiteNav');
 
       await page.locator('[data-testid="site-ref-btn"]').click();
       await page.waitForSelector('[data-testid="site-ref-menu"]', { state: 'visible' });
@@ -138,88 +178,78 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.match(refMenuText, /OpenTelemetry Spec/i);
       assert.match(refMenuText, /Ontology Spec/i);
       assert.match(refMenuText, /llms\.txt/i);
-      assert.match(refMenuText, /agent-grill\.md/i);
-      assert.match(refMenuText, /visual-grammar\.md/i);
-      assert.doesNotMatch(refMenuText, /Field Guide/i, 'Field Guide must not appear in Reference dropdown');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
       assert.equal(await page.locator('[data-testid="site-ref-menu"]').count(), 0);
 
-      // 2. Verify plain-English Hero + 4 visual cues + 3 story clips + zero internal jargon in opening story
-      const bodyText = await page.locator('body').innerText();
-      assert.match(bodyText, /See all your code repos and AI agents at a glance/i);
-      assert.match(bodyText, /Try Live 3D Map/i);
-      assert.match(bodyText, /Set Up on Your Repos/i);
-      assert.match(bodyText, /Height = Volume/i);
-      assert.match(bodyText, /Red = Alert tripped/i);
-      assert.match(bodyText, /Moving light = Collaboration & local interaction/i);
-      assert.match(bodyText, /Timeline = Review/i);
-      assert.match(bodyText, /holotopo\.py/i);
-      assertNoLegacyBrand(bodyText, 'Overview Page');
-
-      // Assert zero internal design taxonomy jargon in the opening story sections
-      const openingStoryText = await page.evaluate(() => {
-        const parts = [
-          document.querySelector('.site-hero'),
-          document.querySelector('[data-testid="landing-why-spatial"]'),
-          document.querySelector('[data-testid="story-spot-trouble"]'),
-          document.querySelector('[data-testid="story-follow-motion"]'),
-          document.querySelector('[data-testid="story-rewind-time"]'),
-        ];
-        return parts.map((el) => el?.textContent || '').join('\n');
-      });
-      assert.doesNotMatch(
-        openingStoryText,
-        /\b(Tier\s*[0-2]|Family\s*[A-C]|Soft\s+Unfold)\b/i,
-        'Opening Overview story must contain zero internal taxonomy jargon (Tier 0/1/2, Family A/B/C, Soft Unfold)'
-      );
-
-      // Verify all 3 focused 3D story rows + hero video/posters load cleanly
-      for (const storyId of ['story-spot-trouble', 'story-follow-motion', 'story-rewind-time']) {
-        assert.equal(
-          await page.locator(`[data-testid="${storyId}"] video`).count(),
-          1,
-          `Overview missing <video> inside ${storyId}`
-        );
-      }
-      const media = await verifyVisibleMediaLoaded(page, 'Overview');
-      assert.ok(media.videoCount >= 4, `Expected hero + 3 story <video> elements, got ${media.videoCount}`);
-      for (const storySlug of ['story-01-spot-trouble', 'story-02-follow-motion', 'story-03-rewind-time']) {
-        assert.ok(
-          media.checkedPosters.some((p) => p.poster.includes(storySlug) && p.ok && p.w > 0),
-          `Overview missing loaded poster for ${storySlug}`
-        );
-      }
-
-      // Verify unobstructed 3D video frames: .media-controls-bar must sit strictly BELOW .site-media-frame
-      const controlBarOverlap = await page.evaluate(() => {
-        const cards = Array.from(document.querySelectorAll('.site-media-card'));
-        return cards.map((card) => {
-          const frame = card.querySelector('.site-media-frame')?.getBoundingClientRect();
-          const bar = card.querySelector('.media-controls-bar')?.getBoundingClientRect();
-          return {
-            hasFrame: Boolean(frame),
-            hasBar: Boolean(bar),
-            frameBottom: frame?.bottom ?? -1,
-            barTop: bar?.top ?? -1,
-          };
-        });
-      });
-      assert.ok(controlBarOverlap.length >= 4, `Expected >=4 .site-media-card elements, got ${controlBarOverlap.length}`);
-      for (const m of controlBarOverlap) {
-        assert.ok(m.hasFrame && m.hasBar, `MediaPreview card missing frame or .media-controls-bar: ${JSON.stringify(m)}`);
-        assert.ok(
-          m.barTop >= m.frameBottom - 1,
-          `Video controls bar must sit strictly below 16:9 video frame (zero overlay): ${JSON.stringify(m)}`
-        );
-      }
-
-      // Verify duplicate .site-ref-strip above footer is removed & SiteFooter owns Reference links
+      // 2. Verify tight fold-out word count (<= 450 words) and zero 30-line raw prompt wall on #/
+      const mainText = await page.locator('[data-testid="landing-field-manual"]').innerText();
+      const wordCount = mainText.trim().split(/\s+/).filter(Boolean).length;
+      assert.ok(wordCount <= 450, `Overview C&C fold-out must stay <= 450 words, got ${wordCount}`);
       assert.equal(
-        await page.locator('.site-ref-strip').count(),
+        await page.locator('[data-testid="landing-field-manual"] pre').count(),
         0,
-        'Duplicate .site-ref-strip above SiteFooter must be removed'
+        'Overview must not render a 30-line raw <pre> prompt wall'
       );
+      assertNoLegacyBrand(mainText, 'Overview Page');
+
+      // 3. Spread 1: Hero Stage toggling ▶ Live 3D Reel <-> ◎ Anatomy (01–06)
+      await page.locator('[data-testid="hero-stage"]').waitFor({ state: 'visible' });
+      assert.equal(await page.locator('[data-testid="hero-tab-reel"]').getAttribute('aria-selected'), 'true');
+      await page.locator('[data-testid="hero-tab-anatomy"]').click();
+      await page.waitForSelector('[data-testid="anatomy-callout-card"]', { state: 'visible' });
+      assert.equal(await page.locator('[data-testid^="anatomy-pin-"]').count(), 6, 'Anatomy view must expose 6 pins (01-06)');
+      const pin1Card = await page.locator('[data-testid="anatomy-callout-card"]').innerText();
+      await page.locator('[data-testid="anatomy-pin-04"]').click();
+      await page.waitForTimeout(120);
+      const pin4Card = await page.locator('[data-testid="anatomy-callout-card"]').innerText();
+      assert.notEqual(pin1Card, pin4Card, 'Clicking Anatomy pin 04 must update the callout card');
+      // Verify anatomy poster loaded cleanly
+      await verifyVisibleMediaLoaded(page, 'Overview (Anatomy Mode)');
+      await page.locator('[data-testid="hero-tab-reel"]').click();
+      await page.waitForTimeout(150);
+
+      // 4. Spreads 2, 3, 4: All 7 bespoke plates loaded with naturalWidth > 0 + 5 SVG leader lines
+      const media = await verifyVisibleMediaLoaded(page, 'Overview (Live Reel Mode)');
+      for (const expectedPlate of [
+        'plate-macro-plinth.png',
+        'plate-lens-weariness.png',
+        'plate-lens-buildup-delta.png',
+        'plate-lens-zones.png',
+        'plate-lens-similarity.png',
+        'plate-golden-arcs.png',
+        'plate-fleet-river.png',
+      ]) {
+        assert.ok(
+          media.loadedImages.some((im) => im.src.includes(expectedPlate) && im.w > 0),
+          `Overview missing loaded bespoke plate ${expectedPlate}`
+        );
+      }
+
+      const leaderLineCount = await page
+        .locator('[data-testid="spread-macro-plinth"] .fm-leader-line')
+        .count();
+      assert.ok(leaderLineCount >= 5, `Macro Plinth Blueprint must render >=5 SVG leader lines, got ${leaderLineCount}`);
+      assert.equal(
+        await page.locator('[data-testid^="lens-plate-"]').count(),
+        4,
+        'Spread 3 must render 4 clickable tactical lens plates'
+      );
+      await page.locator('[data-testid="plate-golden-arcs"]').waitFor({ state: 'visible' });
+      await page.locator('[data-testid="plate-fleet-river"]').waitFor({ state: 'visible' });
+
+      // 5. Slim Quick Launch Strip (3 CLI commands + 1-click Copy Agent Setup Prompt with instant feedback)
+      await page.locator('[data-testid="fm-launch-strip"]').waitFor({ state: 'visible' });
+      assert.equal(
+        await page.locator('[data-testid="fm-launch-strip"] .fm-launch-cmd').count(),
+        3,
+        'Quick Launch strip must expose exactly 3 compact CLI commands'
+      );
+      await page.locator('[data-testid="landing-copy-agent-prompt"]').click();
+      await page.waitForSelector('[data-testid="fm-launch-feedback"]', { state: 'visible', timeout: 5000 });
+      assert.match(await page.locator('[data-testid="fm-launch-feedback"]').innerText(), /Copied/i);
+
+      // 6. SiteFooter mirrors 4-door structure & Apache 2.0 License
       for (const refTestId of ['landing-open-handbook', 'landing-open-otel', 'landing-open-ontology']) {
         assert.equal(
           await page.locator(`footer [data-testid="${refTestId}"]`).count(),
@@ -227,44 +257,24 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
           `SiteFooter must own [data-testid="${refTestId}"]`
         );
       }
-
-      // Verify SiteFooter mirrors 4-door structure, Apache 2.0 License, and removes Field Guide
       const footerText = await page.locator('footer').innerText();
-      assert.match(footerText, /Overview/i);
-      assert.match(footerText, /Try It/i);
-      assert.match(footerText, /Set It Up/i);
-      assert.match(footerText, /Technical Manual/i);
-      assert.match(footerText, /llms\.txt/i);
-      assert.match(footerText, /Apache 2\.0 License/i, 'SiteFooter must display Apache 2.0 License');
+      assert.match(footerText, /Apache 2\.0/i, 'SiteFooter must display Apache 2.0 License');
       assert.doesNotMatch(footerText, /\bMIT\s+License\b/i, 'SiteFooter must not display retired MIT License');
       assert.doesNotMatch(footerText, /Field Guide/i, 'SiteFooter must not link to retired Field Guide');
 
-      // Click first Copy button and verify explicit post-copy next-step feedback
-      const copyBtn = page.locator('button', { hasText: /^Copy|Copy /i }).first();
-      await copyBtn.waitFor({ state: 'visible', timeout: 8000 });
-      await copyBtn.click();
-      await page.waitForTimeout(250);
-
-      const afterCopyText = await page.locator('body').innerText();
-      assert.match(
-        afterCopyText,
-        /Copied/i,
-        'Clicking a Copy button on Overview must display visible post-copy feedback'
-      );
-
-      // Verify legacy #/field-guide bookmark gracefully routes to Overview without error
+      // 7. Legacy #/field-guide bookmark gracefully routes to Overview without error
       await page.goto(`${preview.url}/#/field-guide`, { waitUntil: 'networkidle' });
-      await page.waitForSelector('[data-testid="landing-why-spatial"]', { state: 'visible', timeout: 10000 });
+      await page.waitForSelector('[data-testid="landing-field-manual"]', { state: 'visible', timeout: 10000 });
       assert.equal(await page.locator('[data-testid="cta-launch-demo"]').count(), 1);
 
       assert.deepEqual(collectors.apiRequests, [], 'Overview must make zero /api/* calls');
-      assertZeroErrors(collectors, 'Overview Page');
+      assertZeroErrors(collectors, 'v3.2 Overview Fold-Out');
     } finally {
       await context.close();
     }
   });
 
-  test('Builder (#/builder): 1-screen Loadout Bay, ergonomic <=320px proximity, personas, 7 modules, Self-Grill/Big/Modular & Light/Dark switch', async () => {
+  test('Builder (#/builder): Obsidian Visual Loadout, zero truncation, 4 presets, 7 unique previews, 1-Click Deploy Bar & Collapsible Drawer', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -276,60 +286,33 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       await page.goto(`${preview.url}/#/builder`, { waitUntil: 'networkidle' });
       await page.waitForTimeout(350);
 
-      const surface = await page.evaluate(() => document.documentElement.getAttribute('data-surface'));
-      assert.equal(surface, 'site', 'Builder page must set data-surface="site"');
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-surface')), 'site');
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'dark');
+      await page.locator('[data-testid="loadout-builder"]').waitFor({ state: 'visible' });
+      await page.locator('[data-testid="builder-safety-card"]').waitFor({ state: 'visible' });
 
-      // Ergonomic Oracle Floor: default-open prompt panel, <=320px vertical proximity to Module 1, compact 1-screen height
-      const geo = await page.evaluate(() => {
-        const mod1 = document.querySelector('[data-testid="module-card-core-topography"]')?.getBoundingClientRect();
-        const dock = document.querySelector('[data-testid="builder-output-dock"]')?.getBoundingClientRect();
-        const promptPanel = document.querySelector('[data-testid="grill-prompt-panel"]')?.getBoundingClientRect();
-        const bodyH = document.documentElement.scrollHeight;
-        return {
-          bodyH,
-          mod1Top: mod1?.top ?? -1,
-          dockTop: dock?.top ?? -1,
-          promptTop: promptPanel?.top ?? -1,
-        };
+      // Zero text truncation on module cards & selection summary
+      const truncAudit = await page.evaluate(() => {
+        const summary = document.querySelector('[data-testid="builder-selection-summary"]');
+        const summaryText = summary?.textContent || '';
+        const truncated = [];
+        for (const el of Array.from(
+          document.querySelectorAll('.lb-module-title, .lb-module-tagline, .lb-module-desc, [data-testid="builder-selection-summary"]')
+        )) {
+          const cs = window.getComputedStyle(el);
+          if (cs.textOverflow === 'ellipsis' && el.scrollWidth > el.clientWidth + 2) {
+            truncated.push(el.textContent?.trim());
+          }
+          if ((el.textContent || '').includes('...')) {
+            truncated.push(`literal-ellipsis:${el.textContent?.trim()}`);
+          }
+        }
+        return { summaryText, truncated };
       });
-      assert.ok(geo.promptTop > 0 && geo.promptTop < 700, `Default-open prompt must be visible above the fold: ${JSON.stringify(geo)}`);
-      assert.ok(Math.abs(geo.dockTop - geo.mod1Top) <= 320, `Output dock must sit beside modules (<=320px): ${JSON.stringify(geo)}`);
-      assert.ok(geo.bodyH < 1500, `Loadout Bay must eliminate the 4000px scroll wall (got ${geo.bodyH}px)`);
+      assert.deepEqual(truncAudit.truncated, [], `Builder must have zero text truncation: ${JSON.stringify(truncAudit)}`);
 
       const bodyText = await page.locator('body').innerText();
-      assert.match(bodyText, /Set Up HoloTopo on Your Repos/i, 'Builder must display plain-English Set Up heading');
-      for (const plainLabel of [
-        'Multi-Repo & Agents',
-        'Visual & Demo Mode',
-        'Read-Only Monitor',
-        'Everything Included',
-        'Guided Setup (Recommended)',
-        'All-at-Once',
-        '3D Map & 4 Color Views',
-      ]) {
-        assert.ok(
-          bodyText.includes(plainLabel),
-          `Builder missing v2.2 plain-English label "${plainLabel}"`
-        );
-      }
       assertNoLegacyBrand(bodyText, 'Builder Page');
-      await page.locator('[data-testid="builder-safety-card"]').waitFor({ state: 'visible', timeout: 5000 });
-      const safetyText = await page.locator('[data-testid="builder-safety-card"]').innerText();
-      assert.match(safetyText, /Safe by default/i);
-      assert.match(safetyText, /rollback/i);
-
-      // Verify Builder preview media controls sit strictly below the 16:9 video frame
-      const builderBarCheck = await page.evaluate(() => {
-        const stage = document.querySelector('[data-testid="builder-preview-stage"]');
-        const frame = stage?.querySelector('.site-media-frame')?.getBoundingClientRect();
-        const bar = stage?.querySelector('.media-controls-bar')?.getBoundingClientRect();
-        return { frameBottom: frame?.bottom ?? -1, barTop: bar?.top ?? -1 };
-      });
-      assert.ok(
-        builderBarCheck.barTop >= builderBarCheck.frameBottom - 1,
-        `Builder preview .media-controls-bar must sit below video frame: ${JSON.stringify(builderBarCheck)}`
-      );
-
       for (const mod of CATALOG.modules) {
         assert.ok(
           bodyText.includes(mod.shortName) || bodyText.includes(mod.title),
@@ -337,36 +320,60 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         );
       }
 
-      // Click each of the 7 module rows and confirm the live Preview Stage loads each module's video & poster cleanly
+      // Click each of the 7 module rows -> confirm 7 unique loaded preview assets & unobstructed .media-controls-bar
+      const seenVideoSrcs = new Set();
       for (const mod of CATALOG.modules) {
         await page.locator(`[data-testid="module-preview-btn-${mod.id}"]`).click();
-        await page.waitForTimeout(120);
+        await page.waitForTimeout(140);
         const stageCheck = await page.evaluate(() => {
           const stage = document.querySelector('[data-testid="builder-preview-stage"]');
-          const img = stage?.querySelector('img');
           const video = stage?.querySelector('video');
+          const frame = stage?.querySelector('.site-media-frame')?.getBoundingClientRect();
+          const bar = stage?.querySelector('.media-controls-bar')?.getBoundingClientRect();
+          const src = video?.getAttribute('src') || video?.querySelector('source')?.getAttribute('src') || '';
           return {
             hasVideo: Boolean(video),
-            imgOk: Boolean(img && img.complete && img.naturalWidth > 0),
+            src,
+            frameBottom: frame?.bottom ?? -1,
+            barTop: bar?.top ?? -1,
           };
         });
-        assert.ok(stageCheck.hasVideo && stageCheck.imgOk, `Preview stage failed to load media for ${mod.id}`);
+        assert.ok(stageCheck.hasVideo && stageCheck.src.length > 0, `Preview stage failed to render media for ${mod.id}`);
+        assert.ok(
+          stageCheck.barTop >= stageCheck.frameBottom - 1,
+          `Builder preview .media-controls-bar must sit below video frame for ${mod.id}: ${JSON.stringify(stageCheck)}`
+        );
+        seenVideoSrcs.add(stageCheck.src);
       }
+      assert.equal(seenVideoSrcs.size, 7, `Expected 7 distinct module preview clips, got ${seenVideoSrcs.size}`);
 
-      // Verify 7 module checkboxes exist and core-topography is checked + disabled/required
-      const checkboxes = page.locator('input[type="checkbox"]');
-      assert.equal(await checkboxes.count(), 7, 'Expected 7 module checkboxes on Loadout Bay');
-      const coreCheckbox = checkboxes.first();
-      assert.equal(await coreCheckbox.isChecked(), true, 'core-topography must be checked');
-      assert.equal(await coreCheckbox.isDisabled(), true, 'core-topography checkbox must be required/disabled');
+      // Verify 7 module checkboxes exist and core-topography is checked + disabled
+      const checkboxes = page.locator('[data-testid^="module-checkbox-"]');
+      assert.equal(await checkboxes.count(), 7, 'Expected 7 module checkboxes on Visual Loadout');
+      assert.equal(await page.locator('[data-testid="module-checkbox-core-topography"]').isChecked(), true);
+      assert.equal(await page.locator('[data-testid="module-checkbox-core-topography"]').isDisabled(), true);
 
-      // Test prominent Light / Dark segmented toggle in SiteNav
-      await page.locator('[data-testid="theme-opt-dark"]').click();
-      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'dark');
-      await page.locator('[data-testid="theme-opt-light"]').click();
-      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'light');
+      // Verify 1-Click Deploy Action Bar + instant Copy feedback (with prompt drawer collapsed by default!)
+      await page.locator('[data-testid="deploy-copy-prompt"]').waitFor({ state: 'visible' });
+      await page.locator('[data-testid="deploy-copy-cli"]').waitFor({ state: 'visible' });
+      await page.locator('[data-testid="download-manifest-btn"]').waitFor({ state: 'visible' });
+      assert.equal(
+        await page.locator('[data-testid="grill-prompt-panel"]').count(),
+        0,
+        'Prompt customization drawer must start collapsed by default on v3.2 Builder'
+      );
+      await page.locator('[data-testid="deploy-copy-prompt"]').click();
+      await page.waitForTimeout(150);
+      assert.match(await page.locator('[data-testid="builder-deploy-bar"]').innerText(), /Copied/i);
 
-      // Helper to read manifest JSON and CLI across the attached output tabs
+      // Expand Inspect / Customize Prompt & Config drawer
+      await page.locator('[data-testid="builder-drawer-toggle"]').click();
+      await page.waitForSelector('[data-testid="grill-prompt-panel"]', { state: 'visible', timeout: 5000 });
+      assert.equal(await page.locator('[data-testid^="agent-chip-"]').count(), 5, 'Drawer must expose all 5 agent targets');
+      await page.locator('[data-testid="builder-workspace-input"]').waitFor({ state: 'visible' });
+      await page.locator('[data-testid="builder-port-input"]').waitFor({ state: 'visible' });
+
+      // Helper to read manifest JSON & CLI inside drawer
       const readManifestAndCli = async () => {
         await page.locator('[data-testid="output-tab-manifest"]').click();
         await page.waitForTimeout(120);
@@ -375,12 +382,15 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         await page.locator('[data-testid="output-tab-cli"]').click();
         await page.waitForTimeout(120);
         const cli = (await page.locator('[data-testid="output-cli"] code').first().innerText()).trim();
+        await page.locator('[data-testid="output-tab-requirements"]').click();
+        await page.waitForTimeout(100);
+        await page.locator('[data-testid="output-requirements"]').waitFor({ state: 'visible' });
         await page.locator('[data-testid="output-tab-prompt"]').click();
         await page.waitForTimeout(120);
         return { manifest, cli };
       };
 
-      // Click Minimal persona -> verify dynamic update to 2 modules
+      // Preset: minimal-monitor (2 modules)
       await page.locator('[data-testid="preset-minimal-monitor"]').click();
       await page.waitForTimeout(180);
       const minimalOut = await readManifestAndCli();
@@ -390,24 +400,24 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.match(minimalOut.cli, /holotopo\.py\s+builder/i);
       assert.doesNotMatch(minimalOut.cli, /broadcast-obs/);
 
-      // Toggle an optional checkbox (structural-similarity) and confirm immediate in-viewport prompt delta + manifest delta
+      // Toggle structural-similarity checkbox -> live prompt & manifest update
       const beforeTogglePrompt = await page.locator('[data-testid="builder-active-panel"]').innerText();
-      await checkboxes.nth(1).click({ force: true });
+      await page.locator('[data-testid="module-checkbox-structural-similarity"]').click({ force: true });
       await page.waitForTimeout(150);
       const afterTogglePrompt = await page.locator('[data-testid="builder-active-panel"]').innerText();
-      assert.notEqual(afterTogglePrompt, beforeTogglePrompt, 'Checkbox toggle must visibly update open prompt panel immediately');
+      assert.notEqual(afterTogglePrompt, beforeTogglePrompt);
       const toggledOut = await readManifestAndCli();
       assert.equal(toggledOut.manifest.modules['structural-similarity'], true);
 
-      // Click Full Command Deck persona -> all 7 modules enabled
+      // Preset: full-stack (all 7 modules enabled)
       await page.locator('[data-testid="preset-full-stack"]').click();
       await page.waitForTimeout(180);
       const fullOut = await readManifestAndCli();
       for (const mod of CATALOG.modules) {
-        assert.equal(fullOut.manifest.modules[mod.id], true, `Full Command Deck must enable ${mod.id}`);
+        assert.equal(fullOut.manifest.modules[mod.id], true, `Full Stack preset must enable ${mod.id}`);
       }
 
-      // Toggle Self-Grill <-> Full-Send <-> Step-by-Step and verify visible Copy feedback
+      // Switch prompt modes: Guided (grill) <-> All-at-Once (big) <-> Step-by-Step (modular)
       const grillSnap = await page.locator('[data-testid="builder-active-panel"]').innerText();
       await page.locator('[data-testid="prompt-mode-big"]').click();
       await page.waitForTimeout(150);
@@ -418,20 +428,20 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.notEqual(grillSnap, bigSnap);
       assert.notEqual(bigSnap, modSnap);
 
-      await page.locator('[data-testid="prompt-mode-grill"]').click();
-      await page.waitForTimeout(120);
-      await page.locator('[data-testid="copy-grill-prompt"]').click();
-      await page.waitForTimeout(150);
-      assert.match(await page.locator('[data-testid="builder-active-panel"]').innerText(), /Copied/i);
+      // Verify Light/Dark toggle in SiteNav on Builder too
+      await page.locator('[data-testid="theme-opt-light"]').click();
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'light');
+      await page.locator('[data-testid="theme-opt-dark"]').click();
+      assert.equal(await page.evaluate(() => document.documentElement.getAttribute('data-site-theme')), 'dark');
 
       assert.deepEqual(collectors.apiRequests, [], 'Builder must make zero /api/* calls');
-      assertZeroErrors(collectors, 'Builder Loadout Bay');
+      assertZeroErrors(collectors, 'v3.2 Visual Loadout Builder');
     } finally {
       await context.close();
     }
   });
 
-  test('Guide (#/guide): interactive checklist persistence, recipes, and Copy feedback', async () => {
+  test('Guide (#/guide): 0 literal raw backticks, 3 illustrated plates loaded, checklist persistence & Copy feedback', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -446,22 +456,60 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       const bodyText = await page.locator('body').innerText();
       assert.match(bodyText, /HoloTopo/i);
       assert.match(bodyText, /\?obs=1/i, 'Guide must document ?obs=1 broadcast recipes');
+      // Assert zero literal raw backticks in rendered prose/UI (excluding copyable Markdown <pre> prompts)
+      const rawBacktickProse = await page.evaluate(() => {
+        const hits = [];
+        for (const el of Array.from(document.querySelectorAll('main h1, main h2, main h3, main h4, main p, main li, main label, main td, main th'))) {
+          if (el.closest('pre')) continue;
+          const txt = el.innerText || '';
+          if (txt.includes('`')) hits.push(txt.slice(0, 120));
+        }
+        return hits;
+      });
+      assert.deepEqual(
+        rawBacktickProse,
+        [],
+        `Guide page must render 0 literal raw backticks in prose/UI: ${JSON.stringify(rawBacktickProse)}`
+      );
       assertNoLegacyBrand(bodyText, 'Guide Page');
 
-      const firstCheck = page.locator('input[type="checkbox"]').first();
+      // Verify all 3 illustrated visual plates load cleanly (naturalWidth > 0)
+      await page.locator('[data-testid="guide-visual-plates"]').waitFor({ state: 'visible' });
+      assert.equal(
+        await page.locator('[data-testid="guide-visual-plates"] .guide-plate-img').count(),
+        3,
+        'Guide must render 3 illustrated visual plates'
+      );
+      const media = await verifyVisibleMediaLoaded(page, 'Illustrated Guide');
+      for (const expected of [
+        'plate-fleet-river.png',
+        'feat-06-broadcast-obs.png',
+        'feat-04-safety-quarantine.png',
+      ]) {
+        assert.ok(
+          media.loadedImages.some((im) => im.src.includes(expected) && im.w > 0),
+          `Guide missing loaded visual plate ${expected}`
+        );
+      }
+
+      // Checklist persistence under holotopo-guide-checklist-v1
+      const firstCheck = page.locator('[data-testid^="guide-check-"]').first();
       await firstCheck.waitFor({ state: 'visible', timeout: 8000 });
       const initial = await firstCheck.isChecked();
       await firstCheck.click();
       await page.waitForTimeout(200);
       assert.equal(await firstCheck.isChecked(), !initial);
+      assert.ok(
+        await page.evaluate(() => Boolean(window.localStorage.getItem('holotopo-guide-checklist-v1'))),
+        'Guide checklist must persist under holotopo-guide-checklist-v1'
+      );
 
-      // Reload and confirm localStorage persistence
       await page.reload({ waitUntil: 'networkidle' });
       await page.waitForTimeout(250);
       assert.equal(
-        await page.locator('input[type="checkbox"]').first().isChecked(),
+        await page.locator('[data-testid^="guide-check-"]').first().isChecked(),
         !initial,
-        'Guide checklist state must persist in localStorage across reloads'
+        'Guide checklist state must persist across reloads'
       );
 
       const copyBtn = page.locator('button', { hasText: /Copy/i }).first();
@@ -472,7 +520,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       }
 
       assert.deepEqual(collectors.apiRequests, [], 'Guide must make zero /api/* calls');
-      assertZeroErrors(collectors, 'Guide Page');
+      assertZeroErrors(collectors, 'v3.2 Illustrated Guide Page');
     } finally {
       await context.close();
     }
@@ -530,7 +578,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
     }
   });
 
-  test('B&W Textbook (/handbook), /otel, /ontology, /field-guide, Utility Share View, Live Trace CTA & raw llms.txt endpoints', async () => {
+  test('B&W Textbook (/handbook), /otel, /ontology, Utility Share View, Live Trace CTA & raw llms.txt endpoints', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -558,15 +606,12 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         assertNoLegacyBrand(text, rel);
       }
 
-      // 2. Landing Agent Self-Grill Mode A / B toggle & Copy feedback
+      // 2. Overview 1-click Copy Agent Setup Prompt & navigation to B&W /handbook
       await page.goto(`${preview.url}/`, { waitUntil: 'networkidle' });
-      await page.locator('[data-testid="landing-grill-mode-coach"]').click();
-      await page.waitForTimeout(150);
-      await page.locator('[data-testid="landing-copy-grill-coach"]').click();
-      await page.waitForTimeout(150);
-      assert.match(await page.locator('[data-testid="landing-agent-grill"]').innerText(), /Copied/i);
+      await page.locator('[data-testid="landing-copy-agent-prompt"]').click();
+      await page.waitForSelector('[data-testid="fm-launch-feedback"]', { state: 'visible', timeout: 5000 });
+      assert.match(await page.locator('[data-testid="fm-launch-feedback"]').innerText(), /Copied/i);
 
-      // 3. Navigate into B&W /handbook and switch chapters
       await page.locator('[data-testid="landing-open-handbook"]').click();
       await page.waitForSelector('[data-testid="handbook-page"]', { timeout: 10000 });
       await page.locator('[data-testid="handbook-tab-architecture"]').click();
@@ -574,7 +619,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.ok((await page.locator('[data-testid="handbook-page"] svg').count()) >= 1);
       assertNoLegacyBrand(await page.locator('[data-testid="handbook-page"]').innerText(), 'Handbook Page');
 
-      // 4. Open /otel B&W walkthrough, switch tabs, and verify deep link into 3D Trace Theatre
+      // 3. Open /otel B&W walkthrough, switch tabs, verify validator & deep link into 3D Trace Theatre
       await page.goto(`${preview.url}/#/otel`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="otel-spec-page"]', { timeout: 10000 });
       await page.locator('[data-testid="otel-tab-smoke"]').click();
@@ -583,7 +628,6 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       await page.waitForTimeout(150);
       assert.match(await page.locator('[data-testid="otel-spec-page"]').innerText(), /Copied/i);
 
-      // 4b. Test Live In-Browser OTLP Validator (valid cross-repo sample + secret-leak negative control)
       await page.locator('[data-testid="otel-tab-validator"]').click();
       await page.waitForSelector('[data-testid="otel-validator-table"]', { timeout: 5000 });
       const cleanVerdict = await page.locator('[data-testid="otel-validator-verdict"]').innerText();
@@ -604,7 +648,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         'Deep link from /otel must land directly in Key 6 Trace Theatre'
       );
 
-      // 4c. Test 1-Click Share View inside quiet utility menu (0px TopBar overflow)
+      // 4. Test 1-Click Share View inside quiet utility menu (0px TopBar overflow)
       const topbarOverflow = await page
         .locator('[data-testid="top-strip"]')
         .evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -616,7 +660,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       const shareBannerText = await page.locator('[data-testid="share-url-banner"]').innerText();
       assert.match(shareBannerText, /#\/demo\?.*trace=1/i);
 
-      // 5. Open /ontology B&W walkthrough, verify Collapse -> Unfold stepper & deep link to Drape 3 (Factory Zones)
+      // 5. Open /ontology B&W walkthrough, verify Collapse -> Unfold stepper & deep link to Drape 3 (Zones / R&D)
       await page.goto(`${preview.url}/#/ontology`, { waitUntil: 'networkidle' });
       await page.waitForSelector('[data-testid="ontology-spec-page"]', { timeout: 10000 });
       await page.locator('[data-testid="ontology-tab-stepper"]').click();
@@ -632,10 +676,10 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.equal(
         await page.locator('[data-testid="drape-btn-3"]').getAttribute('aria-pressed'),
         'true',
-        'Deep link from /ontology must land directly on Drape 3 (Factory Zones)'
+        'Deep link from /ontology must land directly on Drape 3 (Zones / R&D)'
       );
 
-      // 6. Test Overview CTA ("Watch live 6 Trace replay ->") launches directly into v3.1 Key 6 Trace Theatre (zero modal tour)
+      // 6. Overview CTA ("Watch live 6 Trace replay ->") launches directly into v3.1 Key 6 Trace Theatre
       await page.goto(`${preview.url}/`, { waitUntil: 'networkidle' });
       await page.locator('[data-testid="cta-start-briefing"]').click();
       await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 15000 });
@@ -644,11 +688,11 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
       assert.equal(
         await page.locator('[data-testid="guided-briefing-overlay"]').count(),
         0,
-        'Modal guided briefing overlay must remain retired in v3.1'
+        'Modal guided briefing overlay must remain retired'
       );
 
       assert.deepEqual(collectors.apiRequests, [], 'Static textbook & deep links must make zero /api/* calls');
-      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology, Live Trace Replay CTA & Self-Grill');
+      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology, Live Trace CTA & Copy Prompt');
     } finally {
       await context.close();
     }

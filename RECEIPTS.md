@@ -370,3 +370,22 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`0` errors, rebuilt post-media sync)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full 12-cell multi-viewport ergonomics gate)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 18. HoloTopo v3.2 — Obsidian Color Fold-Out Field Manual (`#/` Overview, `#/builder` Visual Loadout, `#/guide` Illustrated Reference & 7 Bespoke Macro Plates, `45 / 45` Automated + Zero Leaks)
+
+- **Obsidian-First Tactical Field Manual Design System (`App.tsx`, `SiteNav.tsx`, `SiteFooter.tsx`, `site.css`):**
+  - Switched public site default theme to pure Obsidian Dark (`#05080d` / `#090e16` / `#172233` hairlines, `holotopo-site-theme-v2`, preserving opt-in Light toggle in `SiteNav`) so every 3D plate melts seamlessly into the page and matches the v3.1 cockpit.
+- **Bespoke Zero-Repetition Macro Plates & Refreshed Media (`scripts/capture_media.mjs`, `shared/modules_catalog.json`):**
+  - Added `plates` capture target generating 7 unique metadata-stripped high-res PNG plates: `plate-macro-plinth.png` (2× retina macro of `acme-build-line` showing all 5 miniatures + floating worker micro-bar), `plate-lens-weariness.png`, `plate-lens-buildup-delta.png`, `plate-lens-zones.png`, `plate-lens-similarity.png`, `plate-golden-arcs.png`, and `plate-fleet-river.png`.
+  - Refreshed `feat-04-safety-quarantine.{webm,png}` (`117.0 KB`), `feat-06-broadcast-obs.{webm,png}` (`334.3 KB`), and `feat-07-self-tap-guide.{webm,png}` (`180.6 KB`), synced into `frontend/dist/media/`.
+- **Show-Don't-Tell Color Fold-Out Overview, Visual Loadout & Illustrated Guide (`LandingPage.tsx`, `BuilderPage.tsx`, `GuidePage.tsx`):**
+  - **`#/` Overview:** Cut prose ~65% (`1,047 → 400` tokens), removed all 3 repeated story videos, 4 text-only cue cards, bullet walls, and raw 30-line prompt box; replaced with a `1200px` Hero Stage (`▶ Live 3D Reel` ↔ interactive `◎ Anatomy (01–06)` SVG pins), `Plate 01` Macro Plinth Blueprint with pixel-calibrated CAD-elbow SVG leader lines for all 5 miniatures, `Plate 02` clickable 2×2 4-Lens Visual Quad, `Plate 03` 2-Up Golden Arcs & Multi-Lens Fleet River plates, and a slim 3-command + 1-click Agent Prompt launch strip.
+  - **`#/builder` Visual Loadout:** Zero truncated descriptions/summaries, 7/7 distinct module preview plates, 1-Click Deploy bar (`Copy Guided Agent Prompt`, `Copy CLI Command`, `Download Manifest JSON`), and collapsible `Inspect / Customize Prompt & Config` drawer.
+  - **`#/guide` Illustrated Reference:** Rendered every raw backtick in prose into clean inline `<code>` badges (`0` remaining), condensed prose, and embedded 3 bespoke Obsidian plates (`plate-fleet-river.png`, `feat-06-broadcast-obs.png`, `feat-04-safety-quarantine.png`).
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`530ms`, `0` errors, rebuilt post-media sync)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS**
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `63` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

@@ -62,21 +62,14 @@ export function SiteNav({
           className="site-brand"
           onClick={(e) => handleNavClick(e, 'landing')}
         >
-          <span className="site-brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none">
-              <path
-                d="M3 18L9 7L13.5 13.5L16.5 9L21 18H3Z"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinejoin="round"
-              />
-              <circle cx="9" cy="7" r="1.8" fill="currentColor" />
-            </svg>
-          </span>
+          <span className="site-brand-dot" aria-hidden="true" />
           <span className="site-brand-text">
-            <strong>HoloTopo</strong>
+            <strong>HOLOTOPO</strong>
+            <span className="site-brand-sep" aria-hidden="true">
+              ·
+            </span>
             <span className="site-brand-sub">
-              {runtimeMode === 'live' ? 'Live Local' : '3D Repo Map'}
+              {runtimeMode === 'live' ? 'LIVE LOCAL' : '3D REPO MAP'}
             </span>
           </span>
         </a>
@@ -212,21 +205,21 @@ export function SiteNav({
           >
             <button
               type="button"
-              className={`site-theme-opt ${theme === 'light' ? 'is-active' : ''}`}
-              aria-pressed={theme === 'light'}
-              onClick={() => onToggleTheme('light')}
-              data-testid="theme-opt-light"
-            >
-              ☀ Light
-            </button>
-            <button
-              type="button"
               className={`site-theme-opt ${theme === 'dark' ? 'is-active' : ''}`}
               aria-pressed={theme === 'dark'}
               onClick={() => onToggleTheme('dark')}
               data-testid="theme-opt-dark"
             >
               ☾ Dark
+            </button>
+            <button
+              type="button"
+              className={`site-theme-opt ${theme === 'light' ? 'is-active' : ''}`}
+              aria-pressed={theme === 'light'}
+              onClick={() => onToggleTheme('light')}
+              data-testid="theme-opt-light"
+            >
+              ☀ Light
             </button>
           </div>
           <a

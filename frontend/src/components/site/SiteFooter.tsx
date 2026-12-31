@@ -14,10 +14,14 @@ export function SiteFooter({ onNavigate }: SiteFooterProps) {
     <footer className="site-footer">
       <div className="site-container site-footer-inner">
         <div className="site-footer-brand">
-          <strong>HoloTopo</strong>
+          <div className="site-footer-mark">
+            <span className="site-brand-dot" aria-hidden="true" />
+            <strong>HOLOTOPO</strong>
+            <span className="site-footer-badge">APACHE 2.0</span>
+          </div>
           <p>
-            Live 3D relief map for multi-repo workspaces and AI agents. Runs locally,
-            read-only by default, Apache 2.0 Licensed.
+            Live 3D relief map for multi-repo workspaces and AI agents. Local-only,
+            read-only by default, zero GPU contention.
           </p>
           <p className="site-footer-attribution">
             Published by{' '}

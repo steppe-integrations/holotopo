@@ -61,6 +61,50 @@ function writeCleanPng(filePath, pngBuffer) {
   fs.writeFileSync(filePath, stripPngTextChunks(pngBuffer));
 }
 
+/**
+ * Crops (optional) and high-quality Lanczos-resizes a PNG buffer via Pillow,
+ * then strips all PNG text metadata chunks so zero host metadata leaks.
+ */
+function cropAndWritePng(pngBuffer, outputPath, { cropBox = null, outWidth = null, outHeight = null, tmpDir }) {
+  ensureDir(path.dirname(outputPath));
+  const rawTmp = path.join(tmpDir, `raw-${path.basename(outputPath)}-${Date.now()}.png`);
+  fs.writeFileSync(rawTmp, pngBuffer);
+  const py = `
+import json, sys
+from PIL import Image
+
+src, dst, spec_json = sys.argv[1:4]
+spec = json.loads(spec_json)
+im = Image.open(src).convert("RGB")
+w, h = im.size
+box = spec.get("cropBox")
+if box:
+    x0 = max(0, min(w - 1, int(round(box["x"]))))
+    y0 = max(0, min(h - 1, int(round(box["y"]))))
+    x1 = max(x0 + 1, min(w, int(round(box["x"] + box["w"]))))
+    y1 = max(y0 + 1, min(h, int(round(box["y"] + box["h"]))))
+    im = im.crop((x0, y0, x1, y1))
+ow, oh = spec.get("outWidth"), spec.get("outHeight")
+if ow and oh:
+    im = im.resize((int(ow), int(oh)), Image.Resampling.LANCZOS)
+im.save(dst, format="PNG", optimize=True, compress_level=9)
+`;
+  const res = spawnSync(
+    'python3',
+    ['-c', py, rawTmp, outputPath, JSON.stringify({ cropBox, outWidth, outHeight })],
+    { encoding: 'utf8', timeout: 30000 }
+  );
+  fs.rmSync(rawTmp, { force: true });
+  if (res.status !== 0) {
+    throw new Error(`cropAndWritePng (${path.basename(outputPath)}) failed: ${res.stderr || res.stdout}`);
+  }
+  const clean = stripPngTextChunks(fs.readFileSync(outputPath));
+  fs.writeFileSync(outputPath, clean);
+  console.log(
+    `[capture] ${path.basename(outputPath)}: ${(clean.length / 1024).toFixed(1)} KB (${outWidth || 'raw'}x${outHeight || 'raw'})`
+  );
+}
+
 function runFfmpeg(ffmpegBin, args, label) {
   const res = spawnSync(ffmpegBin, args, {
     encoding: 'utf8',
@@ -943,7 +987,7 @@ async function main() {
       });
     }
 
-    // 4. feat-04-safety-quarantine: TopBar Sacred Red 3 ALERTS -> rnd-drift-probe / acme-qa-gate Microscope + 3 AM lock toggle
+    // 4. feat-04-safety-quarantine: TopBar DRIFT alerts -> rnd-drift-probe Code tab (Guardrails + Quarantine + Verdict) + 3 AM lock toggle
     if (shouldRun('feat-04')) {
       await recordScenario({
         browser,
@@ -961,20 +1005,23 @@ async function main() {
           await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
-          // Open Sacred Red 3 ALERTS -> focus rnd-drift-probe (.venv hygiene leak + stale_lease fault)
+          // Open DRIFT alerts -> focus rnd-drift-probe -> switch Microscope to Code tab (Guardrails, Quarantine & Verdict)
           await page.locator('[data-testid="topbar-alerts-btn"]').click();
           await page.waitForSelector('[data-testid="repo-card-rnd-drift-probe"]', { state: 'visible', timeout: 5000 });
           await page.locator('[data-testid="repo-card-rnd-drift-probe"]').click();
-          await page.waitForTimeout(600);
+          await page.waitForSelector('[data-testid="plot-tab-code"]', { state: 'visible', timeout: 5000 });
+          await page.locator('[data-testid="plot-tab-code"]').click();
+          await page.waitForSelector('[data-testid="plot-code-panel"]', { state: 'visible', timeout: 5000 });
+          await page.waitForTimeout(550);
 
           markStart();
-          await page.waitForTimeout(650);
+          await page.waitForTimeout(550);
           const threeAmBtn = page.locator('[data-testid="mode-toggle"]');
           if ((await threeAmBtn.count()) > 0) {
             await threeAmBtn.click();
-            await page.waitForTimeout(1400);
+            await page.waitForTimeout(1450);
             await capturePoster();
-            await page.waitForTimeout(900);
+            await page.waitForTimeout(950);
             await threeAmBtn.click();
             await page.waitForTimeout(1000);
           } else {
@@ -1024,7 +1071,7 @@ async function main() {
       });
     }
 
-    // 6. feat-06-broadcast-obs: ?obs=1&trace=1&speed=2 clean 16:9 chrome-stripped view
+    // 6. feat-06-broadcast-obs: ?obs=1 pure chrome-stripped 16:9 full-bleed topography
     if (shouldRun('feat-06')) {
       await recordScenario({
         browser,
@@ -1039,13 +1086,13 @@ async function main() {
         maxBytes: FEATURE_MAX_BYTES,
         fps: 20,
         runAction: async (page, { markStart, capturePoster }) => {
-          await page.goto(`${preview.url}/#/demo?obs=1&trace=1&speed=2`, { waitUntil: 'networkidle' });
+          await page.goto(`${preview.url}/#/demo?obs=1&links=1`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
           markStart();
           await smoothOrbitCanvas(page, 115, -16, 18, 45);
           await capturePoster();
-          await page.waitForTimeout(2100);
+          await page.waitForTimeout(1800);
           await smoothOrbitCanvas(page, -80, 10, 14, 42);
           await page.waitForTimeout(900);
           return { durationSec: 4.8 };
@@ -1341,6 +1388,206 @@ async function main() {
           return { durationSec: 5.0 };
         },
       });
+    }
+
+    // 13. Bespoke v3.2 Obsidian Field Manual high-res plates (7 visually distinct macro & tactical plates)
+    if (shouldRun('plates')) {
+      const DPR = 2;
+
+      // 13a. plate-macro-plinth.png (1280x720): zoomed 2x-retina macro of acme-build-line showing all 5 miniatures
+      {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: DPR });
+        const page = await ctx.newPage();
+        try {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+
+          // Select acme-build-line (5 BR red-capped crates, 4 dirty slabs, ↑1 coin, commit pins + gold monolith spires, Forge-Bot pylon + micro-bar)
+          await page.locator('[data-testid="repo-card-acme-build-line"]').click();
+          await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
+          await page.locator('[data-testid="rail-collapse-btn"]').click();
+          await page.locator('[data-testid="river-collapse-btn"]').click();
+          await page.waitForTimeout(350);
+
+          // Trigger Close-Up (KeyF -> dist=3.8) and wheel in gently to minimum close-up dist=3.6
+          await page.keyboard.press('f');
+          await page.waitForTimeout(1050);
+          const stageBox = await page.locator('[data-testid="holo-stage"]').boundingBox();
+          await page.mouse.move(stageBox.x + stageBox.width * 0.5, stageBox.y + stageBox.height * 0.5);
+          await page.mouse.wheel(0, -180);
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(900);
+
+          // Measure acme-build-line nameplate so the 16:9 macro crop centers heroically on its summit & miniatures
+          const labelPos = await page.evaluate(() => {
+            const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+            const box = hud.getBoundingClientRect();
+            const lr = (hud.__holoLabelRects || []).find((r) => r.repoId === 'acme-build-line');
+            return {
+              stageLeft: box.left,
+              stageTop: box.top,
+              stageW: box.width,
+              stageH: box.height,
+              lr: lr || null,
+            };
+          });
+          const cropW = 768;
+          const cropH = 432; // exact 16:9 -> 1536x864 retina pixels resized to 1280x720
+          const centerX = labelPos.lr
+            ? labelPos.stageLeft + labelPos.lr.x + labelPos.lr.w * 0.52
+            : labelPos.stageLeft + labelPos.stageW * 0.5;
+          const centerY = labelPos.lr
+            ? labelPos.stageTop + labelPos.lr.y + labelPos.lr.h + 108
+            : labelPos.stageTop + labelPos.stageH * 0.5;
+          const cropX = Math.max(labelPos.stageLeft + 10, Math.min(labelPos.stageLeft + labelPos.stageW - cropW - 10, centerX - cropW * 0.5));
+          const cropY = Math.max(labelPos.stageTop + 56, Math.min(labelPos.stageTop + labelPos.stageH - cropH - 24, centerY - cropH * 0.5));
+
+          const png = await page.screenshot({ type: 'png' });
+          cropAndWritePng(png, path.join(PUBLIC_MEDIA_DIR, 'plate-macro-plinth.png'), {
+            cropBox: { x: cropX * DPR, y: cropY * DPR, w: cropW * DPR, h: cropH * DPR },
+            outWidth: 1280,
+            outHeight: 720,
+            tmpDir,
+          });
+        } finally {
+          await ctx.close();
+        }
+      }
+
+      // 13b–13e. The 4 Tactical Lens Plates (960x540 full-width 16:9 3D stage crops, zero UI bars, zero clipped side labels)
+      {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 896 }, deviceScaleFactor: DPR });
+        const page = await ctx.newPage();
+        try {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+          await page.locator('[data-testid="rail-collapse-btn"]').click();
+          await page.locator('[data-testid="river-collapse-btn"]').click();
+          await page.keyboard.press('0');
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(850);
+
+          const stageBox = await page.locator('[data-testid="holo-stage"]').boundingBox();
+          // Hide peripheral UI bars strictly for the 4 clean full-bleed tactical lens plates (after toggling Δ via DOM)
+          const hideChromeCss =
+            '.stage-overlay-tl, .stage-legend, .stage-hint-br, .stage-rail-reopen-btn { opacity: 0 !important; pointer-events: none !important; }';
+          await page.addStyleTag({ content: hideChromeCss });
+          await page.waitForTimeout(150);
+
+          // Exact full-width 16:9 terrain window (1440x810) inside holo-stage -> zero side clipping on all 16 repos!
+          const lensW = Math.min(stageBox.width, 1440);
+          const lensH = Math.min(stageBox.height, Math.round((lensW * 9) / 16));
+          const lensCrop = {
+            x: (stageBox.x + (stageBox.width - lensW) * 0.5) * DPR,
+            y: (stageBox.y + Math.max(0, (stageBox.height - lensH) * 0.5)) * DPR,
+            w: lensW * DPR,
+            h: lensH * DPR,
+          };
+
+          // Plate 2: 1 Weariness
+          await page.keyboard.press('1');
+          await page.waitForTimeout(550);
+          cropAndWritePng(await page.screenshot({ type: 'png' }), path.join(PUBLIC_MEDIA_DIR, 'plate-lens-weariness.png'), {
+            cropBox: lensCrop,
+            outWidth: 960,
+            outHeight: 540,
+            tmpDir,
+          });
+
+          // Plate 3: 2 Build-Up + Δ Ghost Delta ON
+          await page.keyboard.press('2');
+          await page.evaluate(() => document.querySelector('[data-testid="toggle-ghost-delta-btn"]')?.click());
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(650);
+          cropAndWritePng(await page.screenshot({ type: 'png' }), path.join(PUBLIC_MEDIA_DIR, 'plate-lens-buildup-delta.png'), {
+            cropBox: lensCrop,
+            outWidth: 960,
+            outHeight: 540,
+            tmpDir,
+          });
+          await page.evaluate(() => document.querySelector('[data-testid="toggle-ghost-delta-btn"]')?.click());
+
+          // Plate 4: 3 Zones / R&D
+          await page.keyboard.press('3');
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(550);
+          cropAndWritePng(await page.screenshot({ type: 'png' }), path.join(PUBLIC_MEDIA_DIR, 'plate-lens-zones.png'), {
+            cropBox: lensCrop,
+            outWidth: 960,
+            outHeight: 540,
+            tmpDir,
+          });
+
+          // Plate 5: 4 Similarity + 5 Links ON
+          await page.keyboard.press('4');
+          await page.keyboard.press('5');
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(650);
+          cropAndWritePng(await page.screenshot({ type: 'png' }), path.join(PUBLIC_MEDIA_DIR, 'plate-lens-similarity.png'), {
+            cropBox: lensCrop,
+            outWidth: 960,
+            outHeight: 540,
+            tmpDir,
+          });
+        } finally {
+          await ctx.close();
+        }
+      }
+
+      // 13f. plate-golden-arcs.png (1120x630): acme-qa-gate selected -> golden arcs + Drill Breadcrumb + Right Live Rail
+      {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: DPR });
+        const page = await ctx.newPage();
+        try {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+          await page.locator('[data-testid="river-collapse-btn"]').click();
+          await page.locator('[data-testid="repo-card-acme-qa-gate"]').click();
+          await page.waitForSelector('[data-testid="drill-breadcrumb"]', { state: 'visible', timeout: 5000 });
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(950);
+
+          const tbH = await page.locator('[data-testid="top-strip"]').evaluate((el) => Math.round(el.getBoundingClientRect().height));
+          // Exact 16:9 crop of the 3D Golden Arcs stage + Right Live Rail below the TopBar (zero duplicate River)
+          cropAndWritePng(await page.screenshot({ type: 'png' }), path.join(PUBLIC_MEDIA_DIR, 'plate-golden-arcs.png'), {
+            cropBox: { x: 0, y: tbH * DPR, w: 1440 * DPR, h: 810 * DPR },
+            outWidth: 1120,
+            outHeight: 630,
+            tmpDir,
+          });
+        } finally {
+          await ctx.close();
+        }
+      }
+
+      // 13g. plate-fleet-river.png (1120x460): Pulse + Crew + Zones/R&D overlaid + Spotlight: acme-qa-gate + D01..D14 + 22px Source Strip + live 3D relief above
+      {
+        const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: DPR });
+        const page = await ctx.newPage();
+        try {
+          await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
+          await waitForCockpitSettled(page);
+          await page.locator('[data-testid="repo-card-acme-qa-gate"]').click();
+          await page.waitForSelector('[data-testid="pulse-spotlight-pill"]', { state: 'visible', timeout: 5000 });
+          await page.locator('[data-testid="rail-collapse-btn"]').click();
+          await page.locator('[data-testid="river-lens-crew"]').click();
+          await page.locator('[data-testid="river-lens-zones"]').click();
+          await page.locator('[data-testid="detent-tall"]').click();
+          await page.mouse.move(2, 2);
+          await page.waitForTimeout(900);
+
+          // Crop lower 592px of 1440x900 (exact 1120:460 aspect) = crisp wide Tall Fleet River + live 3D relief crown!
+          const cropH = 592;
+          cropAndWritePng(await page.screenshot({ type: 'png' }), path.join(PUBLIC_MEDIA_DIR, 'plate-fleet-river.png'), {
+            cropBox: { x: 0, y: (900 - cropH) * DPR, w: 1440 * DPR, h: cropH * DPR },
+            outWidth: 1120,
+            outHeight: 460,
+            tmpDir,
+          });
+        } finally {
+          await ctx.close();
+        }
+      }
     }
 
     // Optional full-window verification screenshots for Phase 2 inspection

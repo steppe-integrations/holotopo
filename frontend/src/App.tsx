@@ -14,7 +14,7 @@ import type { AppView } from './types';
 
 export type { AppView };
 
-const SITE_THEME_KEY = 'holotopo-site-theme-v1';
+const SITE_THEME_KEY = 'holotopo-site-theme-v2';
 
 const ROUTE_ALIASES: Record<string, AppView> = {
   landing: 'landing',
@@ -100,7 +100,7 @@ function readInitialSiteTheme(): 'light' | 'dark' {
   } catch {
     // Ignore restricted storage
   }
-  return 'light';
+  return 'dark';
 }
 
 export function App() {
