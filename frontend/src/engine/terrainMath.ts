@@ -491,16 +491,15 @@ export interface CameraTarget {
   dist: number;
 }
 
-// Architectural 3/4 widescreen framing tuned for both docked 2-column cockpit stages
-// (Bottom River + Right Radar open) and full-width collapsed views across 1280x720..2560x1440,
-// giving tall summit peaks generous top breathing room and symmetric left/right margins.
+// Architectural 3/4 widescreen framing tuned for serene oceanic bathymetric relief across
+// both docked 2-column stages (Fleet River + Right Radar open) and full-width collapsed views.
 export const DEFAULT_CAMERA: CameraTarget = {
   tx: 0.14,
-  ty: 0.26,
-  tz: 0.16,
+  ty: 0.08,
+  tz: 0.2,
   yaw: 0.055,
-  pitch: 0.6,
-  dist: 10.55,
+  pitch: 0.59,
+  dist: 10.25,
 };
 
 export const CAMERA_FOV_RAD = (37 * Math.PI) / 180;
@@ -797,12 +796,15 @@ export function solveNameplateLayout(
         obstacleOverlap += rectOverlapArea(cand, hardObstacles[j], obsPad);
       }
 
-      let plinthOverlap = 0;
+      let ownPlinthOverlap = 0;
+      let otherPlinthOverlap = 0;
       for (let j = 0; j < ordered.length; j++) {
-        if (j === i) continue;
         const pr = ordered[j].plinthRect;
-        if (pr) {
-          plinthOverlap += rectOverlapArea(cand, pr, 0);
+        if (!pr) continue;
+        if (j === i) {
+          ownPlinthOverlap += rectOverlapArea(cand, pr, 2);
+        } else {
+          otherPlinthOverlap += rectOverlapArea(cand, pr, 0);
         }
       }
 
@@ -811,7 +813,8 @@ export function solveNameplateLayout(
         labelOverlap * 1200 +
         obstacleOverlap * 1800 +
         edgeOut * 1500 +
-        plinthOverlap * 90 +
+        ownPlinthOverlap * 280 +
+        otherPlinthOverlap * 70 +
         dist * 0.5;
 
       if (cost < bestCost) {

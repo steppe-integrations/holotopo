@@ -11,15 +11,15 @@ html[data-surface='cockpit'] #root {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background: #04070d;
+  background: #05080d;
 }
 
 .cockpit-shell,
 .cockpit-shell[data-theme='graphite'] {
-  --bg-0: #04070d;
-  --bg-1: #080d15;
-  --bg-2: #0d1420;
-  --bg-3: #131d2d;
+  --bg-0: #05080d;
+  --bg-1: #090e16;
+  --bg-2: #0e1521;
+  --bg-3: #141e2e;
   --line-0: #172233;
   --line-1: #23334b;
   --line-2: #334a6b;
@@ -43,157 +43,96 @@ html[data-surface='cockpit'] #root {
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* =========================================================================
-     v2.7 OBSIDIAN AVIONICS GLASS & THREE-FAMILY AFFORDANCE TOKENS (Graphite)
+     v3.1 PURE OBSIDIAN INSTRUMENT TOKENS
      ========================================================================= */
-  --glass-bg: rgba(6, 11, 19, 0.86);
-  --glass-bg-dense: rgba(6, 11, 19, 0.92);
+  --glass-bg: rgba(5, 9, 16, 0.88);
+  --glass-bg-dense: rgba(6, 11, 19, 0.94);
   --glass-border: rgba(35, 51, 75, 0.86);
-  --glass-shadow: 0 6px 20px rgba(0, 0, 0, 0.42);
+  --glass-shadow: 0 6px 18px rgba(0, 0, 0, 0.44);
 
-  /* Family A: Clickable Actions, Lenses & Menus (thin-bezel translucent glass, pointer) */
-  --fam-a-bg: rgba(11, 18, 30, 0.62);
-  --fam-a-bg-hover: rgba(19, 31, 49, 0.88);
+  --fam-a-bg: rgba(14, 21, 33, 0.72);
+  --fam-a-bg-hover: rgba(20, 30, 46, 0.92);
   --fam-a-bg-active: rgba(56, 163, 199, 0.14);
   --fam-a-border: rgba(35, 51, 75, 0.90);
-  --fam-a-border-hover: rgba(75, 168, 204, 0.62);
-  --fam-a-border-active: rgba(56, 163, 199, 0.56);
-  --fam-a-ink: #b8cae0;
-  --fam-a-ink-hover: #eef5ff;
-  --fam-a-ink-active: #eef5ff;
+  --fam-a-border-hover: rgba(51, 74, 107, 0.95);
+  --fam-a-border-active: rgba(56, 163, 199, 0.54);
+  --fam-a-ink: #9bb0cb;
+  --fam-a-ink-hover: #e7effa;
+  --fam-a-ink-active: #e7effa;
   --fam-a-shadow: none;
   --fam-a-shadow-hover: none;
   --fam-a-radius: 4px;
 
-  /* Family B: Read-Only Telemetry Readouts (flat, borderless, cursor: default + tooltip) */
   --fam-b-ink-label: #627793;
   --fam-b-ink-val: #e7effa;
-  --fam-b-tip-bg: rgba(6, 11, 19, 0.94);
+  --fam-b-tip-bg: rgba(6, 11, 19, 0.95);
   --fam-b-tip-border: rgba(56, 163, 199, 0.46);
   --fam-b-tip-ink: #e7effa;
-  --fam-b-tip-shadow: 0 6px 18px rgba(0, 0, 0, 0.46);
+  --fam-b-tip-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
 
-  /* Family C: Uniform Spatial / Window Controls (top-right anchored: ↗ ↙ × S M L ½ i) */
   --fam-c-bg: rgba(11, 18, 30, 0.64);
-  --fam-c-bg-hover: rgba(21, 35, 56, 0.92);
+  --fam-c-bg-hover: rgba(20, 30, 46, 0.92);
   --fam-c-bg-active: rgba(56, 163, 199, 0.16);
-  --fam-c-border: rgba(35, 51, 75, 0.90);
-  --fam-c-border-hover: rgba(56, 163, 199, 0.60);
+  --fam-c-border: rgba(35, 51, 75, 0.85);
+  --fam-c-border-hover: rgba(56, 163, 199, 0.56);
   --fam-c-ink: #9bb0cb;
-  --fam-c-ink-hover: #eef5ff;
+  --fam-c-ink-hover: #e7effa;
   --fam-c-radius: 3px;
   --fam-c-size: 22px;
 }
 
-.cockpit-shell[data-theme='light'] {
-  --bg-0: #eef2f7;
-  --bg-1: #ffffff;
-  --bg-2: #f4f7fb;
-  --bg-3: #e7edf5;
-  --line-0: #d5dfec;
-  --line-1: #bdc9db;
-  --line-2: #9aaec7;
-  --ink-0: #131c28;
-  --ink-1: #415269;
-  --ink-2: #647791;
-  --cyan: #1e7ea3;
-  --cyan-soft: rgba(30, 126, 163, 0.12);
-  --emerald: #1e8760;
-  --emerald-soft: rgba(30, 135, 96, 0.12);
-  --amber: #b37416;
-  --amber-soft: rgba(179, 116, 22, 0.13);
-  --violet: #624b9c;
-  --violet-soft: rgba(98, 75, 156, 0.12);
-  --teal: #2d8780;
-  --sapphire: #3662ab;
-  --sacred-red: #e5484d;
-  --sacred-red-soft: rgba(229, 72, 77, 0.12);
-
-  --glass-bg: rgba(255, 255, 255, 0.92);
-  --glass-bg-dense: rgba(255, 255, 255, 0.96);
-  --glass-border: rgba(184, 199, 220, 0.95);
-  --glass-shadow: 0 6px 18px rgba(15, 23, 42, 0.11);
-
-  --fam-a-bg: rgba(255, 255, 255, 0.88);
-  --fam-a-bg-hover: #edf3fa;
-  --fam-a-bg-active: rgba(30, 126, 163, 0.14);
-  --fam-a-border: #c2d0e2;
-  --fam-a-border-hover: #1e7ea3;
-  --fam-a-border-active: #1e7ea3;
-  --fam-a-ink: #27374d;
-  --fam-a-ink-hover: #0e1724;
-  --fam-a-ink-active: #0e1724;
-  --fam-a-shadow: none;
-  --fam-a-shadow-hover: none;
-  --fam-a-radius: 4px;
-
-  --fam-b-ink-label: #647791;
-  --fam-b-ink-val: #131c28;
-  --fam-b-tip-bg: #0f172a;
-  --fam-b-tip-border: #334155;
-  --fam-b-tip-ink: #f8fafc;
-  --fam-b-tip-shadow: 0 8px 20px rgba(15, 23, 42, 0.20);
-
-  --fam-c-bg: rgba(241, 245, 250, 0.92);
-  --fam-c-bg-hover: #e2ebf5;
-  --fam-c-bg-active: rgba(30, 126, 163, 0.16);
-  --fam-c-border: #c2d0e2;
-  --fam-c-border-hover: #1e7ea3;
-  --fam-c-ink: #475a73;
-  --fam-c-ink-hover: #0e1724;
-  --fam-c-radius: 3px;
-}
-
-/* 3 AM low-glare posture: calm obsidian-amber instrument chrome */
+/* 3 AM low-glare posture: calm obsidian-dimmed instrument chrome */
 .cockpit-shell[data-mode='3am'] {
-  --bg-0: #060504;
-  --bg-1: #0c0a08;
-  --bg-2: #14110e;
-  --bg-3: #1d1813;
-  --line-0: #262019;
-  --line-1: #382f24;
-  --line-2: #4d4031;
-  --ink-0: #d6c9b4;
-  --ink-1: #9e907a;
-  --ink-2: #756957;
-  --cyan: #b58d52;
-  --cyan-soft: rgba(181, 141, 82, 0.15);
-  --emerald: #6c997c;
-  --emerald-soft: rgba(108, 153, 124, 0.14);
-  --amber: #c78f42;
-  --amber-soft: rgba(199, 143, 66, 0.16);
-  --violet: #8c7b96;
-  --violet-soft: rgba(140, 123, 150, 0.15);
+  --bg-0: #04060a;
+  --bg-1: #070b11;
+  --bg-2: #0b1019;
+  --bg-3: #111824;
+  --line-0: #151f2e;
+  --line-1: #1f2e42;
+  --line-2: #2d425e;
+  --ink-0: #cbd8e8;
+  --ink-1: #7f94b0;
+  --ink-2: #556882;
+  --cyan: #2f8fb0;
+  --cyan-soft: rgba(47, 143, 176, 0.15);
+  --emerald: #2b8e6a;
+  --emerald-soft: rgba(43, 142, 106, 0.14);
+  --amber: #b8812d;
+  --amber-soft: rgba(184, 129, 45, 0.16);
+  --violet: #6d589e;
+  --violet-soft: rgba(109, 88, 158, 0.15);
+  --sacred-red: #c93e43;
 
-  --glass-bg: rgba(10, 8, 6, 0.88);
-  --glass-bg-dense: rgba(12, 10, 7, 0.94);
-  --glass-border: rgba(56, 47, 36, 0.88);
-  --glass-shadow: 0 6px 18px rgba(0, 0, 0, 0.46);
+  --glass-bg: rgba(5, 8, 13, 0.90);
+  --glass-bg-dense: rgba(6, 10, 16, 0.95);
+  --glass-border: rgba(31, 46, 66, 0.88);
+  --glass-shadow: 0 6px 18px rgba(0, 0, 0, 0.50);
 
-  --fam-a-bg: rgba(20, 17, 13, 0.72);
-  --fam-a-bg-hover: rgba(34, 28, 21, 0.92);
-  --fam-a-bg-active: rgba(181, 141, 82, 0.18);
-  --fam-a-border: rgba(58, 48, 36, 0.90);
-  --fam-a-border-hover: #b58d52;
-  --fam-a-border-active: #c78f42;
-  --fam-a-ink: #b9aa92;
-  --fam-a-ink-hover: #efe3cf;
-  --fam-a-ink-active: #efe3cf;
+  --fam-a-bg: rgba(11, 16, 25, 0.72);
+  --fam-a-bg-hover: rgba(17, 24, 36, 0.92);
+  --fam-a-bg-active: rgba(184, 129, 45, 0.18);
+  --fam-a-border: rgba(31, 46, 66, 0.90);
+  --fam-a-border-hover: #b8812d;
+  --fam-a-border-active: #b8812d;
+  --fam-a-ink: #8fa2bc;
+  --fam-a-ink-hover: #dbe6f4;
+  --fam-a-ink-active: #dbe6f4;
   --fam-a-shadow: none;
   --fam-a-shadow-hover: none;
 
-  --fam-b-ink-label: #7a6d59;
-  --fam-b-ink-val: #d6c9b4;
-  --fam-b-tip-bg: rgba(12, 10, 7, 0.96);
-  --fam-b-tip-border: rgba(199, 143, 66, 0.48);
-  --fam-b-tip-ink: #e5d8c3;
+  --fam-b-ink-label: #586a84;
+  --fam-b-ink-val: #cbd8e8;
+  --fam-b-tip-bg: rgba(7, 11, 17, 0.96);
+  --fam-b-tip-border: rgba(184, 129, 45, 0.48);
+  --fam-b-tip-ink: #cbd8e8;
 
-  --fam-c-bg: rgba(22, 18, 14, 0.76);
-  --fam-c-bg-hover: rgba(38, 31, 23, 0.94);
-  --fam-c-bg-active: rgba(181, 141, 82, 0.20);
-  --fam-c-border: rgba(66, 55, 42, 0.86);
-  --fam-c-border-hover: #c78f42;
-  --fam-c-ink: #9e907a;
-  --fam-c-ink-hover: #efe3cf;
+  --fam-c-bg: rgba(11, 16, 25, 0.76);
+  --fam-c-bg-hover: rgba(17, 24, 36, 0.94);
+  --fam-c-bg-active: rgba(184, 129, 45, 0.20);
+  --fam-c-border: rgba(31, 46, 66, 0.86);
+  --fam-c-border-hover: #b8812d;
+  --fam-c-ink: #7f94b0;
+  --fam-c-ink-hover: #dbe6f4;
 }
 
 .cockpit-shell,
@@ -6459,4 +6398,1061 @@ html[data-surface='cockpit'] #root {
 }
 .cockpit-shell .rail-otel-row.is-error {
   border-left: 2px solid var(--sacred-red);
+}
+
+/* =========================================================================
+   v3.1 PURE OBSIDIAN INSTRUMENT CRAFT — 44px HAIRLINE TOPBAR, FLUSH STAGE
+   PERIPHERY, DRILL BREADCRUMB, DOT-TOGGLE FLEET RIVER, D01..D14 AXIS,
+   22px SOURCE HEALTH STRIP & SYMMETRIC UNDERLINE-TAB RIGHT RAIL
+   ========================================================================= */
+
+.cockpit-shell {
+  --opt-px: clamp(11.5px, calc(10.4px + 0.08vw + 0.04vh), 13px);
+  --fs-md: max(11px, calc(var(--opt-px) * var(--user-scale)));
+  --fs-sm: max(11px, calc(var(--fs-md) * 0.92));
+  --fs-xs: max(10.5px, calc(var(--fs-md) * 0.84));
+  --topbar-fs: clamp(11px, min(var(--fs-md), calc((100vw - 120px) / 96)), 14.5px);
+  --ctrl-h: max(28px, calc(var(--topbar-fs) * 2.25));
+  font-size: var(--fs-md);
+}
+
+/* 44px Obsidian Hairline TopBar (JetBrains Mono instrument precision) */
+.cockpit-shell .topbar {
+  min-height: max(44px, calc(var(--ctrl-h) + 12px));
+  padding: 3px 10px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--line-0);
+  gap: 8px;
+}
+.cockpit-shell .topbar .brand-home-btn {
+  padding: 2px 4px;
+  gap: 6px;
+}
+.cockpit-shell .topbar .brand-title {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  font-size: calc(var(--topbar-fs) * 1.04);
+  color: var(--ink-0);
+}
+.cockpit-shell .topbar .brand-sep {
+  font-family: var(--font-mono);
+  font-size: var(--topbar-fs);
+  color: var(--line-2);
+}
+.cockpit-shell .topbar .brand-sub {
+  display: inline;
+  font-family: var(--font-mono);
+  font-size: max(10px, calc(var(--topbar-fs) * 0.82));
+  letter-spacing: 0.1em;
+  color: var(--cyan);
+  opacity: 0.86;
+  white-space: nowrap;
+}
+@media (max-width: 1580px) {
+  .cockpit-shell .topbar .brand-sep,
+  .cockpit-shell .topbar .brand-sub {
+    display: none;
+  }
+}
+
+.cockpit-shell .topbar .posture-pill {
+  font-family: var(--font-mono);
+  font-size: max(10px, calc(var(--topbar-fs) * 0.82));
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+@media (max-width: 1380px) {
+  .cockpit-shell .topbar .posture-pill {
+    display: none;
+  }
+}
+@media (max-width: 1640px) {
+  .cockpit-shell[data-text-scale='130'] .topbar .posture-pill {
+    display: none;
+  }
+}
+
+/* Center 1–6 Hairline Mono Lens Strip (transparent idle, subtle per-lens glow active) */
+.cockpit-shell .lens-rail {
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: transparent;
+}
+.cockpit-shell .topbar .drape-btn,
+.cockpit-shell .topbar .overlay-btn {
+  min-height: var(--ctrl-h);
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: transparent;
+  border: 1px solid var(--line-0);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--topbar-fs);
+  font-weight: 500;
+  gap: 4px;
+  box-shadow: none;
+}
+.cockpit-shell .topbar .drape-btn:hover,
+.cockpit-shell .topbar .overlay-btn:hover {
+  border-color: var(--line-2);
+  color: var(--ink-0);
+  background: rgba(20, 30, 46, 0.45);
+}
+.cockpit-shell .topbar .drape-btn kbd,
+.cockpit-shell .topbar .overlay-btn kbd {
+  font-family: var(--font-mono);
+  font-size: max(10px, calc(var(--topbar-fs) * 0.85));
+  padding: 0 4px;
+  border-radius: 2px;
+  background: var(--bg-2);
+  color: var(--ink-2);
+}
+
+/* Right Flat Tabular Telemetry + Crimson-Ink Alert Link (ZERO red filled button box!) */
+.cockpit-shell .topbar .telemetry-readout {
+  gap: 9px;
+  font-family: var(--font-mono);
+}
+.cockpit-shell .topbar .ui-fam-b {
+  padding: 1px 2px;
+  gap: 4px;
+}
+.cockpit-shell .topbar .ui-fam-b-label {
+  font-family: var(--font-mono);
+  font-size: max(10px, calc(var(--topbar-fs) * 0.78));
+  letter-spacing: 0.08em;
+  color: var(--ink-2);
+}
+.cockpit-shell .topbar .ui-fam-b-val {
+  font-family: var(--font-mono);
+  font-size: var(--topbar-fs);
+  font-weight: 600;
+}
+.cockpit-shell .t-alert-link {
+  appearance: none;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 5px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: var(--font-mono);
+  transition: border-color 110ms ease, background 110ms ease;
+}
+.cockpit-shell .t-alert-link:hover {
+  border-color: rgba(229, 72, 77, 0.45);
+  background: rgba(229, 72, 77, 0.09);
+}
+.cockpit-shell .t-alert-val {
+  color: var(--sacred-red);
+  font-weight: 700;
+  font-size: var(--topbar-fs);
+}
+
+/* Right Hairline Mode & Utility Controls (3 AM | 0 | Utility Icon) */
+.cockpit-shell .mode-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+.cockpit-shell .topbar-ctrl-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: var(--ctrl-h);
+  padding: 3px 7px;
+  border-radius: 4px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--topbar-fs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 110ms ease, color 110ms ease, background 110ms ease;
+}
+.cockpit-shell .topbar-ctrl-btn:hover:not(:disabled) {
+  border-color: var(--line-2);
+  color: var(--ink-0);
+  background: var(--bg-3);
+}
+.cockpit-shell .topbar-ctrl-btn.active {
+  background: rgba(217, 155, 56, 0.14);
+  border-color: rgba(217, 155, 56, 0.55);
+  color: var(--amber);
+}
+.cockpit-shell .topbar-ctrl-btn.is-cyan-ctrl {
+  background: rgba(56, 163, 199, 0.14);
+  border-color: rgba(56, 163, 199, 0.52);
+  color: var(--ink-0);
+}
+.cockpit-shell .topbar-cam-btn,
+.cockpit-shell .topbar-util-btn {
+  min-width: var(--ctrl-h);
+  padding: 3px 6px;
+}
+
+.cockpit-shell .utility-popover {
+  min-width: 214px;
+  width: 220px;
+  padding: 7px;
+  border-radius: 4px;
+  background: var(--glass-bg-dense);
+  border: 1px solid var(--line-1);
+  box-shadow: var(--glass-shadow);
+  gap: 4px;
+}
+.cockpit-shell .utility-scale-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 2px 2px 4px;
+}
+.cockpit-shell .utility-scale-btn {
+  min-height: 28px;
+  padding: 3px 6px;
+  border-radius: 3px;
+  border: 1px solid var(--line-1);
+  background: var(--bg-2);
+  color: var(--ink-1);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cockpit-shell .utility-scale-btn:hover {
+  border-color: var(--line-2);
+  color: var(--ink-0);
+}
+.cockpit-shell .utility-scale-btn.is-active {
+  background: rgba(56, 163, 199, 0.16);
+  border-color: rgba(56, 163, 199, 0.58);
+  color: var(--ink-0);
+}
+.cockpit-shell .utility-popover .ui-fam-a-menuitem {
+  min-height: 30px;
+  padding: 5px 8px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+/* Responsive TopBar fit across 1280..2560 x 100/115/130% (0px overflow guaranteed) */
+@media (max-width: 1500px) {
+  .cockpit-shell .topbar .t-wt-item {
+    display: none;
+  }
+}
+@media (max-width: 1420px) {
+  .cockpit-shell[data-text-scale='115'] .topbar .t-hlth-item,
+  .cockpit-shell[data-text-scale='130'] .topbar .t-hlth-item {
+    display: none;
+  }
+}
+@media (max-width: 1360px) {
+  .cockpit-shell .topbar {
+    padding-inline: 7px;
+    gap: 5px;
+  }
+  .cockpit-shell .topbar .drape-btn,
+  .cockpit-shell .topbar .overlay-btn {
+    padding: 3px 6px;
+  }
+  .cockpit-shell[data-text-scale='130'] .topbar .drape-btn kbd,
+  .cockpit-shell[data-text-scale='130'] .topbar .overlay-btn kbd,
+  .cockpit-shell[data-text-scale='115'] .topbar .drape-btn kbd,
+  .cockpit-shell[data-text-scale='115'] .topbar .overlay-btn kbd {
+    display: none;
+  }
+  .cockpit-shell[data-text-scale='130'] .topbar .t-dirty-item {
+    display: none;
+  }
+}
+
+/* Flush Borderless Top-Left Stage Periphery (ZERO dark glass wrapper box!) */
+.cockpit-shell .stage-overlay-tl {
+  top: 10px;
+  left: 14px;
+  z-index: 6;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  backdrop-filter: none;
+  gap: 8px;
+  pointer-events: none;
+  max-width: calc(100% - 28px);
+}
+.cockpit-shell .stage-overlay-tl .stage-label {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0.12em;
+  color: var(--ink-2);
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.cockpit-shell .stage-overlay-tl .filter-group {
+  pointer-events: auto;
+  background: rgba(9, 14, 22, 0.84);
+  border: 1px solid var(--line-1);
+  border-radius: 4px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.cockpit-shell .stage-overlay-tl .filter-pill {
+  min-height: max(20px, calc(var(--fs-xs) * 1.85));
+  padding: 1px 7px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+.cockpit-shell .stage-overlay-tl .filter-pill:hover {
+  color: var(--ink-0);
+  border-color: var(--line-2);
+}
+.cockpit-shell .stage-overlay-tl .filter-pill[data-filter='all'].active {
+  background: rgba(56, 163, 199, 0.14);
+  border-color: rgba(56, 163, 199, 0.50);
+  color: var(--cyan);
+}
+.cockpit-shell .stage-overlay-tl .filter-pill[data-filter='active'].active {
+  background: rgba(52, 168, 126, 0.14);
+  border-color: rgba(52, 168, 126, 0.50);
+  color: var(--emerald);
+}
+.cockpit-shell .stage-overlay-tl .filter-pill[data-filter='breached'].active {
+  background: rgba(217, 155, 56, 0.15);
+  border-color: rgba(217, 155, 56, 0.54);
+  color: var(--amber);
+}
+.cockpit-shell .stage-overlay-tl .filter-pill-delta.active {
+  background: rgba(56, 163, 199, 0.18);
+  border-color: rgba(56, 163, 199, 0.58);
+  color: #67d3ea;
+}
+.cockpit-shell .stage-overlay-tl .stage-meta {
+  background: rgba(5, 8, 13, 0.76);
+  border: 1px solid rgba(23, 34, 51, 0.72);
+  border-radius: 3px;
+  padding: 2px 7px;
+  font-size: var(--fs-xs);
+  color: var(--ink-1);
+}
+
+/* Drill Breadcrumb Row directly beneath .stage-overlay-tl */
+.cockpit-shell .drill-breadcrumb {
+  position: absolute;
+  top: 40px;
+  left: 14px;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  background: rgba(7, 12, 20, 0.92);
+  border: 1px solid rgba(56, 163, 199, 0.42);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  color: var(--ink-1);
+  pointer-events: auto;
+  user-select: none;
+}
+.cockpit-shell .crumb-btn {
+  background: transparent;
+  border: none;
+  padding: 0 2px;
+  color: var(--cyan);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cockpit-shell .crumb-btn:hover {
+  color: var(--ink-0);
+  text-decoration: underline;
+}
+.cockpit-shell .crumb-back-repo {
+  color: #e4b165;
+}
+.cockpit-shell .crumb-sep {
+  color: var(--ink-2);
+  opacity: 0.7;
+}
+.cockpit-shell .crumb-current {
+  color: var(--ink-0);
+  font-weight: 700;
+}
+.cockpit-shell .crumb-tag {
+  color: var(--amber);
+  font-size: max(10px, calc(var(--fs-xs) * 0.90));
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  padding: 0 5px;
+  border-radius: 2px;
+  background: rgba(217, 155, 56, 0.14);
+  border: 1px solid rgba(217, 155, 56, 0.42);
+}
+
+/* Rewind Banner clear at top-right of stage */
+.cockpit-shell .stage-timeshift-banner {
+  top: 10px;
+  right: 14px;
+  left: auto;
+  transform: none;
+  padding: 3px 8px;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+/* Quiet Top-Right Radar Reopen Tab */
+.cockpit-shell .stage-rail-reopen-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  background: rgba(9, 14, 22, 0.88);
+  border: 1px solid var(--line-1);
+  color: var(--ink-1);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.cockpit-shell .stage-rail-reopen-btn:hover {
+  border-color: var(--cyan);
+  color: var(--ink-0);
+}
+
+/* Whisper-Thin Bottom-Left Color Legend (adapts to Drape 1-4) */
+.cockpit-shell .stage-legend {
+  position: absolute;
+  bottom: 8px;
+  left: 12px;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 3px 8px;
+  border-radius: 3px;
+  background: rgba(4, 7, 13, 0.72);
+  border: 1px solid rgba(23, 34, 51, 0.65);
+  font-family: var(--font-mono);
+  font-size: max(10px, calc(var(--fs-xs) * 0.96));
+  color: var(--ink-2);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.cockpit-shell .dot-slate {
+  background: #64748b;
+}
+.cockpit-shell .dot-diamond {
+  width: 6.5px;
+  height: 6.5px;
+  border-radius: 1px;
+  transform: rotate(45deg);
+  display: inline-block;
+  background: var(--emerald);
+  box-shadow: 0 0 5px rgba(52, 168, 126, 0.65);
+}
+
+/* Bottom-Right Quiet Micro-Hint */
+.cockpit-shell .stage-hint-br {
+  bottom: 9px;
+  right: 12px;
+  font-size: max(10px, calc(var(--fs-xs) * 0.94));
+  color: rgba(98, 119, 147, 0.78);
+  opacity: 1;
+}
+@media (max-width: 1460px) {
+  .cockpit-shell .stage-hint-br {
+    display: none;
+  }
+}
+
+/* =========================================================================
+   WHISPER-QUIET DOT-TOGGLE FLEET RIVER, D01..D14 AXIS & 22px SOURCE STRIP
+   ========================================================================= */
+.cockpit-shell .cockpit-grid.has-rail {
+  grid-template-columns: minmax(0, 1fr) clamp(340px, 26vw, 400px);
+}
+.cockpit-shell .instrument-column[data-detent='compact'] {
+  --river-h: 82px;
+}
+.cockpit-shell .instrument-column[data-detent='std'] {
+  --river-h: clamp(185px, 14em, 224px);
+}
+.cockpit-shell .instrument-column[data-detent='tall'] {
+  --river-h: clamp(290px, 22em, 380px);
+}
+.cockpit-shell .instrument-column[data-detent='half'] {
+  --river-h: clamp(340px, 50vh, calc(100vh - 280px));
+}
+
+.cockpit-shell .river-header {
+  min-height: 30px;
+  padding: 2px 12px;
+  gap: 8px;
+}
+.cockpit-shell .river-header-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Hairline Dot-Toggle Fleet River Lenses (● Pulse · ● Crew · ● Zones / R&D · ● OTel) */
+.cockpit-shell .river-lens-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 22px;
+  padding: 1px 7px 1px 5px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 1.3;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
+}
+.cockpit-shell .river-lens-btn::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  background: var(--ink-2);
+  opacity: 0.42;
+  transition: opacity 120ms ease, box-shadow 120ms ease, background 120ms ease;
+}
+.cockpit-shell .river-lens-btn:hover {
+  color: var(--ink-0);
+  background: rgba(20, 30, 46, 0.56);
+  border-color: rgba(35, 51, 75, 0.72);
+}
+.cockpit-shell .river-lens-btn:hover::before {
+  opacity: 0.80;
+}
+.cockpit-shell .river-lens-btn.active::before {
+  opacity: 1;
+}
+
+.cockpit-shell .river-lens-btn[data-lens='pulse']::before {
+  background: var(--emerald);
+}
+.cockpit-shell .river-lens-btn[data-lens='pulse'].active {
+  color: #82e3be;
+  background: rgba(52, 168, 126, 0.15);
+  border-color: rgba(52, 168, 126, 0.46);
+  box-shadow: inset 0 -1px 0 rgba(52, 168, 126, 0.65);
+}
+.cockpit-shell .river-lens-btn[data-lens='pulse'].active::before {
+  background: #46d6a0;
+  box-shadow: 0 0 5px rgba(52, 168, 126, 0.85);
+}
+
+.cockpit-shell .river-lens-btn[data-lens='crew']::before {
+  background: var(--amber);
+}
+.cockpit-shell .river-lens-btn[data-lens='crew'].active {
+  color: #f4c87a;
+  background: rgba(217, 155, 56, 0.15);
+  border-color: rgba(217, 155, 56, 0.48);
+  box-shadow: inset 0 -1px 0 rgba(217, 155, 56, 0.65);
+}
+.cockpit-shell .river-lens-btn[data-lens='crew'].active::before {
+  background: #f0b144;
+  box-shadow: 0 0 5px rgba(217, 155, 56, 0.82);
+}
+
+.cockpit-shell .river-lens-btn[data-lens='zones']::before {
+  background: #a490cf;
+}
+.cockpit-shell .river-lens-btn[data-lens='zones'].active {
+  color: #c4b3ed;
+  background: rgba(129, 104, 184, 0.17);
+  border-color: rgba(164, 144, 207, 0.48);
+  box-shadow: inset 0 -1px 0 rgba(164, 144, 207, 0.68);
+}
+.cockpit-shell .river-lens-btn[data-lens='zones'].active::before {
+  background: #c2b0f0;
+  box-shadow: 0 0 5px rgba(164, 144, 207, 0.88);
+}
+
+.cockpit-shell .river-lens-btn[data-lens='otel']::before,
+.cockpit-shell .river-lens-btn.is-lens-otel::before {
+  background: var(--cyan);
+}
+.cockpit-shell .river-lens-btn[data-lens='otel'].active,
+.cockpit-shell .river-lens-btn.is-lens-otel.active {
+  color: #7bd6ee;
+  background: rgba(56, 163, 199, 0.15);
+  border-color: rgba(56, 163, 199, 0.48);
+  box-shadow: inset 0 -1px 0 rgba(56, 163, 199, 0.65);
+}
+.cockpit-shell .river-lens-btn[data-lens='otel'].active::before,
+.cockpit-shell .river-lens-btn.is-lens-otel.active::before {
+  background: #56c7e8;
+  box-shadow: 0 0 5px rgba(56, 163, 199, 0.85);
+}
+
+.cockpit-shell .river-play-btn {
+  padding: 1px 7px;
+  min-height: 22px;
+  border-radius: 3px;
+  border: 1px solid var(--line-0);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 110ms ease, color 110ms ease, background 110ms ease;
+}
+.cockpit-shell .river-play-btn:hover {
+  border-color: var(--cyan);
+  color: var(--ink-0);
+}
+.cockpit-shell .river-play-btn.is-playing {
+  border-color: rgba(217, 155, 56, 0.56);
+  background: rgba(217, 155, 56, 0.14);
+  color: var(--amber);
+}
+.cockpit-shell .river-sync-tag {
+  font-size: 9.5px;
+  color: var(--cyan);
+  letter-spacing: 0.06em;
+}
+
+/* Plain-Text Hairline Height Detents (Compact · Std · Tall · ½ · —) */
+.cockpit-shell .river-detent-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.cockpit-shell .river-detent-group .detent-btn {
+  min-height: 22px;
+  padding: 1px 7px;
+  border-radius: 3px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  cursor: pointer;
+}
+.cockpit-shell .river-detent-group .detent-btn:hover {
+  color: var(--ink-0);
+  border-color: var(--line-1);
+}
+.cockpit-shell .river-detent-group .detent-btn.active {
+  color: var(--cyan);
+  background: rgba(56, 163, 199, 0.12);
+  border-color: rgba(56, 163, 199, 0.44);
+  font-weight: 600;
+}
+.cockpit-shell .river-detent-group .river-collapse-btn {
+  padding: 1px 6px;
+}
+
+/* Integrated Clickable D01..D14 X-Axis Inside PulseWaveform */
+.cockpit-shell .pulse-axis-row.is-demo-axis {
+  display: flex;
+  align-items: stretch;
+  height: 22px;
+  padding: 0;
+  border-top: 1px solid var(--line-0);
+  background: var(--bg-0);
+  flex-shrink: 0;
+}
+.cockpit-shell .pulse-day-grid {
+  flex: 0 0 86%;
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  min-width: 0;
+}
+.cockpit-shell .pulse-day-tick {
+  appearance: none;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 22px;
+  padding: 0 2px;
+  border: none;
+  border-right: 1px solid rgba(23, 34, 51, 0.48);
+  background: transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color 100ms ease, background 100ms ease;
+}
+.cockpit-shell .pulse-day-tick:hover,
+.cockpit-shell .pulse-day-tick.is-hovered {
+  color: var(--ink-0);
+  background: rgba(56, 163, 199, 0.09);
+}
+.cockpit-shell .pulse-day-tick.is-active {
+  color: #67d3ea;
+  background: rgba(56, 163, 199, 0.14);
+  font-weight: 700;
+  box-shadow: inset 0 -2px 0 var(--cyan);
+}
+.cockpit-shell .pulse-day-fault-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--sacred-red);
+  box-shadow: 0 0 4px rgba(229, 72, 77, 0.8);
+  flex-shrink: 0;
+}
+.cockpit-shell .pulse-fc-axis {
+  flex: 0 0 14%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px;
+  border-left: 1px dashed rgba(56, 163, 199, 0.25);
+  font-size: 9.5px;
+  color: var(--ink-2);
+}
+
+/* Bottom 22px Live Source Health Strip */
+.cockpit-shell .source-health-strip {
+  height: 22px;
+  padding: 0 12px;
+  border-top: 1px solid var(--line-0);
+  background: var(--bg-0);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow: hidden;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--ink-2);
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.cockpit-shell .src-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.cockpit-shell .src-sep {
+  color: var(--line-2);
+  opacity: 0.7;
+}
+.cockpit-shell .src-dot {
+  font-size: 9px;
+  line-height: 1;
+  display: inline-block;
+  flex-shrink: 0;
+}
+.cockpit-shell .src-dot.src-ok {
+  color: var(--emerald);
+}
+.cockpit-shell .src-dot.src-stale {
+  color: var(--amber);
+}
+.cockpit-shell .src-dot.src-offline,
+.cockpit-shell .source-health-strip .src-offline {
+  color: var(--sacred-red);
+}
+
+/* =========================================================================
+   SYMMETRIC UNDERLINE-TAB RIGHT RAIL (Crew / Build-Up / Flow <-> Live / Code / Runs)
+   ========================================================================= */
+.cockpit-shell .rail-header {
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--line-0);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cockpit-shell .rail-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.cockpit-shell .rail-collapse-glyph {
+  min-width: 24px;
+  padding: 2px 6px;
+}
+
+.cockpit-shell .plot-meta-strip {
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line-0);
+  background: var(--bg-0);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.cockpit-shell .plot-branch-name {
+  color: var(--ink-0);
+  font-weight: 700;
+  font-size: var(--fs-xs);
+}
+
+.cockpit-shell .rail-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0 8px;
+  gap: 2px;
+  background: var(--bg-1);
+  border-bottom: 1px solid var(--line-0);
+  flex-shrink: 0;
+}
+.cockpit-shell .rail-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 6px 6px;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: color 120ms ease, border-color 120ms ease, background 120ms ease;
+}
+.cockpit-shell .rail-tab:hover {
+  color: var(--ink-0);
+  background: rgba(20, 30, 46, 0.45);
+}
+.cockpit-shell .rail-tab.active {
+  color: var(--cyan);
+  border-bottom-color: var(--cyan);
+}
+.cockpit-shell .tab-badge {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 4px;
+  min-width: 16px;
+  text-align: center;
+  border-radius: 2px;
+  background: var(--bg-2);
+  border: 1px solid var(--line-1);
+  color: var(--ink-1);
+}
+.cockpit-shell .rail-tab.active .tab-badge {
+  border-color: rgba(56, 163, 199, 0.45);
+  color: var(--cyan);
+}
+
+.cockpit-shell .rail-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cockpit-shell .rail-section {
+  background: var(--bg-2);
+  border: 1px solid var(--line-0);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cockpit-shell .rail-section.is-highlighted {
+  border-color: var(--cyan);
+}
+
+/* Dense Hairline Crew Watchlist & Active Peak Live Cards */
+.cockpit-shell .crew-watch-card,
+.cockpit-shell .repo-callout-row,
+.cockpit-shell .buildup-row,
+.cockpit-shell .audit-log-row {
+  width: 100%;
+  text-align: left;
+  background: var(--bg-0);
+  border: 1px solid var(--line-0);
+  border-radius: 3px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  cursor: pointer;
+  color: var(--ink-0);
+  transition: border-color 110ms ease, background 110ms ease;
+}
+.cockpit-shell .crew-watch-card:hover:not(:disabled),
+.cockpit-shell .repo-callout-row:hover,
+.cockpit-shell .buildup-row:hover,
+.cockpit-shell .audit-log-row:hover {
+  border-color: rgba(56, 163, 199, 0.56);
+  background: var(--bg-2);
+}
+.cockpit-shell .crew-watch-card:disabled {
+  cursor: default;
+  opacity: 0.78;
+}
+.cockpit-shell .crew-watch-card.is-breach,
+.cockpit-shell .repo-callout-row.is-breach,
+.cockpit-shell .buildup-row.is-breach {
+  border-left: 2px solid var(--sacred-red);
+}
+
+.cockpit-shell .crew-live-box {
+  background: var(--bg-0);
+  border: 1px solid var(--line-0);
+  border-radius: 3px;
+  padding: 7px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.cockpit-shell .crew-card-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  overflow: hidden;
+}
+.cockpit-shell .surface-chip {
+  font-size: 9.5px;
+  font-weight: 700;
+  padding: 0 5px;
+  border-radius: 2px;
+  border: 1px solid rgba(56, 163, 199, 0.35);
+  background: rgba(56, 163, 199, 0.10);
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+.cockpit-shell .crew-card-repo,
+.cockpit-shell .buildup-repo-name {
+  font-weight: 700;
+  font-size: var(--fs-sm);
+  color: var(--ink-0);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cockpit-shell .crew-card-agent {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cockpit-shell .crew-dual-bars {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 10px;
+}
+.cockpit-shell .crew-bar-half {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.cockpit-shell .crew-bar-ctx {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.cockpit-shell .crew-card-foot {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10px;
+  color: var(--ink-2);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cockpit-shell .crew-hop-hint {
+  color: #b5c6dc;
+}
+
+/* Clickable Golden-Arc Hop Chips (Flow Tab & Microscope Live Tab) */
+.cockpit-shell .flow-hop-wrap,
+.cockpit-shell .peer-hop-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.cockpit-shell .flow-hop-chip,
+.cockpit-shell .peer-hop-pill {
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(217, 155, 56, 0.44);
+  background: rgba(217, 155, 56, 0.09);
+  color: #edd18a;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 110ms ease, border-color 110ms ease, color 110ms ease;
+}
+.cockpit-shell .flow-hop-chip:hover,
+.cockpit-shell .peer-hop-pill:hover {
+  background: rgba(217, 155, 56, 0.22);
+  border-color: #f0b144;
+  color: #fff6dc;
+}
+
+.cockpit-shell .branch-mini-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 2px;
+}
+.cockpit-shell .branch-mini-row {
+  padding: 2px 4px;
+  border-radius: 2px;
+  background: var(--bg-0);
+}
+.cockpit-shell .commit-mini-row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 5px 7px;
+  border-radius: 3px;
+  background: var(--bg-0);
+  border: 1px solid var(--line-0);
+}
+.cockpit-shell .commit-mini-row.is-milestone {
+  border-left: 2px solid var(--emerald);
+}
+.cockpit-shell .rail-otel-row.is-static-row {
+  cursor: default;
 }

@@ -1,13 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { FormEvent } from 'react';
 import { getFactoryZone } from '../../engine/terrainMath';
 import type { PileKind } from '../../engine/terrainMath';
 import { getClusterPalette } from '../../engine/terrainShaders';
 import type {
   AppMode,
-  AppView,
   HudState,
   OtelSpan,
+  PlotTab,
   ProgressFeedState,
   QuarantineDiffExport,
   RadarTab,
@@ -15,7 +15,6 @@ import type {
   RuntimeMode,
   VerdictRecord,
 } from '../../types';
-import { InfoPopover } from './InfoPopover';
 
 interface MicroscopeRailProps {
   state: HudState | null;
@@ -27,20 +26,24 @@ interface MicroscopeRailProps {
   busyAction: string | null;
   sortedRepos: RepoTelemetry[];
   selectedRepo: RepoTelemetry | null;
+  prevRepoId: string | null;
   progressFeed: ProgressFeedState | null;
   railMode: 'radar' | 'microscope';
   radarTab: RadarTab;
+  plotTab: PlotTab;
   focusedPile: PileKind | null;
   focusedRuleId: string | null;
   repoVerdicts: VerdictRecord[];
   repoOtelSpans: OtelSpan[];
   quarantineDiff: QuarantineDiffExport | null;
   onSetRadarTab: (tab: RadarTab) => void;
+  onSetPlotTab: (tab: PlotTab) => void;
   onSelectRepo: (repoId: string, focusRuleId?: string) => void;
-  onShowRadar: () => void;
-  onToggleCloseUp?: () => void;
+  onHopToPeerRepo: (peerRepoId: string) => void;
+  onHoverRepo: (repoId: string | null) => void;
+  onHoverPeerRepo: (peerRepoId: string | null) => void;
+  onBackClick: () => void;
   onCollapseRail?: () => void;
-  onNavigate?: (view: AppView, query?: string) => void;
   onApplyFix: (repoId: string, action: string) => void;
   onQuarantineClone: (repoId: string) => void;
   onQuarantineFix: (repoId: string, action: string) => void;
@@ -71,7 +74,26 @@ const FIX_LABELS: Record<string, string> = {
 };
 
 const VERDICT_ACTIONS = ['archive', 'keep', 'promote', 'consolidate', 'deprecate', 'defer'];
-const OTLP_QUICKWIRE = 'OTEL_EXPORTER_OTLP_TRACES_ENDPOINT=http://127.0.0.1:8896/v1/traces';
+
+function roleTag(role: string): string {
+  const low = role.toLowerCase();
+  if (low.includes('qa') || low.includes('guard')) return 'qa';
+  if (low.includes('build') || low.includes('release')) return 'build';
+  if (low.includes('telemetry') || low.includes('otel') || low.includes('obs')) return 'otel';
+  if (low.includes('r&d') || low.includes('research') || low.includes('model')) return 'rnd';
+  if (low.includes('sdk') || low.includes('contract')) return 'sdk';
+  if (low.includes('product') || low.includes('store') || low.includes('front')) return 'prod';
+  if (low.includes('studio') || low.includes('creative') || low.includes('shader')) return 'studio';
+  if (low.includes('orch') || low.includes('ops') || low.includes('coord')) return 'ops';
+  return low.split(/\s+/)[0]?.slice(0, 6) || 'crew';
+}
+
+function formatAgeHours(h: number): string {
+  if (!Number.isFinite(h)) return 'n/a';
+  if (h < 1) return `${Math.max(1, Math.round(h * 60))}m ago`;
+  if (h < 24) return `${Math.round(h)}h ago`;
+  return `${Math.round(h / 24)}d ago`;
+}
 
 export function MicroscopeRail({
   state,
@@ -83,20 +105,24 @@ export function MicroscopeRail({
   busyAction,
   sortedRepos,
   selectedRepo,
+  prevRepoId,
   progressFeed,
   railMode,
   radarTab,
+  plotTab,
   focusedPile,
   focusedRuleId,
   repoVerdicts,
   repoOtelSpans,
   quarantineDiff,
   onSetRadarTab,
+  onSetPlotTab,
   onSelectRepo,
-  onShowRadar,
-  onToggleCloseUp,
+  onHopToPeerRepo,
+  onHoverRepo,
+  onHoverPeerRepo,
+  onBackClick,
   onCollapseRail,
-  onNavigate,
   onApplyFix,
   onQuarantineClone,
   onQuarantineFix,
@@ -112,7 +138,6 @@ export function MicroscopeRail({
   const [supersedesId, setSupersedesId] = useState<string>('');
   const [verdictRationale, setVerdictRationale] = useState<string>('');
   const [copiedCmds, setCopiedCmds] = useState<boolean>(false);
-  const [copiedOtlp, setCopiedOtlp] = useState<boolean>(false);
 
   const repoId = selectedRepo?.id ?? null;
 
@@ -130,10 +155,98 @@ export function MicroscopeRail({
   const failingGuardrails = selectedRepo?.guardrails.filter((g) => !g.passed) ?? [];
   const quarantineLocked = !online || is3am || isStaticDemo || busyAction !== null;
 
-  const otel = state?.otel ?? null;
-  const ontologyCoverage = state?.ontologyCoverage ?? [];
-  const laps = state?.laps ?? [];
-  const snapshots = state?.snapshots ?? [];
+  const repoById = useMemo(() => {
+    const map = new Map<string, RepoTelemetry>();
+    for (const r of sortedRepos) map.set(r.id, r);
+    return map;
+  }, [sortedRepos]);
+
+  // Build-Up ranked repos (sorted by active faults, dirty files, worktrees, stale branches, unpushed)
+  const buildupRepos = useMemo(() => {
+    const score = (r: RepoTelemetry) =>
+      r.activeFaults.length * 40 +
+      (r.hasCriticalBreach ? 25 : 0) +
+      r.dirtyFiles * 4 +
+      r.worktreeCount * 10 +
+      r.staleBranchCount * 6 +
+      r.unpushedCommits * 2 +
+      Math.max(0, r.branchCount - 1);
+    return [...sortedRepos].sort((a, b) => score(b) - score(a) || a.id.localeCompare(b.id));
+  }, [sortedRepos]);
+
+  // Live unique repoA -> repoB hop pairs from OTel, trace hops, and lineage links
+  const flowHops = useMemo(() => {
+    if (!state) return [] as Array<{ from: string; to: string; kind: 'otel' | 'trace' | 'lineage' }>;
+    const seen = new Set<string>();
+    const out: Array<{ from: string; to: string; kind: 'otel' | 'trace' | 'lineage' }> = [];
+    const pushPair = (from: string | null, to: string | null, kind: 'otel' | 'trace' | 'lineage') => {
+      if (!from || !to || from === to) return;
+      if (!repoById.has(from) || !repoById.has(to)) return;
+      const key = `${from}->${to}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push({ from, to, kind });
+    };
+
+    const otelHops = state.otel?.otelTraceHops ?? [];
+    for (let i = 1; i < otelHops.length; i++) {
+      pushPair(otelHops[i - 1].repoId, otelHops[i].repoId, 'otel');
+    }
+    const gitHops = state.traceHops ?? [];
+    for (let i = 1; i < gitHops.length; i++) {
+      pushPair(gitHops[i - 1].repoId, gitHops[i].repoId, 'trace');
+    }
+    for (const ln of state.lineageLinks ?? []) {
+      pushPair(ln.source, ln.target, 'lineage');
+    }
+    return out.slice(0, 18);
+  }, [state, repoById]);
+
+  // Connected peers for the currently selected peak (for golden-arc hop pills in Microscope Live tab)
+  const selectedPeerIds = useMemo(() => {
+    if (!selectedRepo || !state) return [] as string[];
+    const seen = new Set<string>();
+    const add = (id: string | null | undefined) => {
+      if (!id || id === selectedRepo.id || !repoById.has(id) || seen.has(id)) return;
+      seen.add(id);
+    };
+    for (const hop of flowHops) {
+      if (hop.from === selectedRepo.id) add(hop.to);
+      else if (hop.to === selectedRepo.id) add(hop.from);
+    }
+    for (const sim of selectedRepo.similarRepos) {
+      if (sim.score >= 0.4) add(sim.repoId);
+    }
+    for (const cf of selectedRepo.assessment.copyForkOf) {
+      add(cf.repoId);
+    }
+    return Array.from(seen).slice(0, 6);
+  }, [selectedRepo, state, flowHops, repoById]);
+
+  // Resource cluster distribution for Flow tab
+  const clusterCounts = useMemo(() => {
+    const counts = new Map<string, { label: string; count: number; isOnto: boolean }>();
+    for (const r of sortedRepos) {
+      const pal = getClusterPalette(r.resourceCluster, r.governanceSide === 'ontology');
+      const cur = counts.get(pal.label);
+      if (cur) cur.count += 1;
+      else counts.set(pal.label, { label: pal.label, count: 1, isOnto: r.governanceSide === 'ontology' });
+    }
+    return Array.from(counts.values()).sort((a, b) => b.count - a.count);
+  }, [sortedRepos]);
+
+  const crewAgents = progressFeed?.connected ? progressFeed.agents : [];
+  const alertRepos = useMemo(
+    () =>
+      sortedRepos.filter(
+        (r) =>
+          r.activeFaults.length > 0 ||
+          r.hasCriticalBreach ||
+          r.otel.errorCount > 0 ||
+          r.dirtyFiles >= 4
+      ),
+    [sortedRepos]
+  );
 
   const handleVerdictSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -155,9 +268,9 @@ export function MicroscopeRail({
   const renderFaultDrill = () => {
     if (!selectedRepo) return null;
     return (
-      <section className="rail-card" aria-label="Fault Drill Controls">
+      <section className="rail-section" aria-label="Fault Drill Controls">
         <div className="section-head">
-          <h3 className="section-title">Fault Drill · Lease Fencing</h3>
+          <h3 className="section-title">FAULT DRILL · LEASE FENCING</h3>
           {activeFault ? (
             <span className="pill pill-breach">ACTIVE FAULT</span>
           ) : (
@@ -171,9 +284,9 @@ export function MicroscopeRail({
               <strong className="mono" style={{ color: 'var(--sacred-red)' }}>
                 {activeFault.faultType}
               </strong>
-              <span className="muted mono small">#{String(activeFault.id)}</span>
+              <span className="muted mono txt-xs">#{String(activeFault.id)}</span>
             </div>
-            <div className="small">
+            <div className="txt-xs muted">
               Lease takeover requires explicit <span className="mono">worker_stopped=true</span> and
               dated rationale.
             </div>
@@ -220,7 +333,7 @@ export function MicroscopeRail({
           </div>
         ) : (
           <div className="form-stack">
-            <div className="muted small">
+            <div className="muted txt-xs">
               Inject a bounded <span className="mono">stale_lease</span> fault on{' '}
               <span className="mono">{selectedRepo.id}</span> to test Sacred Red &amp; fencing.
             </div>
@@ -247,18 +360,15 @@ export function MicroscopeRail({
     if (isStaticDemo) {
       return (
         <section
-          className="rail-card"
+          className="rail-section"
           data-testid="quarantine-workbench"
           aria-label="Tier-B Quarantine Workbench"
         >
           <div className="section-head">
-            <h3 className="section-title">Tier-B Quarantine Workbench</h3>
-            <div className="chip-row">
-              <InfoPopover topicId="safety" align="right" onOpenFieldGuide={onNavigate} />
-              <span className="pill pill-cyan">STATIC REPLAY</span>
-            </div>
+            <h3 className="section-title">TIER-B QUARANTINE WORKBENCH</h3>
+            <span className="pill pill-cyan">STATIC REPLAY</span>
           </div>
-          <div className="muted small">
+          <div className="muted txt-xs">
             In Live Local Mode, <span className="mono">{selectedRepo.id}</span> stays Tier-A
             read-only while Quarantine clones into{' '}
             <span className="mono">sandbox/quarantine/{selectedRepo.id}</span> (
@@ -282,12 +392,12 @@ export function MicroscopeRail({
 
     return (
       <section
-        className="rail-card"
+        className="rail-section"
         data-testid="quarantine-workbench"
         aria-label="Tier-B Quarantine Workbench"
       >
         <div className="section-head">
-          <h3 className="section-title">Tier-B Quarantine Workbench</h3>
+          <h3 className="section-title">TIER-B QUARANTINE WORKBENCH</h3>
           {q.cloned ? (
             <span className="pill pill-cyan">CLONE ACTIVE</span>
           ) : readOnlyExternal ? (
@@ -301,7 +411,7 @@ export function MicroscopeRail({
 
         {!q.cloned ? (
           <>
-            <div className="muted small">
+            <div className="muted txt-xs">
               Clone <span className="mono">{selectedRepo.id}</span> into{' '}
               <span className="mono">sandbox/quarantine/</span> via{' '}
               <span className="mono">--no-hardlinks</span> to test fixes without touching the source
@@ -321,7 +431,7 @@ export function MicroscopeRail({
           </>
         ) : (
           <>
-            <div className="row-between small">
+            <div className="row-between txt-xs">
               <span className="mono muted">
                 {q.pathLabel ?? `sandbox/quarantine/${selectedRepo.id}`}
               </span>
@@ -378,7 +488,7 @@ export function MicroscopeRail({
             {diffForRepo && (
               <div className="form-stack" data-testid="quarantine-diff-output">
                 <div className="row-between">
-                  <span className="section-title">Tier-C Patch &amp; Apply Recipe</span>
+                  <span className="section-title">TIER-C PATCH &amp; APPLY RECIPE</span>
                   {diffForRepo.recipeCommands.length > 0 && (
                     <button
                       type="button"
@@ -388,7 +498,7 @@ export function MicroscopeRail({
                         setCopiedCmds(true);
                       }}
                     >
-                      {copiedCmds ? 'Copied — paste into terminal' : 'Copy Commands'}
+                      {copiedCmds ? 'Copied!' : 'Copy Commands'}
                     </button>
                   )}
                 </div>
@@ -409,504 +519,328 @@ export function MicroscopeRail({
     );
   };
 
-  const renderAssessmentCard = () => {
-    if (!selectedRepo) return null;
-    const asmt = selectedRepo.assessment;
-    const hasContent =
-      asmt.contracts.length > 0 ||
-      asmt.registry !== null ||
-      asmt.appRegistry !== null ||
-      asmt.reviewReportCount > 0 ||
-      asmt.governanceDocs.length > 0 ||
-      asmt.copyForkOf.length > 0;
-    if (!hasContent) return null;
+  /* =========================================================================
+     OVERVIEW RADAR TABS: Crew | Build-Up | Flow
+     ========================================================================= */
+  const renderRadarCrewTab = () => {
+    const activeAlerts = sortedRepos.filter(
+      (r) => r.activeFaults.length > 0 || r.hasCriticalBreach || r.otel.errorCount > 0
+    ).length;
 
     return (
-      <section
-        className="rail-card"
-        data-testid="assessment-card"
-        aria-label="Architectural Assessment"
-      >
-        <div className="section-head">
-          <h3 className="section-title">Architectural Assessment</h3>
-          <div className="chip-row">
-            {asmt.contractCount > 0 && (
-              <span className="pill pill-cyan">{asmt.contractCount} contracts</span>
-            )}
-            {asmt.reviewReportCount > 0 && (
-              <span className="pill">{asmt.reviewReportCount} reviews</span>
-            )}
-          </div>
+      <div className="rail-stack" data-testid="pilot-watchlist">
+        <div className="radar-watchlist-head">
+          <span className="section-title">CREW WATCHLIST ({crewAgents.length})</span>
+          {activeAlerts > 0 ? (
+            <span className="pill pill-breach">{activeAlerts} ALERT</span>
+          ) : (
+            <span className="pill pill-ok">NOMINAL</span>
+          )}
         </div>
 
-        {asmt.copyForkOf.length > 0 && (
-          <div className="form-stack">
-            <span className="muted small">Detected Copy-Fork Siblings:</span>
-            <div className="chip-row">
-              {asmt.copyForkOf.map((cf) => (
-                <button
-                  key={cf.repoId}
-                  type="button"
-                  className="ctrl-btn is-warn"
-                  onClick={() => onSelectRepo(cf.repoId)}
-                >
-                  Copy-fork of {cf.repoId} ({Math.round(cf.score * 100)}%)
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
+        {/* Live Crew Agent Cards */}
+        {crewAgents.map((ag) => {
+          const repo = ag.repoId ? repoById.get(ag.repoId) ?? null : null;
+          const wearPct = repo ? Math.max(0, Math.min(100, Math.round(repo.driftScore))) : 18;
+          const isFault = Boolean(
+            repo && (repo.activeFaults.length > 0 || repo.hasCriticalBreach || repo.otel.errorCount > 0)
+          );
+          const isWeary = !isFault && wearPct >= 60;
+          const wearTone = isFault ? 'is-sacred' : isWeary ? 'is-amber' : 'is-cyan';
+          const statusLabel = isFault
+            ? repo?.activeFaults.length
+              ? 'FAULT'
+              : 'BREACH'
+            : ag.status === 'active'
+            ? isWeary
+              ? 'CHURNING'
+              : 'ACTIVE'
+            : ag.status === 'recent'
+            ? 'RECENT'
+            : 'IDLE';
+          const statusCls = isFault
+            ? 'pill-breach'
+            : statusLabel === 'CHURNING'
+            ? 'pill-warn'
+            : statusLabel === 'ACTIVE'
+            ? 'pill-ok'
+            : 'pill-cyan';
 
-        {asmt.contracts.length > 0 && (
-          <div className="form-stack">
-            <span className="muted small">Active Contracts:</span>
-            {asmt.contracts.slice(0, 4).map((c, idx) => (
-              <div key={`${c.taskId}-${idx}`} className="evidence-card">
-                <div className="row-between">
-                  <strong className="mono txt-sm">{c.taskId}</strong>
-                  <span className="pill pill-cyan">{c.priority}</span>
+          const relatedPeers = repo
+            ? flowHops
+                .filter((h) => h.from === repo.id || h.to === repo.id)
+                .map((h) => (h.from === repo.id ? h.to : h.from))
+                .slice(0, 2)
+            : [];
+          const wsCount = ag.workstreamIds.length;
+
+          return (
+            <button
+              key={ag.id}
+              type="button"
+              data-testid={`pilot-row-${ag.name}`}
+              className={`crew-watch-card ${isFault ? 'is-breach' : ''}`}
+              disabled={!ag.repoId}
+              onMouseEnter={() => {
+                if (ag.repoId) onHoverRepo(ag.repoId);
+              }}
+              onMouseLeave={() => onHoverRepo(null)}
+              onClick={() => {
+                if (ag.repoId) onSelectRepo(ag.repoId);
+              }}
+            >
+              <div className="row-between">
+                <div className="crew-card-id">
+                  <span className="surface-chip mono">{roleTag(ag.role)}</span>
+                  <span className="mono crew-card-repo">{ag.repoId ?? ag.name}</span>
+                  <span className="muted txt-xs crew-card-agent">{ag.name}</span>
                 </div>
-                {c.taskName && <div className="small">{c.taskName}</div>}
-                <div className="row-between muted mono txt-xs">
-                  <span>owner: {c.owner}</span>
-                  <span>
-                    files: {c.existingAllowedFiles}/{c.allowedFilesCount}
-                  </span>
+                <div className="chip-row">
+                  <span className="muted mono txt-xs">{ag.lastSeenLabel}</span>
+                  <span className={`pill ${statusCls}`}>{statusLabel}</span>
                 </div>
               </div>
-            ))}
-          </div>
-        )}
 
-        {asmt.registry && (
-          <div className="evidence-card">
-            <div className="row-between">
-              <strong className="mono txt-sm">
-                registry.json (v{asmt.registry.schemaVersion})
-              </strong>
-              <span className="pill pill-ok">{asmt.registry.tools.length} tools</span>
-            </div>
-            <div className="muted small">
-              {asmt.registry.secretPolicy ? `secret_policy: ${asmt.registry.secretPolicy}` : ''}{' '}
-              {asmt.registry.dependenciesCount > 0
-                ? `· ${asmt.registry.dependenciesCount} deps`
-                : ''}
-            </div>
-            {asmt.registry.tools.length > 0 && (
-              <div className="chip-row">
-                {asmt.registry.tools.slice(0, 6).map((t) => (
-                  <span key={t.id} className="pill" title={`${t.type} ${t.endpoint}`}>
-                    {t.id} ({t.status})
-                  </span>
-                ))}
+              <div className="crew-dual-bars mono">
+                <div className="crew-bar-half">
+                  <span className="wear-lbl">WEAR</span>
+                  <div className="wear-track" aria-hidden="true">
+                    <div
+                      className={`wear-fill ${wearTone}`}
+                      style={{ width: `${Math.max(5, wearPct)}%` }}
+                    />
+                  </div>
+                  <span className={`wear-val ${wearTone}`}>{wearPct}%</span>
+                </div>
+                <div className="crew-bar-ctx">
+                  <span className="wear-lbl">CTX</span>
+                  <span className="muted">ctx n/a</span>
+                </div>
               </div>
-            )}
-          </div>
-        )}
 
-        {asmt.appRegistry && (
-          <div className="evidence-card">
-            <div className="row-between">
-              <strong className="mono txt-sm">
-                app-registry.json (v{asmt.appRegistry.version})
-              </strong>
-              <span className="pill pill-cyan">{asmt.appRegistry.apps.length} apps</span>
-            </div>
-            {asmt.appRegistry.apps.slice(0, 4).map((app) => (
-              <div key={app.id} className="small" style={{ marginTop: 2 }}>
-                <span className="mono" style={{ fontWeight: 700 }}>
-                  {app.name}
-                </span>{' '}
-                <span className="muted">
-                  · {app.capabilities.length} caps · {app.stateEvents.length} events
+              <div className="crew-card-foot mono">
+                <span>{ag.thread ? `#${ag.thread.replace(/^#/, '')}` : ag.role}</span>
+                {wsCount > 0 && <span>· {wsCount} ws</span>}
+                {relatedPeers.length > 0 && (
+                  <span className="crew-hop-hint">· hop ({relatedPeers.join(', ')})</span>
+                )}
+              </div>
+            </button>
+          );
+        })}
+
+        {/* High-Dirty / Faulted Repo Callouts */}
+        <div className="radar-watchlist-head" style={{ marginTop: 6 }}>
+          <span className="section-title">ALERT &amp; HOTSPOT REPOS ({alertRepos.length})</span>
+        </div>
+
+        {alertRepos.map((repo) => {
+          const isFault =
+            repo.activeFaults.length > 0 || repo.hasCriticalBreach || repo.otel.errorCount > 0;
+          const pal = getClusterPalette(repo.resourceCluster, repo.governanceSide === 'ontology');
+          return (
+            <button
+              key={repo.id}
+              type="button"
+              data-testid={`repo-card-${repo.id}`}
+              className={`repo-callout-row ${isFault ? 'is-breach' : ''}`}
+              onMouseEnter={() => onHoverRepo(repo.id)}
+              onMouseLeave={() => onHoverRepo(null)}
+              onClick={() => onSelectRepo(repo.id)}
+            >
+              <div className="row-between">
+                <div className="crew-card-id">
+                  <span className="surface-chip mono">repo</span>
+                  <span className="mono crew-card-repo">{repo.id}</span>
+                  <span className="pill">{pal.label}</span>
+                </div>
+                <span className={`pill ${isFault ? 'pill-breach' : 'pill-warn'}`}>
+                  {repo.activeFaults.length > 0
+                    ? 'FAULT'
+                    : repo.hasCriticalBreach
+                    ? 'BREACH'
+                    : `${repo.dirtyFiles}D`}
                 </span>
               </div>
+              <div className="crew-card-foot mono">
+                <span>
+                  {repo.dirtyFiles} dirty · {repo.branchCount} br · {repo.worktreeCount} wt
+                  {repo.unpushedCommits > 0 ? ` · ${repo.unpushedCommits} unpushed` : ''}
+                  {repo.otel.errorCount > 0 ? ` · ${repo.otel.errorCount} OTLP err` : ''}
+                </span>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderRadarBuildupTab = () => {
+    const hotspotCount = buildupRepos.filter(
+      (r) => r.dirtyFiles > 0 || r.worktreeCount > 0 || r.unpushedCommits > 0 || r.branchCount > 2
+    ).length;
+
+    return (
+      <div className="rail-stack" data-testid="radar-buildup-list">
+        <div className="radar-watchlist-head">
+          <span className="section-title">DIRTY &amp; WORKTREE HOTSPOTS</span>
+          <span className="pill pill-warn">{hotspotCount} repos</span>
+        </div>
+
+        {buildupRepos.map((repo) => {
+          const isFault =
+            repo.activeFaults.length > 0 || repo.hasCriticalBreach || repo.otel.errorCount > 0;
+          const pal = getClusterPalette(repo.resourceCluster, repo.governanceSide === 'ontology');
+          const zone = getFactoryZone(repo);
+
+          return (
+            <button
+              key={repo.id}
+              type="button"
+              data-testid={`repo-card-${repo.id}`}
+              className={`buildup-row ${isFault ? 'is-breach' : ''}`}
+              onMouseEnter={() => onHoverRepo(repo.id)}
+              onMouseLeave={() => onHoverRepo(null)}
+              onClick={() => onSelectRepo(repo.id)}
+            >
+              <div className="row-between">
+                <div className="crew-card-id">
+                  <span className="mono buildup-repo-name">{repo.id}</span>
+                  <span
+                    className={`pill ${
+                      repo.governanceSide === 'ontology' ? 'pill-cyan' : 'pill-violet'
+                    }`}
+                  >
+                    {pal.label || zone.shortLabel}
+                  </span>
+                </div>
+                <span className="muted mono txt-xs" aria-hidden="true">
+                  ›
+                </span>
+              </div>
+
+              <div className="chip-row mono">
+                {isFault && (
+                  <span className="pill pill-breach">
+                    {repo.activeFaults.length > 0
+                      ? 'FAULT'
+                      : repo.hasCriticalBreach
+                      ? 'BREACH'
+                      : `${repo.otel.errorCount} ERR`}
+                  </span>
+                )}
+                {repo.worktreeCount > 0 && (
+                  <span className="pill pill-cyan">{repo.worktreeCount} WT</span>
+                )}
+                {repo.branchCount > 1 && <span className="pill">{repo.branchCount} BR</span>}
+                {repo.dirtyFiles > 0 && (
+                  <span className="pill pill-warn">{repo.dirtyFiles} dirty</span>
+                )}
+                {repo.unpushedCommits > 0 && (
+                  <span className="pill">{repo.unpushedCommits} unpushed</span>
+                )}
+                {!isFault &&
+                  repo.worktreeCount === 0 &&
+                  repo.dirtyFiles === 0 &&
+                  repo.unpushedCommits === 0 && <span className="pill pill-ok">clean</span>}
+              </div>
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderRadarFlowTab = () => {
+    const recentSpans = state?.otel?.recentSpans ?? [];
+    const verdicts = state?.verdicts ?? [];
+    const copyForkCount = (state?.similarityLinks ?? []).filter((l) => l.score >= 0.72).length;
+
+    return (
+      <div className="rail-stack" data-testid="radar-flow-panel">
+        {/* Live Agent Hops & Topology */}
+        <section className="rail-section">
+          <div className="section-head">
+            <h3 className="section-title">LIVE AGENT HOPS &amp; TOPOLOGY</h3>
+            <span className="pill pill-warn">{flowHops.length} hops</span>
+          </div>
+
+          <div className="flow-hop-wrap">
+            {flowHops.map((h) => (
+              <button
+                key={`${h.from}->${h.to}`}
+                type="button"
+                data-testid={`flow-hop-${h.from}-${h.to}`}
+                className="flow-hop-chip mono"
+                onMouseEnter={() => {
+                  onHoverRepo(h.to);
+                  onHoverPeerRepo(h.to);
+                }}
+                onMouseLeave={() => {
+                  onHoverRepo(null);
+                  onHoverPeerRepo(null);
+                }}
+                onClick={() => onSelectRepo(h.to)}
+                title={`Jump to ${h.to} (linked from ${h.from})`}
+              >
+                {h.from} → {h.to}
+              </button>
             ))}
           </div>
-        )}
 
-        {asmt.governanceDocs.length > 0 && (
-          <div className="chip-row">
-            {asmt.governanceDocs.map((doc) => (
-              <span key={doc} className="pill">
-                {doc}
+          <div className="row-between txt-xs muted" style={{ marginTop: 4 }}>
+            <span>Edges</span>
+            <div className="chip-row mono">
+              <span className="pill pill-cyan">{state?.lineageLinks.length ?? 0} lineage</span>
+              <span className="pill pill-ok">{state?.similarityLinks.length ?? 0} sim</span>
+              {copyForkCount > 0 && <span className="pill pill-warn">{copyForkCount} fork</span>}
+            </div>
+          </div>
+        </section>
+
+        {/* Resource Clusters */}
+        <section className="rail-section">
+          <div className="section-head">
+            <h3 className="section-title">RESOURCE CLUSTERS</h3>
+            <span className="muted mono txt-xs">{sortedRepos.length} repos</span>
+          </div>
+          <div className="chip-row" style={{ flexWrap: 'wrap' }}>
+            {clusterCounts.map((c) => (
+              <span
+                key={c.label}
+                className={`pill mono ${c.isOnto ? 'pill-cyan' : 'pill-violet'}`}
+              >
+                {c.label} {c.count}
               </span>
             ))}
           </div>
-        )}
-      </section>
-    );
-  };
-
-  const renderRepoCrewCard = () => {
-    if (!selectedRepo) return null;
-    const crew = selectedRepo.crew;
-    if (!crew || (crew.agents.length === 0 && crew.workstreams.length === 0)) {
-      return null;
-    }
-
-    return (
-      <section
-        className={`rail-card ${focusedPile === 'crew' ? 'is-highlighted' : ''}`}
-        data-testid="repo-crew-card"
-        aria-label="Grounded Crew and Workstreams"
-      >
-        <div className="section-head">
-          <h3 className="section-title">Crew &amp; Workstreams</h3>
-          <div className="chip-row">
-            {crew.agents.length > 0 && (
-              <span className="pill pill-ok">{crew.agents.length} crew</span>
-            )}
-            {crew.blockedItems > 0 && (
-              <span className="pill pill-warn">{crew.blockedItems} blocked</span>
-            )}
-          </div>
-        </div>
-
-        {crew.agents.length > 0 && (
-          <div className="pilot-list">
-            {crew.agents.map((ag) => (
-              <div key={ag.id} className="pilot-row is-static">
-                <div className="pilot-row-main">
-                  <span className={`crew-dot is-${ag.status}`} />
-                  <strong className="mono txt-sm">{ag.name}</strong>
-                  <span className="muted small">{ag.role}</span>
-                  {ag.duplicateIdentity && (
-                    <span className="pill pill-warn" title="Duplicate case-collision identity">
-                      DUP
-                    </span>
-                  )}
-                </div>
-                <div className="pilot-row-meta mono">
-                  {ag.thread && <span>#{ag.thread.replace(/^#/, '')}</span>}
-                  <span>{ag.lastSeenLabel}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {crew.workstreams.length > 0 && (
-          <div className="form-stack">
-            {crew.workstreams.map((ws) => (
-              <div
-                key={ws.id}
-                className={`guardrail-row ${ws.isOrphanBlocked ? 'is-orphan-row' : ''}`}
-              >
-                <div className="row-between">
-                  <strong className="txt-sm">{ws.title}</strong>
-                  <div className="chip-row">
-                    {ws.isOrphanBlocked && (
-                      <span className="pill flow-orphan-chip">ORPHAN BLK</span>
-                    )}
-                    <span className="mono txt-sm fw-bold">
-                      {ws.done}/{ws.total} ({ws.pct}%)
-                    </span>
-                  </div>
-                </div>
-                {ws.blockedCount > 0 && (
-                  <div className="muted small">{ws.blockedCount} blocked item(s)</div>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
-    );
-  };
-
-  const renderOtelSpansCard = () => {
-    if (!selectedRepo) return null;
-    const ot = selectedRepo.otel;
-    const hasLiveSignals = ot.spanCount > 0 || repoOtelSpans.length > 0;
-
-    return (
-      <section className="rail-card" data-testid="repo-otel-card" aria-label="OpenTelemetry Spans">
-        <div className="section-head">
-          <h3 className="section-title">Live OTel Spans</h3>
-          <div className="chip-row">
-            {ot.errorCount > 0 && <span className="pill pill-breach">{ot.errorCount} ERR</span>}
-            {ot.spanCount > 0 && <span className="pill pill-cyan">{ot.spanCount} spans</span>}
-          </div>
-        </div>
-
-        {!hasLiveSignals ? (
-          <div className="muted small">
-            No OpenTelemetry spans pinned to <span className="mono">{selectedRepo.id}</span> yet.
-          </div>
-        ) : (
-          <div className="form-stack">
-            {repoOtelSpans.slice(0, 5).map((span) => {
-              const isErr = span.statusCode === 'ERROR';
-              return (
-                <div
-                  key={`${span.traceId}-${span.spanId}`}
-                  className={`guardrail-row ${isErr ? 'is-breach' : ''}`}
-                >
-                  <div className="row-between">
-                    <span className="mono txt-sm fw-semi">{span.operation}</span>
-                    <div className="chip-row">
-                      <span className="mono muted txt-xs">{Math.round(span.durationMs)}ms</span>
-                      <span
-                        className={`pill ${
-                          isErr ? 'pill-breach' : span.statusCode === 'OK' ? 'pill-ok' : ''
-                        }`}
-                      >
-                        {span.statusCode}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="muted mono txt-xs">
-                    trace {span.traceId.slice(0, 12)} · {span.source}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    );
-  };
-
-  const renderRadarCrewTab = () => {
-    if (!progressFeed || !progressFeed.connected) {
-      return (
-        <section className="rail-card" data-testid="progress-feed-degraded">
-          <div className="section-head">
-            <h3 className="section-title">Factory Crew</h3>
-            <span className="pill pill-warn">ctx ?</span>
-          </div>
-          <div className="muted small">
-            Wire <span className="mono">HOLOTOPO_PROGRESS_URL</span> in{' '}
-            <span className="mono">holotopo.local.json</span> to map live crew agents, workstreams,
-            orphan blockers, and scheduled shifts.
-          </div>
-        </section>
-      );
-    }
-
-    return (
-      <>
-        <section className="rail-card" data-testid="pilot-watchlist" aria-label="Crew Watchlist">
-          <div className="section-head">
-            <h3 className="section-title">CREW ROSTER ({progressFeed.agents.length})</h3>
-            <div className="chip-row">
-              <span className="pill pill-ok">{progressFeed.activeCount ?? 0} active</span>
-              {progressFeed.flow.identityCollisions.length > 0 && (
-                <span className="pill pill-warn">
-                  {progressFeed.flow.identityCollisions.length} DUP
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="pilot-list">
-            {progressFeed.agents.map((ag) => {
-              const canFly = Boolean(ag.repoId);
-              return (
-                <button
-                  key={ag.id}
-                  type="button"
-                  data-testid={`pilot-row-${ag.name}`}
-                  className={`pilot-row ${canFly ? 'is-clickable' : ''}`}
-                  disabled={!canFly}
-                  onClick={() => {
-                    if (ag.repoId) onSelectRepo(ag.repoId);
-                  }}
-                  title={
-                    canFly
-                      ? `Click to glide 3D camera to ${ag.repoId}`
-                      : `${ag.name} (${ag.role}) — unmapped thread`
-                  }
-                >
-                  <div className="pilot-row-main">
-                    <span className={`crew-dot is-${ag.status}`} />
-                    <span className="mono txt-sm fw-bold">{ag.name}</span>
-                    <span className="muted small pilot-role-clip">{ag.role}</span>
-                    {ag.duplicateIdentity && (
-                      <span
-                        className="pill pill-warn"
-                        data-testid="pilot-dup-badge"
-                        title="Duplicate case-collision identity"
-                      >
-                        DUP
-                      </span>
-                    )}
-                  </div>
-                  <div className="pilot-row-meta mono">
-                    {ag.thread && (
-                      <span className="pilot-thread">#{ag.thread.replace(/^#/, '')}</span>
-                    )}
-                    <span>{ag.lastSeenLabel}</span>
-                    {ag.repoId && <span className="pill pill-cyan">{ag.repoId}</span>}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
         </section>
 
-        {/* Compact Tripartite Flow & Workstreams Progress */}
-        {progressFeed.sections.length > 0 && (
-          <section
-            className="rail-card"
-            data-testid="radar-workstreams-card"
-            aria-label="Workstreams and Tripartite Flow"
-          >
-            <div className="section-head">
-              <h3 className="section-title">WORKSTREAMS ({progressFeed.pct ?? 0}%)</h3>
-              <div className="chip-row">
-                <span className="pill pill-ok">
-                  {progressFeed.done ?? 0}/{progressFeed.total ?? 0}
-                </span>
-                {progressFeed.flow.orphanBlockerCount > 0 && (
-                  <span className="pill flow-orphan-chip">
-                    {progressFeed.flow.orphanBlockerCount} ORPHAN
-                  </span>
-                )}
-              </div>
-            </div>
-
-            <div className="form-stack">
-              {progressFeed.sections.map((sec) => {
-                const pct = Math.max(0, Math.min(100, sec.pct));
-                return (
-                  <div
-                    key={sec.id}
-                    className={`rail-ws-row ${sec.isOrphanBlocked ? 'is-orphan' : ''}`}
-                  >
-                    <div className="row-between">
-                      <strong className="txt-sm">{sec.title}</strong>
-                      <div className="chip-row">
-                        {sec.isOrphanBlocked && (
-                          <span className="pill flow-orphan-chip">ORPHAN BLK</span>
-                        )}
-                        <span className="mono txt-xs fw-bold">
-                          {sec.done}/{sec.total} ({pct}%)
-                        </span>
-                      </div>
-                    </div>
-                    <div className="wear-track" aria-hidden="true">
-                      <div
-                        className={`wear-fill ${
-                          sec.isOrphanBlocked
-                            ? 'is-sacred'
-                            : sec.blockedCount > 0
-                            ? 'is-amber'
-                            : 'is-cyan'
-                        }`}
-                        style={{ width: `${Math.max(4, pct)}%` }}
-                      />
-                    </div>
-                    <div className="row-between txt-xs muted">
-                      <span>
-                        {sec.assignedAgents.length > 0
-                          ? sec.assignedAgents.join(', ')
-                          : 'Unassigned'}
-                      </span>
-                      {sec.repoId && (
-                        <button
-                          type="button"
-                          className="repo-chip"
-                          onClick={() => onSelectRepo(sec.repoId!)}
-                        >
-                          {sec.repoId}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
-
-        {/* Scheduled Shifts */}
-        {progressFeed.jobs.length > 0 && (
-          <section className="rail-card" aria-label="Scheduled Shifts">
-            <div className="section-head">
-              <h3 className="section-title">NEXT SHIFTS (24H)</h3>
-              {progressFeed.leader && (
-                <span className="pill pill-cyan">leader: {progressFeed.leader}</span>
-              )}
-            </div>
-            <div className="chip-row" style={{ flexWrap: 'wrap' }}>
-              {progressFeed.jobs.map((job) => (
-                <span
-                  key={job.name}
-                  className={`shift-pill ${
-                    job.inSeconds !== null && job.inSeconds < 0 ? 'is-overdue' : ''
-                  }`}
-                >
-                  <span className="mono fw-semi">{job.name}</span>
-                  <span className="shift-countdown">{job.countdownLabel}</span>
-                </span>
-              ))}
-            </div>
-          </section>
-        )}
-      </>
-    );
-  };
-
-  const renderRadarOtelTab = () => {
-    const spans = otel?.recentSpans ?? [];
-    const maxDur = Math.max(1, ...spans.map((s) => s.durationMs));
-    return (
-      <>
-        <section
-          className="rail-card"
-          data-testid="radar-otel-panel"
-          aria-label="Live OpenTelemetry Spans"
-        >
+        {/* Recent OTel & Guardrail Runs */}
+        <section className="rail-section" data-testid="radar-otel-panel">
           <div className="section-head">
-            <h3 className="section-title">LIVE OTLP SPANS</h3>
-            <div className="chip-row">
-              {otel && <span className="pill pill-cyan">{otel.totalSpans} spans</span>}
-              {otel && otel.errorSpans > 0 && (
-                <span className="pill pill-breach">{otel.errorSpans} ERR</span>
-              )}
-              {otel?.p95DurationMs != null && (
-                <span className="pill">p95 {Math.round(otel.p95DurationMs)}ms</span>
-              )}
-            </div>
+            <h3 className="section-title">RECENT OTEL &amp; GUARDRAIL RUNS</h3>
+            <span className="muted mono txt-xs">{recentSpans.length}</span>
           </div>
 
-          <div className="rail-quickwire">
-            <code className="mono txt-xs rail-quickwire-code" title={OTLP_QUICKWIRE}>
-              POST /v1/traces · OTLP/HTTP JSON
-            </code>
-            <button
-              type="button"
-              className="ui-fam-a rail-copy-btn"
-              onClick={() => {
-                void navigator.clipboard?.writeText(OTLP_QUICKWIRE);
-                setCopiedOtlp(true);
-                window.setTimeout(() => setCopiedOtlp(false), 2200);
-              }}
-            >
-              {copiedOtlp ? 'Copied!' : 'Copy Env'}
-            </button>
-          </div>
-
-          {spans.length === 0 ? (
-            <div className="muted small">
-              No OpenTelemetry spans ingested yet. Send OTLP/HTTP JSON to{' '}
-              <span className="mono">POST /v1/traces</span>.
-            </div>
+          {recentSpans.length === 0 ? (
+            <div className="muted txt-xs">No OTLP spans recorded yet.</div>
           ) : (
             <div className="form-stack">
-              {spans.slice(0, 14).map((span) => {
+              {recentSpans.slice(0, 10).map((span) => {
                 const isErr = span.statusCode === 'ERROR';
-                const barPct = Math.max(5, Math.min(100, (span.durationMs / maxDur) * 100));
-                const clickable = Boolean(span.repoId);
                 return (
                   <button
                     key={`${span.traceId}-${span.spanId}-${String(span.id)}`}
                     type="button"
                     data-testid="otel-span-row"
                     className={`rail-otel-row ${isErr ? 'is-error' : ''}`}
-                    disabled={!clickable}
+                    disabled={!span.repoId}
+                    onMouseEnter={() => {
+                      if (span.repoId) onHoverRepo(span.repoId);
+                    }}
+                    onMouseLeave={() => onHoverRepo(null)}
                     onClick={() => {
                       if (span.repoId) onSelectRepo(span.repoId);
                     }}
@@ -926,15 +860,9 @@ export function MicroscopeRail({
                         </span>
                       </div>
                     </div>
-                    <div className="mono txt-xs otel-op-clip" title={span.operation}>
+                    <div className="mono txt-xs otel-op-clip muted" title={span.operation}>
                       {span.parentSpanId ? '↳ ' : ''}
                       {span.operation}
-                    </div>
-                    <div className="otel-dur-track">
-                      <div
-                        className={`otel-dur-fill ${isErr ? 'is-error' : ''}`}
-                        style={{ width: `${barPct}%` }}
-                      />
                     </div>
                   </button>
                 );
@@ -943,170 +871,609 @@ export function MicroscopeRail({
           )}
         </section>
 
-        {/* Guardrail Ontology Coverage Summary */}
-        {ontologyCoverage.length > 0 && (
-          <section className="rail-card" aria-label="Guardrail Ontology Coverage">
-            <div className="section-head">
-              <h3 className="section-title">GUARDRAIL ONTOLOGY ({ontologyCoverage.length})</h3>
-            </div>
+        {/* Append-Only Verdict Audit Log */}
+        <section className="rail-section">
+          <div className="section-head">
+            <h3 className="section-title">AUDIT LOG (VERDICTS)</h3>
+            <span className="muted mono txt-xs">{verdicts.length}</span>
+          </div>
+
+          {verdicts.length === 0 ? (
+            <div className="muted txt-xs">No verdicts recorded yet.</div>
+          ) : (
             <div className="form-stack">
-              {ontologyCoverage.map((item) => {
-                const pct = Math.max(0, Math.min(100, item.coveragePct));
+              {verdicts.slice(-6).reverse().map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  className="audit-log-row"
+                  onMouseEnter={() => onHoverRepo(v.repoId)}
+                  onMouseLeave={() => onHoverRepo(null)}
+                  onClick={() => onSelectRepo(v.repoId)}
+                >
+                  <div className="row-between">
+                    <div className="chip-row">
+                      <span className="pill pill-cyan">{v.action}</span>
+                      <span className="mono txt-xs fw-bold">{v.repoId}</span>
+                    </div>
+                    <span className="muted mono txt-xs">#{v.id}</span>
+                  </div>
+                  <div className="muted txt-xs otel-op-clip">{v.rationale}</div>
+                </button>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  };
+
+  /* =========================================================================
+     ACTIVE PEAK MICROSCOPE TABS: Live | Code | Runs
+     ========================================================================= */
+  const renderPlotLiveTab = () => {
+    if (!selectedRepo) return null;
+    const crew = selectedRepo.crew;
+    const agentsHere = crew?.agents ?? [];
+
+    return (
+      <div className="rail-stack" data-testid="plot-live-panel">
+        {/* Live Crew On This Peak + Clickable -> peer-repo Hop Pills */}
+        <section className="rail-section" data-testid="repo-crew-card">
+          <div className="section-head">
+            <h3 className="section-title">LIVE CREW ON THIS PEAK</h3>
+            <span className="pill mono">{agentsHere.length}</span>
+          </div>
+
+          {agentsHere.length === 0 ? (
+            <div className="muted txt-xs">No active crew agents currently pinned to this peak.</div>
+          ) : (
+            <div className="form-stack">
+              {agentsHere.map((ag) => {
+                const wearPct = Math.max(0, Math.min(100, Math.round(selectedRepo.driftScore)));
+                const wearTone =
+                  selectedRepo.activeFaults.length > 0 || selectedRepo.hasCriticalBreach
+                    ? 'is-sacred'
+                    : wearPct >= 60
+                    ? 'is-amber'
+                    : 'is-cyan';
                 return (
-                  <div key={item.id} className="rail-ont-mini-row">
+                  <div key={ag.id} className="crew-live-box">
                     <div className="row-between">
-                      <strong className="txt-xs">{item.intuitivePractice}</strong>
-                      <span className="mono txt-xs fw-bold">{pct}%</span>
+                      <div className="crew-card-id">
+                        <span className="surface-chip mono">{roleTag(ag.role)}</span>
+                        <strong className="mono txt-xs">{ag.name}</strong>
+                        <span className={`pill ${ag.status === 'active' ? 'pill-ok' : 'pill-cyan'}`}>
+                          {ag.status.toUpperCase()}
+                        </span>
+                      </div>
+                      <span className="muted mono txt-xs">{ag.lastSeenLabel}</span>
                     </div>
-                    <div className="row-between txt-xs muted">
-                      <span className="pill pill-cyan">{item.ontologyAxis}</span>
-                      <span className="mono">
-                        {item.matchedRepoCount}/{item.totalRepos} repos
-                      </span>
-                    </div>
-                    <div className="wear-track" aria-hidden="true">
-                      <div
-                        className={`wear-fill ${pct >= 40 ? 'is-cyan' : 'is-violet'}`}
-                        style={{ width: `${Math.max(4, pct)}%` }}
-                      />
-                    </div>
-                    {item.matchedRepos.length > 0 && (
-                      <div className="chip-row">
-                        {item.matchedRepos.slice(0, 4).map((rid) => (
+
+                    {selectedPeerIds.length > 0 && (
+                      <div className="peer-hop-row">
+                        {selectedPeerIds.slice(0, 4).map((peerId) => (
                           <button
-                            key={rid}
+                            key={peerId}
                             type="button"
-                            className="repo-chip"
-                            onClick={() => onSelectRepo(rid, item.id)}
+                            data-testid={`peer-hop-${peerId}`}
+                            className="peer-hop-pill mono"
+                            onMouseEnter={() => {
+                              onHoverPeerRepo(peerId);
+                              onHoverRepo(peerId);
+                            }}
+                            onMouseLeave={() => {
+                              onHoverPeerRepo(null);
+                              onHoverRepo(null);
+                            }}
+                            onClick={() => onHopToPeerRepo(peerId)}
+                            title={`Jump to peer ${peerId} (pushes ${selectedRepo.id} onto back-stack)`}
                           >
-                            {rid}
+                            → {peerId}
                           </button>
                         ))}
                       </div>
                     )}
+
+                    <div className="crew-dual-bars mono">
+                      <div className="crew-bar-half">
+                        <span className="wear-lbl">WEAR</span>
+                        <div className="wear-track" aria-hidden="true">
+                          <div
+                            className={`wear-fill ${wearTone}`}
+                            style={{ width: `${Math.max(5, wearPct)}%` }}
+                          />
+                        </div>
+                        <span className={`wear-val ${wearTone}`}>{wearPct}%</span>
+                      </div>
+                      <div className="crew-bar-ctx">
+                        <span className="wear-lbl">CTX</span>
+                        <span className="muted">ctx n/a</span>
+                      </div>
+                    </div>
+
+                    <div className="muted txt-xs otel-op-clip">
+                      {ag.role}
+                      {ag.thread ? ` · #${ag.thread.replace(/^#/, '')}` : ''}
+                    </div>
                   </div>
                 );
               })}
             </div>
-          </section>
-        )}
+          )}
 
-        {/* Laps & Snapshots Summary */}
-        {(laps.length > 0 || snapshots.length > 0) && (
-          <section className="rail-card" aria-label="Laps and Snapshots Summary">
-            <div className="section-head">
-              <h3 className="section-title">LAPS &amp; SNAPSHOTS</h3>
-              {state && (
-                <span className="pill pill-cyan">
-                  Laps {state.portfolio.lapsPassed ?? 0}/{state.portfolio.lapsTotal ?? laps.length}
-                </span>
-              )}
+          {/* Connected Peers Strip (always reachable even when 0 crew pinned here) */}
+          {agentsHere.length === 0 && selectedPeerIds.length > 0 && (
+            <div className="form-stack" style={{ marginTop: 4 }}>
+              <span className="muted txt-xs mono">CONNECTED PEERS (GOLDEN ARCS):</span>
+              <div className="peer-hop-row">
+                {selectedPeerIds.map((peerId) => (
+                  <button
+                    key={peerId}
+                    type="button"
+                    data-testid={`peer-hop-${peerId}`}
+                    className="peer-hop-pill mono"
+                    onMouseEnter={() => {
+                      onHoverPeerRepo(peerId);
+                      onHoverRepo(peerId);
+                    }}
+                    onMouseLeave={() => {
+                      onHoverPeerRepo(null);
+                      onHoverRepo(null);
+                    }}
+                    onClick={() => onHopToPeerRepo(peerId)}
+                  >
+                    → {peerId}
+                  </button>
+                ))}
+              </div>
             </div>
+          )}
+        </section>
 
-            {laps.length > 0 && (
-              <div className="form-stack">
-                {laps.map((lap) => (
-                  <div key={lap.id} className="rail-lap-mini-row">
-                    <div className="row-between">
-                      <strong className="txt-xs">{lap.title}</strong>
-                      <span className={`pill ${lap.passed ? 'pill-ok' : 'pill-warn'}`}>
-                        {lap.passed ? 'PASS' : 'PENDING'}
-                      </span>
-                    </div>
-                    <div className="muted txt-xs">{lap.goal}</div>
-                  </div>
-                ))}
-              </div>
+        {/* Active Fault Lease Fencing surfaced prominently when active */}
+        {activeFault && renderFaultDrill()}
+
+        {/* Worktrees & Dirty Paths Summary */}
+        <section
+          className={`rail-section ${
+            focusedPile === 'worktrees' || focusedPile === 'dirty' ? 'is-highlighted' : ''
+          }`}
+          aria-label="Worktrees and Dirty Paths"
+        >
+          <div className="section-head">
+            <h3 className="section-title">WORKTREES &amp; DIRTY PATHS</h3>
+            <div className="chip-row mono">
+              <span className="pill">{selectedRepo.worktreeCount} wt</span>
+              <span className={`pill ${selectedRepo.dirtyFiles > 0 ? 'pill-warn' : ''}`}>
+                {selectedRepo.dirtyFiles} dirty
+              </span>
+            </div>
+          </div>
+
+          <div className="chip-row mono" style={{ flexWrap: 'wrap' }}>
+            <span className="pill">{selectedRepo.branchCount} branches</span>
+            {selectedRepo.staleBranchCount > 0 && (
+              <span className="pill pill-warn">{selectedRepo.staleBranchCount} stale</span>
             )}
+            <span className="pill">{selectedRepo.unpushedCommits} unpushed</span>
+            <span className="pill">elev {selectedRepo.elevation.toFixed(2)}</span>
+          </div>
 
-            {snapshots.length > 0 && (
-              <div className="chip-row" style={{ flexWrap: 'wrap', marginTop: 4 }}>
-                {snapshots.slice(-6).map((snap) => (
-                  <span key={snap.id} className="pill mono">
-                    #{snap.id} {snap.overallHealthPct}%
+          {selectedRepo.branches.length > 0 && (
+            <div className="branch-mini-list mono">
+              {selectedRepo.branches.slice(0, 6).map((b) => (
+                <div key={b.name} className="row-between txt-xs branch-mini-row">
+                  <span className={b.current ? 'ro-cy fw-bold' : 'muted'}>
+                    {b.current ? '* ' : '  '}
+                    {b.name}
                   </span>
-                ))}
-              </div>
-            )}
-          </section>
-        )}
-      </>
+                  <span className={b.stale ? 'ro-am' : 'muted'}>
+                    {b.ageDays}d{b.stale ? ' stale' : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Fault drill when clear */}
+        {!activeFault && renderFaultDrill()}
+      </div>
     );
   };
 
-  const radarHeaderTitle =
-    radarTab === 'crew'
-      ? `Factory Crew (${progressFeed?.agents.length ?? 0})`
-      : radarTab === 'otel'
-      ? `OTel & Guardrails (${otel?.totalSpans ?? 0})`
-      : `Estate Watchlist (${sortedRepos.length})`;
+  const renderPlotCodeTab = () => {
+    if (!selectedRepo) return null;
+    const asmt = selectedRepo.assessment;
 
-  const radarHeaderSubtitle =
-    radarTab === 'crew'
-      ? 'Active agents, workstreams & orphan blockers'
-      : radarTab === 'otel'
-      ? 'Live OTLP spans, ontology coverage & snapshots'
-      : 'Click any repository to glide 3D camera & inspect';
+    return (
+      <div className="rail-stack" data-testid="plot-code-panel">
+        {/* Guardrails & Context-Scoped Fixes */}
+        <section className="rail-section" aria-label="Guardrails and Context-Scoped Fixes">
+          <div className="section-head">
+            <h3 className="section-title">
+              GUARDRAILS ({selectedRepo.passingGuardrails}/{selectedRepo.totalGuardrails})
+            </h3>
+            <span className="muted txt-xs">
+              {failingGuardrails.length === 0
+                ? 'All passing'
+                : `${failingGuardrails.length} actionable`}
+            </span>
+          </div>
+
+          <div className="form-stack">
+            {selectedRepo.guardrails.map((g) => {
+              const pillCls =
+                g.status === 'pass'
+                  ? 'pill-ok'
+                  : g.status === 'breach'
+                  ? 'pill-breach'
+                  : 'pill-warn';
+              const actionKey = !g.passed ? g.remediationAction : null;
+              const btnLabel = actionKey ? FIX_LABELS[actionKey] ?? `Fix ${g.label}` : null;
+              return (
+                <div
+                  key={g.id}
+                  className={`guardrail-row ${g.status === 'breach' ? 'is-breach' : ''}`}
+                >
+                  <div className="row-between">
+                    <strong className="txt-xs">{g.label}</strong>
+                    <span className={`pill ${pillCls}`}>{g.status.toUpperCase()}</span>
+                  </div>
+                  <div className="muted txt-xs">{g.detail}</div>
+                  {actionKey && btnLabel && !readOnlyExternal && !isStaticDemo && (
+                    <div>
+                      <button
+                        type="button"
+                        className="ctrl-btn is-primary"
+                        disabled={mutationsLocked}
+                        onClick={() => onApplyFix(selectedRepo.id, actionKey)}
+                      >
+                        {busyAction === actionKey ? 'Applying…' : btnLabel}
+                      </button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Copy-Fork & Similarity Peers */}
+        {(selectedRepo.similarRepos.length > 0 || asmt.copyForkOf.length > 0) && (
+          <section className="rail-section" aria-label="Similarity and Copy-Fork Peers">
+            <div className="section-head">
+              <h3 className="section-title">COPY-FORK &amp; SIMILARITY PEERS</h3>
+            </div>
+
+            {asmt.copyForkOf.length > 0 && (
+              <div className="chip-row" style={{ flexWrap: 'wrap' }}>
+                {asmt.copyForkOf.map((cf) => (
+                  <button
+                    key={cf.repoId}
+                    type="button"
+                    className="peer-hop-pill mono"
+                    onMouseEnter={() => {
+                      onHoverPeerRepo(cf.repoId);
+                      onHoverRepo(cf.repoId);
+                    }}
+                    onMouseLeave={() => {
+                      onHoverPeerRepo(null);
+                      onHoverRepo(null);
+                    }}
+                    onClick={() => onHopToPeerRepo(cf.repoId)}
+                  >
+                    → FORK {cf.repoId} ({Math.round(cf.score * 100)}%)
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="form-stack">
+              {selectedRepo.similarRepos.map((sim) => (
+                <button
+                  key={sim.repoId}
+                  type="button"
+                  className="buildup-row"
+                  onMouseEnter={() => {
+                    onHoverPeerRepo(sim.repoId);
+                    onHoverRepo(sim.repoId);
+                  }}
+                  onMouseLeave={() => {
+                    onHoverPeerRepo(null);
+                    onHoverRepo(null);
+                  }}
+                  onClick={() => onHopToPeerRepo(sim.repoId)}
+                >
+                  <div className="row-between">
+                    <span className="mono txt-xs fw-bold">→ {sim.repoId}</span>
+                    <span className="pill pill-cyan">{Math.round(sim.score * 100)}%</span>
+                  </div>
+                  {sim.sharedTerms.length > 0 && (
+                    <div className="muted mono txt-xs otel-op-clip">
+                      shared: {sim.sharedTerms.slice(0, 4).join(', ')}
+                    </div>
+                  )}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
+        {/* Observed Practices & Ontology / Contract Evidence */}
+        <section className="rail-section" aria-label="Observed Practices and Contracts">
+          <div className="section-head">
+            <h3 className="section-title">
+              ONTOLOGY &amp; CONTRACTS ({selectedRepo.practices.length})
+            </h3>
+            {asmt.contractCount > 0 && (
+              <span className="pill pill-cyan">{asmt.contractCount} contracts</span>
+            )}
+          </div>
+          {selectedRepo.practices.length === 0 ? (
+            <div className="muted txt-xs">No declarative practice rules matched yet.</div>
+          ) : (
+            <div className="form-stack">
+              {selectedRepo.practices.map((p) => (
+                <div
+                  key={p.ruleId}
+                  className={`evidence-card ${focusedRuleId === p.ruleId ? 'is-focused' : ''}`}
+                >
+                  <strong className="txt-xs">{p.intuitivePractice}</strong>
+                  <div className="chip-row">
+                    <span className="pill pill-cyan">{p.ontologyAxis}</span>
+                    <span className="muted txt-xs">{p.formalTerm}</span>
+                  </div>
+                  {p.evidence.slice(0, 1).map((ev, idx) => (
+                    <div key={idx}>
+                      <div className="mono muted txt-xs">
+                        {ev.file}:{ev.line}
+                      </div>
+                      <pre className="code-snippet">{ev.snippet}</pre>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        {/* Tier-B Quarantine Workbench */}
+        {renderQuarantineWorkbench()}
+
+        {/* Append-Only Verdict Form */}
+        <section className="rail-section" aria-label="Append-Only Verdict History">
+          <div className="section-head">
+            <h3 className="section-title">APPEND-ONLY VERDICTS ({repoVerdicts.length})</h3>
+            <span className="muted mono txt-xs">supersedes_id</span>
+          </div>
+
+          {repoVerdicts.length > 0 && (
+            <div className="form-stack">
+              {repoVerdicts.map((v) => (
+                <div
+                  key={v.id}
+                  data-testid="verdict-item"
+                  className={`verdict-item ${v.supersededByIds.length > 0 ? 'is-superseded' : ''}`}
+                >
+                  <div className="chip-row">
+                    <span className="mono fw-bold txt-xs">#{v.id}</span>
+                    <span className="pill pill-cyan">{v.action}</span>
+                    {v.supersedesId !== null && (
+                      <span className="pill">Supersedes #{v.supersedesId}</span>
+                    )}
+                  </div>
+                  <div className="txt-xs">{v.rationale}</div>
+                  <div className="muted mono txt-xs">{v.createdAt}</div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          <form
+            className="form-stack"
+            data-testid="verdict-form"
+            onSubmit={(e) => void handleVerdictSubmit(e)}
+          >
+            <div className="form-row-2">
+              <label className="field-label">
+                <span>Action</span>
+                <select
+                  className="select"
+                  name="action"
+                  value={verdictAction}
+                  onChange={(e) => setVerdictAction(e.target.value)}
+                  disabled={mutationsLocked}
+                >
+                  {VERDICT_ACTIONS.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="field-label">
+                <span>Supersedes</span>
+                <select
+                  className="select"
+                  name="supersedesId"
+                  value={supersedesId}
+                  onChange={(e) => setSupersedesId(e.target.value)}
+                  disabled={mutationsLocked}
+                >
+                  <option value="">None (new)</option>
+                  {repoVerdicts.map((v) => (
+                    <option key={v.id} value={String(v.id)}>
+                      #{v.id} ({v.action})
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+
+            <label className="field-label">
+              <span>Rationale</span>
+              <textarea
+                className="textarea"
+                name="verdictRationale"
+                placeholder="Record append-only decision rationale..."
+                value={verdictRationale}
+                onChange={(e) => setVerdictRationale(e.target.value)}
+                disabled={mutationsLocked}
+              />
+            </label>
+
+            <button
+              type="submit"
+              className="ctrl-btn is-primary"
+              disabled={mutationsLocked || verdictRationale.trim().length === 0}
+            >
+              {busyAction === 'verdict' ? 'Appending…' : 'Record Verdict'}
+            </button>
+          </form>
+        </section>
+      </div>
+    );
+  };
+
+  const renderPlotRunsTab = () => {
+    if (!selectedRepo) return null;
+    const maxDur = Math.max(1, ...repoOtelSpans.map((s) => s.durationMs));
+
+    return (
+      <div className="rail-stack" data-testid="plot-runs-panel">
+        {/* Repo OTLP Span Waterfall */}
+        <section className="rail-section" data-testid="repo-otel-card">
+          <div className="section-head">
+            <h3 className="section-title">OTLP SPAN WATERFALL</h3>
+            <div className="chip-row mono">
+              {selectedRepo.otel.errorCount > 0 && (
+                <span className="pill pill-breach">{selectedRepo.otel.errorCount} ERR</span>
+              )}
+              <span className="pill pill-cyan">{repoOtelSpans.length} spans</span>
+            </div>
+          </div>
+
+          {repoOtelSpans.length === 0 ? (
+            <div className="muted txt-xs">
+              No OTLP spans pinned to <span className="mono">{selectedRepo.id}</span> yet.
+            </div>
+          ) : (
+            <div className="form-stack">
+              {repoOtelSpans.map((span) => {
+                const isErr = span.statusCode === 'ERROR';
+                const barPct = Math.max(5, Math.min(100, (span.durationMs / maxDur) * 100));
+                return (
+                  <div
+                    key={`${span.traceId}-${span.spanId}-${String(span.id)}`}
+                    className={`rail-otel-row is-static-row ${isErr ? 'is-error' : ''}`}
+                  >
+                    <div className="row-between">
+                      <span className="mono txt-xs fw-bold otel-op-clip">{span.operation}</span>
+                      <div className="chip-row">
+                        <span className="mono txt-xs muted">{Math.round(span.durationMs)}ms</span>
+                        <span
+                          className={`pill ${
+                            isErr ? 'pill-breach' : span.statusCode === 'OK' ? 'pill-ok' : ''
+                          }`}
+                        >
+                          {span.statusCode}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="otel-dur-track">
+                      <div
+                        className={`otel-dur-fill ${isErr ? 'is-error' : ''}`}
+                        style={{ width: `${barPct}%` }}
+                      />
+                    </div>
+                    <div className="muted mono txt-xs">
+                      trace {span.traceId.slice(0, 12)} · {span.source}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+
+        {/* Recent Commits & Milestones */}
+        <section className="rail-section" aria-label="Recent Commits and Milestones">
+          <div className="section-head">
+            <h3 className="section-title">RECENT COMMITS &amp; MILESTONES</h3>
+            <span className="pill pill-ok">{selectedRepo.milestoneCount} ms</span>
+          </div>
+
+          {selectedRepo.recentCommits.length === 0 ? (
+            <div className="muted txt-xs">No recent commits in window.</div>
+          ) : (
+            <div className="form-stack">
+              {selectedRepo.recentCommits.slice(0, 12).map((c) => (
+                <div
+                  key={`${c.sha}-${c.timestamp}`}
+                  className={`commit-mini-row ${c.isMilestone ? 'is-milestone' : ''}`}
+                >
+                  <div className="row-between mono txt-xs">
+                    <span className={c.isMilestone ? 'ro-em fw-bold' : 'ro-cy'}>
+                      {c.isMilestone ? '◆ ' : ''}
+                      {c.sha.slice(0, 7)}
+                    </span>
+                    <span className="muted">{formatAgeHours(c.ageHours)}</span>
+                  </div>
+                  <div className="txt-xs otel-op-clip">{c.message}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
+    );
+  };
+
+  const isMicroscope = online && railMode === 'microscope' && selectedRepo !== null;
 
   return (
     <aside
       className="microscope-rail"
       data-testid="microscope-rail"
-      aria-label="Flow Radar and Plot Microscope Rail"
+      aria-label="Flow Radar and Active Peak Microscope Rail"
     >
       <div className="rail-header">
         <div className="rail-title-wrap">
           <span className="stage-label">
-            {railMode === 'radar' || !selectedRepo ? 'FLOW & ANOMALY RADAR' : 'PLOT MICROSCOPE'}
+            {isMicroscope ? 'ACTIVE PEAK · MICROSCOPE' : 'FLOW & ANOMALY RADAR'}
           </span>
           <h2 className="rail-title">
             {!online
               ? 'Telemetry Offline'
-              : railMode === 'radar' || !selectedRepo
-              ? radarHeaderTitle
-              : selectedRepo.name}
+              : isMicroscope && selectedRepo
+              ? selectedRepo.id
+              : 'Crew, Build-Up & Flow'}
           </h2>
-          <p className="rail-subtitle">
-            {!online
-              ? 'ctx ? — unverified metrics withheld'
-              : railMode === 'radar' || !selectedRepo
-              ? radarHeaderSubtitle
-              : `${selectedRepo.tierLabel} · Health ${selectedRepo.healthPct}% · ${selectedRepo.currentBranch}`}
-          </p>
         </div>
 
-        <div className="ui-fam-c-group">
-          {online && railMode === 'microscope' && selectedRepo && (
-            <>
-              <button
-                type="button"
-                className="ui-fam-c"
-                data-testid="back-to-radar-btn"
-                onClick={onShowRadar}
-                title="Esc · Return to Flow & Anomaly Radar"
-              >
-                ← Radar
-              </button>
-              {onToggleCloseUp && (
-                <button
-                  type="button"
-                  className="ui-fam-c mono"
-                  data-testid="rail-closeup-btn"
-                  onClick={onToggleCloseUp}
-                  title="Hotkey F · Toggle 3D close-up camera"
-                >
-                  F
-                </button>
-              )}
-            </>
-          )}
-          {railMode === 'radar' && (
-            <InfoPopover topicId="elevation" align="right" onOpenFieldGuide={onNavigate} />
+        <div className="rail-head-actions">
+          {isMicroscope && (
+            <button
+              type="button"
+              className="topbar-ctrl-btn"
+              data-testid="back-to-radar-btn"
+              onClick={onBackClick}
+              title={
+                prevRepoId
+                  ? `Return to previous peak ${prevRepoId}`
+                  : 'Esc · Return to Flow & Anomaly Radar'
+              }
+            >
+              ← {prevRepoId ?? 'Radar'}
+            </button>
           )}
           {onCollapseRail && (
             <button
               type="button"
-              className="ui-fam-c"
+              className="topbar-ctrl-btn rail-collapse-glyph"
               data-testid="rail-collapse-btn"
               onClick={onCollapseRail}
               title="Collapse right panel"
@@ -1118,505 +1485,169 @@ export function MicroscopeRail({
         </div>
       </div>
 
-      {/* Symmetric 3-Tab Radar Switcher (Watchlist | Crew | OTel) */}
-      {online && (railMode === 'radar' || !selectedRepo) && (
-        <div className="radar-subtabs is-3col" role="tablist" aria-label="Radar sections">
-          <button
-            type="button"
-            role="tab"
-            data-testid="radar-tab-watchlist"
-            aria-selected={radarTab === 'watchlist'}
-            className={`radar-subtab-btn ${radarTab === 'watchlist' ? 'active' : ''}`}
-            onClick={() => onSetRadarTab('watchlist')}
-          >
-            <span>Watchlist</span>
-            <span className="radar-subtab-cnt mono">{sortedRepos.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="radar-tab-crew"
-            aria-selected={radarTab === 'crew'}
-            className={`radar-subtab-btn ${radarTab === 'crew' ? 'active' : ''}`}
-            onClick={() => onSetRadarTab('crew')}
-          >
-            <span>Crew</span>
-            <span className="radar-subtab-cnt mono">{progressFeed?.agents.length ?? 0}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            data-testid="radar-tab-otel"
-            aria-selected={radarTab === 'otel'}
-            className={`radar-subtab-btn ${radarTab === 'otel' ? 'active' : ''}`}
-            onClick={() => onSetRadarTab('otel')}
-          >
-            <span>OTel</span>
-            <span className="radar-subtab-cnt mono">{otel?.totalSpans ?? 0}</span>
-          </button>
+      {/* Compact Active Peak Summary Strip */}
+      {isMicroscope && selectedRepo && (
+        <div className="plot-meta-strip mono">
+          <div className="chip-row" style={{ flexWrap: 'wrap' }}>
+            <span className="plot-branch-name">{selectedRepo.currentBranch}</span>
+            <span
+              className={`pill ${
+                selectedRepo.governanceSide === 'ontology' ? 'pill-cyan' : 'pill-violet'
+              }`}
+            >
+              {getFactoryZone(selectedRepo).shortLabel}
+            </span>
+            <span
+              className={`pill ${
+                selectedRepo.activeFaults.length > 0 || selectedRepo.hasCriticalBreach
+                  ? 'pill-breach'
+                  : selectedRepo.healthPct === 100
+                  ? 'pill-ok'
+                  : 'pill-warn'
+              }`}
+            >
+              {selectedRepo.activeFaults.length > 0
+                ? 'FAULT'
+                : selectedRepo.hasCriticalBreach
+                ? 'BREACH'
+                : `HLTH ${selectedRepo.healthPct}%`}
+            </span>
+            <span className="pill">
+              {
+                getClusterPalette(
+                  selectedRepo.resourceCluster,
+                  selectedRepo.governanceSide === 'ontology'
+                ).label
+              }
+            </span>
+          </div>
+          <div className="muted txt-xs">
+            {selectedRepo.dirtyFiles} dirty · {selectedRepo.branchCount} br ·{' '}
+            {selectedRepo.worktreeCount} wt · {selectedRepo.unpushedCommits} unpushed ·{' '}
+            {selectedRepo.otel.spanCount} spans
+          </div>
         </div>
       )}
+
+      {/* Symmetric 3-Tab Underline Bar: Overview (Crew/Build-Up/Flow) vs Microscope (Live/Code/Runs) */}
+      {online &&
+        (isMicroscope && selectedRepo ? (
+          <div className="rail-tabs" role="tablist" aria-label="Active peak microscope tabs">
+            <button
+              type="button"
+              role="tab"
+              data-testid="plot-tab-live"
+              aria-selected={plotTab === 'live'}
+              className={`rail-tab ${plotTab === 'live' ? 'active' : ''}`}
+              onClick={() => onSetPlotTab('live')}
+            >
+              <span>Live</span>
+              <span className="tab-badge">{selectedRepo.crew?.agents.length ?? 0}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="plot-tab-code"
+              aria-selected={plotTab === 'code'}
+              className={`rail-tab ${plotTab === 'code' ? 'active' : ''}`}
+              onClick={() => onSetPlotTab('code')}
+            >
+              <span>Code</span>
+              <span className="tab-badge">{selectedRepo.guardrails.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="plot-tab-runs"
+              aria-selected={plotTab === 'runs'}
+              className={`rail-tab ${plotTab === 'runs' ? 'active' : ''}`}
+              onClick={() => onSetPlotTab('runs')}
+            >
+              <span>Runs</span>
+              <span className="tab-badge">
+                {repoOtelSpans.length + selectedRepo.recentCommits.length}
+              </span>
+            </button>
+          </div>
+        ) : (
+          <div className="rail-tabs" role="tablist" aria-label="Flow and anomaly radar tabs">
+            <button
+              type="button"
+              role="tab"
+              data-testid="radar-tab-crew"
+              aria-selected={radarTab === 'crew'}
+              className={`rail-tab ${radarTab === 'crew' ? 'active' : ''}`}
+              onClick={() => onSetRadarTab('crew')}
+            >
+              <span>Crew</span>
+              <span className="tab-badge">{crewAgents.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="radar-tab-buildup"
+              aria-selected={radarTab === 'buildup'}
+              className={`rail-tab ${radarTab === 'buildup' ? 'active' : ''}`}
+              onClick={() => onSetRadarTab('buildup')}
+            >
+              <span>Build-Up</span>
+              <span className="tab-badge">{buildupRepos.length}</span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              data-testid="radar-tab-flow"
+              aria-selected={radarTab === 'flow'}
+              className={`rail-tab ${radarTab === 'flow' ? 'active' : ''}`}
+              onClick={() => onSetRadarTab('flow')}
+            >
+              <span>Flow</span>
+              <span className="tab-badge">{flowHops.length}</span>
+            </button>
+          </div>
+        ))}
 
       <div className="rail-scroll">
         {is3am && (
           <div className="lock-notice" data-testid="lock-3am-notice">
             {isStaticDemo
-              ? '3 AM LOCK (DEMO PREVIEW) — Read-only replay mode; in live local mode the backend enforces HTTP 423 Locked on every mutation.'
-              : 'Locked in 3 AM posture — switch to Observe for mutations (Tier-C Patch Export & passive OTLP ingest remain active).'}
+              ? '3 AM LOCK (DEMO PREVIEW) — Read-only replay; in live local mode mutations return HTTP 423 Locked.'
+              : 'Locked in 3 AM posture — switch to Observe for mutations (Tier-C Patch Export & OTLP ingest stay active).'}
           </div>
         )}
 
         {!isStaticDemo && readOnlyExternal && (
           <div className="lock-notice" data-testid="external-readonly-notice">
-            External Read-Only Mode (Tier A) — direct writes blocked with HTTP 403; use Tier-B
-            Quarantine to clone &amp; export patches safely.
+            External Read-Only Mode (Tier A) — direct writes return HTTP 403; use Tier-B Quarantine
+            to clone &amp; export patches safely.
           </div>
         )}
 
         {!online ? (
-          <section className="rail-card">
+          <section className="rail-section">
             <div className="section-head">
-              <h3 className="section-title">Inspector Status</h3>
+              <h3 className="section-title">INSPECTOR STATUS</h3>
               <span className="pill pill-warn">ctx ?</span>
             </div>
-            <div className="muted small">
+            <div className="muted txt-xs">
               Docked rail stays open with zero blocking modals. Reconnect telemetry to inspect 3D
               plots, live OTel spans, crew workstreams, and append-only verdicts.
             </div>
           </section>
-        ) : railMode === 'radar' || !selectedRepo ? (
-          radarTab === 'crew' ? (
-            renderRadarCrewTab()
-          ) : radarTab === 'otel' ? (
-            renderRadarOtelTab()
+        ) : isMicroscope ? (
+          plotTab === 'code' ? (
+            renderPlotCodeTab()
+          ) : plotTab === 'runs' ? (
+            renderPlotRunsTab()
           ) : (
-            <div className="radar-watchlist-wrap" aria-label="Estate Watchlist">
-              <div className="radar-watchlist-head">
-                <span className="section-title">ESTATE WATCHLIST ({sortedRepos.length})</span>
-                {(() => {
-                  const alertCnt = sortedRepos.filter(
-                    (r) =>
-                      r.hasCriticalBreach || r.activeFaults.length > 0 || r.otel.errorCount > 0
-                  ).length;
-                  return alertCnt > 0 ? (
-                    <span className="pill pill-breach">{alertCnt} ALERT</span>
-                  ) : (
-                    <span className="pill pill-ok">NOMINAL</span>
-                  );
-                })()}
-              </div>
-              <div className="radar-repo-list">
-                {sortedRepos.map((repo) => {
-                  const isCritical =
-                    repo.hasCriticalBreach ||
-                    repo.activeFaults.length > 0 ||
-                    repo.otel.errorCount > 0;
-                  const isOnto = repo.governanceSide === 'ontology';
-                  const zone = getFactoryZone(repo);
-                  const wearPct = Math.max(0, Math.min(100, Math.round(repo.driftScore)));
-                  const isBuildup = !isCritical && (wearPct >= 40 || repo.dirtyFiles >= 5);
-                  const wearTone = isCritical
-                    ? 'is-sacred'
-                    : isBuildup
-                    ? 'is-amber'
-                    : isOnto
-                    ? 'is-cyan'
-                    : 'is-violet';
-                  return (
-                    <button
-                      key={repo.id}
-                      type="button"
-                      data-testid={`repo-card-${repo.id}`}
-                      className={`repo-card ${isCritical ? 'is-breach' : ''}`}
-                      onClick={() => onSelectRepo(repo.id)}
-                    >
-                      <div className="row-between">
-                        <div className="repo-card-name-group">
-                          <span className={`pill ${isOnto ? 'pill-cyan' : 'pill-violet'}`}>
-                            {zone.shortLabel}
-                          </span>
-                          <span className="mono repo-card-title">{repo.name}</span>
-                        </div>
-                        {isCritical ? (
-                          <span className="pill pill-breach">
-                            {repo.activeFaults.length > 0
-                              ? 'FAULT'
-                              : repo.otel.errorCount > 0
-                              ? `${repo.otel.errorCount} ERR`
-                              : 'BREACH'}
-                          </span>
-                        ) : isBuildup ? (
-                          <span className="pill pill-warn">BUILDUP</span>
-                        ) : (
-                          <span className="pill pill-ok">NOMINAL</span>
-                        )}
-                      </div>
-
-                      <div className="wear-bar-row mono">
-                        <span className="wear-lbl">WEAR</span>
-                        <div className="wear-track" aria-hidden="true">
-                          <div
-                            className={`wear-fill ${wearTone}`}
-                            style={{ width: `${Math.max(4, wearPct)}%` }}
-                          />
-                        </div>
-                        <span className={`wear-val ${wearTone}`}>{wearPct}%</span>
-                      </div>
-
-                      <div className="row-between repo-card-foot mono">
-                        <span>
-                          {repo.dirtyFiles}D · {repo.branchCount}b · {repo.worktreeCount}WT
-                        </span>
-                        <span>
-                          {repo.otel.spanCount > 0
-                            ? `${repo.otel.spanCount} spans`
-                            : `${repo.healthPct}% hlth`}
-                        </span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+            renderPlotLiveTab()
           )
+        ) : radarTab === 'buildup' ? (
+          renderRadarBuildupTab()
+        ) : radarTab === 'flow' ? (
+          renderRadarFlowTab()
         ) : (
-          <>
-            {/* Governance Zone, Cluster & 4 Physical Pile Summary */}
-            <section className="rail-card">
-              <div className="row-between">
-                <div className="chip-row">
-                  <span
-                    className={`pill ${
-                      selectedRepo.governanceSide === 'ontology' ? 'pill-cyan' : 'pill-violet'
-                    }`}
-                  >
-                    {getFactoryZone(selectedRepo).label}
-                  </span>
-                  <span className="pill">
-                    {getClusterPalette(
-                      selectedRepo.resourceCluster,
-                      selectedRepo.governanceSide === 'ontology'
-                    ).label}
-                  </span>
-                </div>
-                <span
-                  className={`pill ${
-                    selectedRepo.activeFaults.length > 0 ||
-                    selectedRepo.otel.errorCount > 0 ||
-                    selectedRepo.hasCriticalBreach
-                      ? 'pill-breach'
-                      : selectedRepo.healthPct === 100
-                      ? 'pill-ok'
-                      : 'pill-warn'
-                  }`}
-                >
-                  {selectedRepo.activeFaults.length > 0
-                    ? `${selectedRepo.activeFaults.length} FAULT`
-                    : selectedRepo.otel.errorCount > 0
-                    ? `${selectedRepo.otel.errorCount} ERR`
-                    : `${selectedRepo.healthPct}%`}
-                </span>
-              </div>
-
-              <div className="pile-stats-grid">
-                <div
-                  className={`pile-stat ${focusedPile === 'worktrees' ? 'is-focused' : ''} ${
-                    selectedRepo.branchCount > 3 ? 'is-breach' : ''
-                  }`}
-                >
-                  <div className="pile-stat-val">
-                    {selectedRepo.branchCount}b/{selectedRepo.worktreeCount}w
-                  </div>
-                  <div className="pile-stat-lbl">Br / WT</div>
-                </div>
-                {(() => {
-                  const hygieneBreach = selectedRepo.guardrails.some(
-                    (g) => g.id === 'hygiene_clean' && !g.passed
-                  );
-                  return (
-                    <div
-                      className={`pile-stat ${focusedPile === 'dirty' ? 'is-focused' : ''} ${
-                        hygieneBreach ? 'is-breach' : ''
-                      }`}
-                    >
-                      <div
-                        className="pile-stat-val"
-                        style={hygieneBreach ? { color: 'var(--sacred-red)' } : undefined}
-                      >
-                        {hygieneBreach
-                          ? selectedRepo.dirtyFiles === 0
-                            ? 'LEAK'
-                            : `${selectedRepo.dirtyFiles}+leak`
-                          : selectedRepo.dirtyFiles}
-                      </div>
-                      <div className="pile-stat-lbl">
-                        {hygieneBreach ? 'Dirty / Hyg' : 'Dirty'}
-                      </div>
-                    </div>
-                  );
-                })()}
-                <div className={`pile-stat ${focusedPile === 'unpushed' ? 'is-focused' : ''}`}>
-                  <div className="pile-stat-val">{selectedRepo.unpushedCommits}</div>
-                  <div className="pile-stat-lbl">Unpushed</div>
-                </div>
-                <div className={`pile-stat ${focusedPile === 'milestones' ? 'is-focused' : ''}`}>
-                  <div className="pile-stat-val">{selectedRepo.milestoneCount}</div>
-                  <div className="pile-stat-lbl">Milestones</div>
-                </div>
-              </div>
-            </section>
-
-            {/* Surface active fault immediately at top */}
-            {activeFault && renderFaultDrill()}
-
-            {/* Grounded Crew & Mapped Workstreams */}
-            {renderRepoCrewCard()}
-
-            {/* Live OTel Spans */}
-            {renderOtelSpansCard()}
-
-            {/* Architectural Assessment */}
-            {renderAssessmentCard()}
-
-            {/* Guardrails & Context-Scoped Fixes */}
-            <section className="rail-card" aria-label="Guardrails and Context-Scoped Fixes">
-              <div className="section-head">
-                <h3 className="section-title">
-                  Guardrails ({selectedRepo.passingGuardrails}/{selectedRepo.totalGuardrails})
-                </h3>
-                <span className="muted small">
-                  {failingGuardrails.length === 0
-                    ? 'All passing'
-                    : `${failingGuardrails.length} actionable`}
-                </span>
-              </div>
-
-              {failingGuardrails.length === 0 && (
-                <div className="pill pill-ok">All 6 guardrails passing — zero fixes needed</div>
-              )}
-
-              <div className="form-stack">
-                {selectedRepo.guardrails.map((g) => {
-                  const pillCls =
-                    g.status === 'pass'
-                      ? 'pill-ok'
-                      : g.status === 'breach'
-                      ? 'pill-breach'
-                      : 'pill-warn';
-                  const actionKey = !g.passed ? g.remediationAction : null;
-                  const btnLabel = actionKey ? FIX_LABELS[actionKey] ?? `Fix ${g.label}` : null;
-                  return (
-                    <div
-                      key={g.id}
-                      className={`guardrail-row ${g.status === 'breach' ? 'is-breach' : ''}`}
-                    >
-                      <div className="row-between">
-                        <strong className="txt-md">{g.label}</strong>
-                        <span className={`pill ${pillCls}`}>{g.status.toUpperCase()}</span>
-                      </div>
-                      <div className="muted small">{g.detail}</div>
-                      {actionKey && btnLabel && !readOnlyExternal && !isStaticDemo && (
-                        <div>
-                          <button
-                            type="button"
-                            className="ctrl-btn is-primary"
-                            disabled={mutationsLocked}
-                            onClick={() => onApplyFix(selectedRepo.id, actionKey)}
-                          >
-                            {busyAction === actionKey ? 'Applying…' : btnLabel}
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </section>
-
-            {/* Tier-B Quarantine Workbench */}
-            {renderQuarantineWorkbench()}
-
-            {/* Fault Drill when clear */}
-            {!activeFault && renderFaultDrill()}
-
-            {/* Similar Repos (TF-IDF) */}
-            {selectedRepo.similarRepos.length > 0 && (
-              <section className="rail-card" aria-label="Similar Repositories">
-                <div className="section-head">
-                  <h3 className="section-title">Similar Repos (TF-IDF)</h3>
-                  <span className="muted small">Click to fly 3D cam</span>
-                </div>
-                <div className="form-stack">
-                  {selectedRepo.similarRepos.map((sim) => (
-                    <button
-                      key={sim.repoId}
-                      type="button"
-                      className="repo-card"
-                      onClick={() => onSelectRepo(sim.repoId)}
-                    >
-                      <div className="row-between">
-                        <span className="mono" style={{ fontWeight: 700 }}>
-                          {sim.repoId}
-                        </span>
-                        <span className="pill pill-cyan">{Math.round(sim.score * 100)}% match</span>
-                      </div>
-                      {sim.sharedTerms.length > 0 && (
-                        <div className="muted mono txt-xs">
-                          shared: {sim.sharedTerms.slice(0, 4).join(', ')}
-                        </div>
-                      )}
-                    </button>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Observed Intuitive Practices -> Ontology Evidence */}
-            <section className="rail-card" aria-label="Observed Practices">
-              <div className="section-head">
-                <h3 className="section-title">
-                  Observed Practices ({selectedRepo.practices.length})
-                </h3>
-              </div>
-              {selectedRepo.practices.length === 0 ? (
-                <div className="muted small">No declarative practice rules matched yet.</div>
-              ) : (
-                <div className="form-stack">
-                  {selectedRepo.practices.map((p) => (
-                    <div
-                      key={p.ruleId}
-                      className={`evidence-card ${focusedRuleId === p.ruleId ? 'is-focused' : ''}`}
-                    >
-                      <strong className="txt-md">{p.intuitivePractice}</strong>
-                      <div className="chip-row">
-                        <span className="pill pill-cyan">{p.ontologyAxis}</span>
-                        <span className="muted small">{p.formalTerm}</span>
-                      </div>
-                      {p.evidence.slice(0, 2).map((ev, idx) => (
-                        <div key={idx}>
-                          <div className="mono muted txt-xs">
-                            {ev.file}:{ev.line}
-                          </div>
-                          <pre className="code-snippet">{ev.snippet}</pre>
-                        </div>
-                      ))}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-
-            {/* Append-Only Verdict / ADR History & Supersession Form */}
-            <section className="rail-card" aria-label="Append-Only Verdict History">
-              <div className="section-head">
-                <h3 className="section-title">Append-Only Verdicts ({repoVerdicts.length})</h3>
-                <span className="muted mono small">supersedes_id</span>
-              </div>
-
-              {repoVerdicts.length === 0 ? (
-                <div className="muted small">
-                  No verdicts recorded on <span className="mono">{selectedRepo.id}</span> yet.
-                </div>
-              ) : (
-                <div className="form-stack">
-                  {repoVerdicts.map((v) => {
-                    const isSuperseded = v.supersededByIds.length > 0;
-                    return (
-                      <div
-                        key={v.id}
-                        data-testid="verdict-item"
-                        className={`verdict-item ${isSuperseded ? 'is-superseded' : ''}`}
-                      >
-                        <div className="chip-row">
-                          <span className="mono" style={{ fontWeight: 700 }}>
-                            #{v.id}
-                          </span>
-                          <span className="pill pill-cyan">{v.action}</span>
-                          {v.supersedesId !== null && (
-                            <span className="pill">Supersedes #{v.supersedesId}</span>
-                          )}
-                          {isSuperseded && (
-                            <span className="pill pill-warn">
-                              Superseded by #{v.supersededByIds.join(', #')}
-                            </span>
-                          )}
-                        </div>
-                        <div className="txt-sm">{v.rationale}</div>
-                        <div className="muted mono txt-xs">{v.createdAt}</div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              <form
-                className="form-stack"
-                data-testid="verdict-form"
-                onSubmit={(e) => void handleVerdictSubmit(e)}
-              >
-                <div className="form-row-2">
-                  <label className="field-label">
-                    <span>Action</span>
-                    <select
-                      className="select"
-                      name="action"
-                      value={verdictAction}
-                      onChange={(e) => setVerdictAction(e.target.value)}
-                      disabled={mutationsLocked}
-                    >
-                      {VERDICT_ACTIONS.map((a) => (
-                        <option key={a} value={a}>
-                          {a}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-
-                  <label className="field-label">
-                    <span>Supersedes</span>
-                    <select
-                      className="select"
-                      name="supersedesId"
-                      value={supersedesId}
-                      onChange={(e) => setSupersedesId(e.target.value)}
-                      disabled={mutationsLocked}
-                    >
-                      <option value="">None (new verdict)</option>
-                      {repoVerdicts.map((v) => (
-                        <option key={v.id} value={String(v.id)}>
-                          #{v.id} ({v.action}) — {v.rationale.slice(0, 26)}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </div>
-
-                <label className="field-label">
-                  <span>Rationale</span>
-                  <textarea
-                    className="textarea"
-                    name="verdictRationale"
-                    placeholder="Record append-only decision rationale..."
-                    value={verdictRationale}
-                    onChange={(e) => setVerdictRationale(e.target.value)}
-                    disabled={mutationsLocked}
-                  />
-                </label>
-
-                <button
-                  type="submit"
-                  className="ctrl-btn is-primary"
-                  disabled={mutationsLocked || verdictRationale.trim().length === 0}
-                >
-                  {busyAction === 'verdict'
-                    ? 'Appending…'
-                    : supersedesId
-                    ? `Append Superseding Verdict (#${supersedesId})`
-                    : 'Record Verdict'}
-                </button>
-              </form>
-            </section>
-          </>
+          renderRadarCrewTab()
         )}
       </div>
     </aside>

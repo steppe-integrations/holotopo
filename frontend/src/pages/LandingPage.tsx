@@ -51,10 +51,10 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <button
                 type="button"
                 className="site-inline-link site-tour-link"
-                onClick={() => onNavigate('demo', 'briefing=1')}
+                onClick={() => onNavigate('demo', 'trace=1')}
                 data-testid="cta-start-briefing"
               >
-                Take the 4-step live tour →
+                Watch live 6 Trace replay →
               </button>
             </div>
 
@@ -187,12 +187,13 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                   <code>acme-qa-gate</code> rises with a tripped red alert beside 2 others.
                 </li>
                 <li>
-                  <strong>One click for context:</strong> Clicking the red peak glides the camera
-                  in and floats a compact summary right beside the hill.
+                  <strong>One click for golden links &amp; details:</strong> Clicking the red peak
+                  illuminates golden arcs to connected repos and opens the right-hand{' '}
+                  <code>Live / Code / Runs</code> inspector.
                 </li>
                 <li>
-                  <strong>Map stays open:</strong> You see which alert tripped and the repo&rsquo;s
-                  local counts without losing the rest of the landscape.
+                  <strong>Landscape stays open:</strong> You see which alert tripped, active crew,
+                  and local build-up without losing sight of the rest of the estate.
                 </li>
               </ul>
               <button
@@ -227,16 +228,18 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <div className="site-story-saw-label">What you just saw</div>
               <ul className="site-story-bullets">
                 <li>
-                  <strong>Live interaction trails:</strong> Glowing arcs and fading trails show
-                  which repos and agents are collaborating right now.
+                  <strong>Calm at rest, luminous on cue:</strong> The overview stays calm until you
+                  click a peak for golden peer arcs or press <code>6</code> (<code>Trace</code>) to
+                  replay glowing collaboration hops across repos.
                 </li>
                 <li>
-                  <strong>Plain-English reason:</strong> Clicking an arc opens a compact strip at
-                  the bottom explaining the handoff — no log hunting needed.
+                  <strong>Plain-English timeline:</strong> Opening <code>6 Trace</code> shows the
+                  chronological playlist on the right and origin-to-destination handoffs along the
+                  bottom — no log hunting needed.
                 </li>
                 <li>
                   <strong>Step at your own pace:</strong> Pause or step forward one interaction at
-                  a time while keeping the full 3D landscape open above it.
+                  a time while keeping the 3D terrain and hover readouts live above it.
                 </li>
               </ul>
               <button
@@ -271,12 +274,13 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <div className="site-story-saw-label">What you just saw</div>
               <ul className="site-story-bullets">
                 <li>
-                  <strong>Spotlight before you click:</strong> Hovering a spike shoots a bright
-                  cyan beam straight up through <code>rnd-drift-probe</code>.
+                  <strong>Spotlight before you click:</strong> Hovering a spike on the bottom Fleet
+                  River shoots a bright cyan beam straight up through <code>rnd-drift-probe</code>.
                 </li>
                 <li>
-                  <strong>Play or snap across 14 days:</strong> Dragging or clicking snaps all 16
-                  hills straight to Day 06 to see which alert tripped first.
+                  <strong>Play, snap, or compare <code>Δ</code>:</strong> Click any{' '}
+                  <code>D01..D14</code> day tick, drag across the river, or toggle{' '}
+                  <code>Δ</code> ghost contours to see how all 16 hills shifted since Day 01.
                 </li>
                 <li>
                   <strong>One-click return:</strong> A clear top banner keeps you oriented during
@@ -286,7 +290,7 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <button
                 type="button"
                 className="site-inline-link site-story-cta"
-                onClick={() => onNavigate('demo', 'day=6&panels=all')}
+                onClick={() => onNavigate('demo', 'day=6')}
               >
                 Review the 14-day timeline →
               </button>

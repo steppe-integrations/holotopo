@@ -2,9 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { getFactoryZone } from '../../engine/terrainMath';
 import type { DemoTimelineManifest, HudState, RepoTelemetry, RiverDetent } from '../../types';
 
-export type RiverLens = 'pulse' | 'crew' | 'zones' | 'health';
+export type RiverLens = 'pulse' | 'crew' | 'zones' | 'otel';
 
-export const RIVER_LENSES: readonly RiverLens[] = ['pulse', 'crew', 'zones', 'health'] as const;
+export const RIVER_LENSES: readonly RiverLens[] = ['pulse', 'crew', 'zones', 'otel'] as const;
 
 export type ReadoutTone =
   | 'em'
@@ -44,6 +44,8 @@ export interface PulseWaveformProps {
   detent: RiverDetent;
   selectedRepoId: string | null;
   onSelectDay?: (dayIndex: number) => void;
+  onPrevDay?: () => void;
+  onNextDay?: () => void;
   onHoverDay?: (dayIndex: number | null) => void;
   onHoverRepo?: (repoId: string | null) => void;
   onFocusRepo: (repoId: string) => void;
@@ -54,12 +56,12 @@ interface RiverBin {
   idx: number;
   x: number;
   // Pulse lens
-  pulsePrimary: number; // commits / churn activity
-  pulseSecondary: number; // OTel spans / flow
+  pulsePrimary: number; // commits / activity
+  pulseSecondary: number; // OTel / flow
   faults: number;
   milestone: boolean;
   milestoneTitle: string;
-  // Crew lens (4 distinct role/zone curves)
+  // Crew lens (4 role/zone curves)
   crewProd: number;
   crewRnd: number;
   crewProduct: number;
@@ -67,13 +69,13 @@ interface RiverBin {
   // Zones lens (West vs East)
   zonesWest: number;
   zonesEast: number;
-  // Health lens (guardrails pass %, dirty buildup, breaches/faults)
-  healthPass: number;
-  healthDirty: number;
-  healthFault: number;
+  // OTel lens (OK spans, latency/buildup pressure, ERROR spans)
+  otelOk: number;
+  otelSlow: number;
+  otelErr: number;
   // Selected-repo spotlight curve
   selectedScore: number;
-  // Metadata for scrubbing & 3D beacon sync
+  // Metadata for scrubbing & 3D peak beacon sync
   dayIndex: number | null;
   topRepoId: string | null;
   timeLabel: string;
@@ -235,6 +237,8 @@ export function PulseWaveform({
   detent,
   selectedRepoId,
   onSelectDay,
+  onPrevDay,
+  onNextDay,
   onHoverDay,
   onHoverRepo,
   onFocusRepo,
@@ -258,7 +262,7 @@ export function PulseWaveform({
   const lastEmittedBinRef = useRef<number>(-1);
   const lastEmittedForecastRef = useRef<number>(-1);
 
-  // Cache plot rect outside pointermove for true zero-reflow crosshair scrubbing
+  // Cache plot rect outside pointermove for zero-reflow crosshair scrubbing
   useEffect(() => {
     const el = plotRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
@@ -286,7 +290,7 @@ export function PulseWaveform({
     const selectedRepo = getRepo(selectedRepoId);
     const isDemoTimeline = Boolean(demoManifest && demoManifest.days.length > 0);
 
-    // Zone crew baseline weights derived directly from live repo + progressFeed allocations
+    // Zone crew baseline weights grounded in live repo + progressFeed allocations
     let baseProd = 0;
     let baseRnd = 0;
     let baseProduct = 0;
@@ -327,16 +331,17 @@ export function PulseWaveform({
       const subPerDay = 4;
       const totalBins = totalDays * subPerDay;
 
-      const pulseEnv = [0.24, 1.0, 0.54, 0.16];
-      const otelEnv = [0.56, 0.98, 0.82, 0.48];
+      const pulseEnv = [0.22, 1.0, 0.54, 0.16];
+      const otelFlowEnv = [0.54, 0.98, 0.80, 0.46];
       const prodEnv = [0.48, 1.0, 0.70, 0.38];
       const rndEnv = [0.36, 0.74, 1.0, 0.52];
       const sdkEnv = [0.76, 0.94, 0.50, 0.34];
       const creativeEnv = [0.34, 0.60, 0.92, 0.74];
       const westEnv = [0.38, 1.0, 0.64, 0.32];
       const eastEnv = [0.30, 0.76, 1.0, 0.46];
-      const dirtyEnv = [0.46, 1.0, 0.74, 0.40];
-      const selEnv = [0.34, 1.0, 0.62, 0.26];
+      const otelOkEnv = [0.64, 1.0, 0.78, 0.52];
+      const otelSlowEnv = [0.36, 0.88, 1.0, 0.44];
+      const selEnv = [0.32, 1.0, 0.62, 0.24];
 
       const selZoneId = selectedRepo ? getFactoryZone(selectedRepo).id : null;
       const selBaseWeight = selectedRepo
@@ -402,7 +407,11 @@ export function PulseWaveform({
         const eastShare = 1 - westShare;
         const zoneVol = day.dirtyFiles * 0.75 + hopDelta * 3.4 + day.otelSpans * 0.32;
 
-        // Selected repo spotlight magnitude for this day
+        // OTel lens series: OK spans, slow/latency buildup pressure, ERROR spans
+        const otelOkMag = Math.max(2, day.otelSpans - totalFaults * 1.2 + hopDelta * 1.3);
+        const otelSlowMag = day.dirtyFiles * 0.36 + Math.max(0, 100 - day.healthPct) * 1.1 + hopDelta;
+
+        // Selected-repo spotlight magnitude
         let selDayMag = 0;
         if (selectedRepo) {
           const isFocus = dayFocalRepo?.toLowerCase() === selectedRepo.id.toLowerCase();
@@ -410,7 +419,7 @@ export function PulseWaveform({
           const sameZone = selZoneId !== null && focusZone?.id === selZoneId;
           selDayMag =
             selBaseWeight *
-            (isFocus ? 3.2 : isNamed ? 2.15 : sameZone ? 1.25 : 0.46) *
+            (isFocus ? 3.2 : isNamed ? 2.15 : sameZone ? 1.25 : 0.44) *
             (0.65 + day.dirtyFiles / 54);
         }
 
@@ -432,14 +441,11 @@ export function PulseWaveform({
             ? Math.max(1, day.activeFaultCount)
             : 0;
 
-          const healthDip = isPeakSlot && totalFaults > 0 ? totalFaults * 1.4 : 0;
-          const healthLift = s === 3 ? 0.5 : 0;
-
           bins.push({
             idx: binIdx,
             x,
             pulsePrimary: primaryMag * pulseEnv[s],
-            pulseSecondary: secondaryMag * otelEnv[s],
+            pulseSecondary: secondaryMag * otelFlowEnv[s],
             faults: faultVal,
             milestone: isPeakSlot && milestone,
             milestoneTitle: `${day.dateLabel} · ${day.headline}`,
@@ -453,15 +459,15 @@ export function PulseWaveform({
               creativeEnv[s],
             zonesWest: zoneVol * westShare * westEnv[s],
             zonesEast: zoneVol * eastShare * eastEnv[s],
-            healthPass: clamp(day.healthPct - healthDip + healthLift, 0, 100),
-            healthDirty: day.dirtyFiles * dirtyEnv[s],
-            healthFault: faultVal > 0 ? faultVal : s === 0 && totalFaults >= 3 ? 0.5 : 0,
+            otelOk: otelOkMag * otelOkEnv[s],
+            otelSlow: otelSlowMag * otelSlowEnv[s],
+            otelErr: faultVal > 0 ? faultVal : s === 0 && totalFaults >= 3 ? 0.5 : 0,
             selectedScore: selDayMag * selEnv[s],
             dayIndex: day.dayIndex,
             topRepoId: dayFocalRepo,
-            timeLabel: day.dateLabel,
+            timeLabel: `D${String(day.dayNumber).padStart(2, '0')}`,
             label: `${day.dateLabel}${dayFocalRepo ? ` · ${dayFocalRepo}` : ''}`,
-            detail: `${day.headline} · ${day.dirtyFiles}D · ${day.healthPct}%${
+            detail: `${day.headline} · ${day.dirtyFiles}D · ${day.otelSpans} otel${
               totalFaults > 0 ? ` · ${totalFaults} alert` : ''
             } (${deltaText})`,
             healthPctVal: day.healthPct,
@@ -470,7 +476,7 @@ export function PulseWaveform({
         }
       }
 
-      const activeDayX = ((clamp(demoDayIndex, 0, totalDays - 1) + 0.38) / totalDays) * PAST_X;
+      const activeDayX = ((clamp(demoDayIndex, 0, totalDays - 1) + 0.5) / totalDays) * PAST_X;
       const lastDay = days[days.length - 1];
       const forecastWarn = (lastDay?.breachCount ?? 0) > 0 || (lastDay?.activeFaultCount ?? 0) > 0;
       const lastBin = bins[bins.length - 1];
@@ -488,28 +494,26 @@ export function PulseWaveform({
           creative: lastBin?.crewCreative ?? 1,
           west: lastBin?.zonesWest ?? 1,
           east: lastBin?.zonesEast ?? 1,
+          otelSpans: lastDay?.otelSpans ?? 0,
           dirty: lastDay?.dirtyFiles ?? 0,
           faults: (lastDay?.breachCount ?? 0) + (lastDay?.activeFaultCount ?? 0),
           healthPct: lastDay?.healthPct ?? 92,
         },
         axisTicks: [
-          { xPct: 0, label: 'Day 01' },
-          { xPct: 21.5, label: 'Day 04' },
-          { xPct: 43, label: 'Day 08' },
-          { xPct: 64.5, label: 'Day 11' },
-          { xPct: PAST_PCT, label: 'DAY 14' },
+          { xPct: 0, label: 'D01' },
+          { xPct: PAST_PCT, label: 'D14' },
           { xPct: 93, label: '+1d' },
           { xPct: 99, label: '+2d' },
         ],
       };
     }
 
-    // Live Local Mode -> bin real traceHops, OTel spans, crew check-ins & snapshots across 48 bins
+    // Live Local Mode -> bin real traceHops, OTel spans & crew check-ins across 48 bins
     const BINS = 48;
     const hops = state.traceHops ?? [];
     const spans = state.otel?.recentSpans ?? [];
     const checkins = state.progressFeed?.checkinHops ?? [];
-    const snapshots = state.snapshots ?? [];
+    const slowThresholdMs = Math.max(100, (state.otel?.p95DurationMs ?? 180) * 0.65);
 
     const parsedTimes: number[] = [];
     for (const h of hops) {
@@ -534,6 +538,9 @@ export function PulseWaveform({
     const rawBuckets = Array.from({ length: BINS }, (_, idx) => ({
       commits: 0,
       otel: 0,
+      otelOk: 0,
+      otelSlow: 0,
+      otelErr: 0,
       faults: 0,
       milestone: false,
       milestoneTitle: '',
@@ -543,7 +550,6 @@ export function PulseWaveform({
       crewCreative: 0,
       zonesWest: 0,
       zonesEast: 0,
-      dirtyPressure: 0,
       selectedScore: 0,
       repoCounts: new Map<string, number>(),
       sampleLabel: '',
@@ -571,7 +577,6 @@ export function PulseWaveform({
         else if (z.id === 'rnd_lab') b.crewRnd += weight;
         else if (z.id === 'product_offering') b.crewProduct += weight;
         else b.crewCreative += weight;
-        b.dirtyPressure += Math.max(0.25, (rep?.dirtyFiles ?? 0) * 0.25);
       } else {
         b.zonesWest += weight * 0.5;
         b.zonesEast += weight * 0.5;
@@ -604,7 +609,13 @@ export function PulseWaveform({
       const b = rawBuckets[bIdx];
       b.otel += 1;
       if (s.statusCode === 'ERROR') {
+        b.otelErr += 1;
         b.faults += 1;
+      } else if (s.durationMs >= slowThresholdMs) {
+        b.otelSlow += 1;
+        b.otelOk += 0.5;
+      } else {
+        b.otelOk += 1;
       }
       const rid = s.repoId ?? s.serviceName;
       bumpRepoActivity(b, rid, 0.85);
@@ -621,13 +632,13 @@ export function PulseWaveform({
       if (!b.sampleLabel) b.sampleLabel = `${c.agentName} @ ${c.repoId}`;
     }
 
-    // Anchor live active crew/worktree baseline & faults into trailing live bins
     const liveFaultRepos = state.repos.filter(
       (r) => r.activeFaults.length > 0 || r.hasCriticalBreach || r.otel.errorCount > 0
     );
     const nowB = rawBuckets[BINS - 1];
     if (liveFaultRepos.length > 0) {
       nowB.faults = Math.max(nowB.faults, liveFaultRepos.length);
+      nowB.otelErr = Math.max(nowB.otelErr, state.otel?.errorSpans ?? 0);
       if (!nowB.sampleLabel) nowB.sampleLabel = `${liveFaultRepos[0].id} · active fault/breach`;
       bumpRepoActivity(nowB, liveFaultRepos[0].id, 1.5);
     }
@@ -640,16 +651,6 @@ export function PulseWaveform({
     }
 
     const baseHealth = state.portfolio.overallHealthPct ?? 100;
-    const snapHealthAt = (idx: number): number => {
-      if (snapshots.length === 0) return baseHealth;
-      const pos = (idx / Math.max(1, BINS - 1)) * (snapshots.length - 1);
-      const lo = Math.floor(pos);
-      const hi = Math.min(snapshots.length - 1, Math.ceil(pos));
-      const frac = pos - lo;
-      const vLo = snapshots[lo]?.overallHealthPct ?? baseHealth;
-      const vHi = snapshots[hi]?.overallHealthPct ?? baseHealth;
-      return vLo + (vHi - vLo) * frac;
-    };
 
     for (let i = 0; i < BINS; i++) {
       const b = rawBuckets[i];
@@ -671,7 +672,6 @@ export function PulseWaveform({
 
       const resolvedRepo =
         topRepo ?? liveFaultRepos[0]?.id ?? selectedRepoId ?? state.repos[0]?.id ?? null;
-      const hPct = clamp(snapHealthAt(i) - b.faults * 2.5, 0, 100);
 
       bins.push({
         idx: i,
@@ -687,9 +687,9 @@ export function PulseWaveform({
         crewCreative: b.crewCreative,
         zonesWest: b.zonesWest,
         zonesEast: b.zonesEast,
-        healthPass: hPct,
-        healthDirty: b.dirtyPressure + (i === BINS - 1 ? state.topography.totalDirtyFiles * 0.25 : 0),
-        healthFault: b.faults,
+        otelOk: b.otelOk,
+        otelSlow: b.otelSlow,
+        otelErr: b.otelErr,
         selectedScore: b.selectedScore,
         dayIndex: null,
         topRepoId: resolvedRepo,
@@ -701,7 +701,7 @@ export function PulseWaveform({
                 b.sampleLabel ? ` — ${b.sampleLabel}` : ''
               }`
             : 'Quiet slice · 0 commits · 0 spans',
-        healthPctVal: Math.round(hPct),
+        healthPctVal: baseHealth,
         dirtyVal: state.topography.totalDirtyFiles,
       });
     }
@@ -722,6 +722,7 @@ export function PulseWaveform({
         creative: lastBin?.crewCreative ?? baseCreative,
         west: lastBin?.zonesWest ?? state.topography.westCount,
         east: lastBin?.zonesEast ?? state.topography.eastCount,
+        otelSpans: state.otel?.totalSpans ?? 0,
         dirty: state.topography.totalDirtyFiles,
         faults: liveFaultRepos.length,
         healthPct: baseHealth,
@@ -750,15 +751,16 @@ export function PulseWaveform({
       ...bins.map((b) => Math.max(b.crewProd, b.crewRnd, b.crewProduct, b.crewCreative))
     );
     const maxZones = Math.max(1, ...bins.map((b) => Math.max(b.zonesWest, b.zonesEast)));
-    const maxHealthDirty = Math.max(1, ...bins.map((b) => b.healthDirty));
-    const maxHealthFault = Math.max(0, ...bins.map((b) => b.healthFault));
+    const maxOtelOk = Math.max(1, ...bins.map((b) => b.otelOk));
+    const maxOtelSlow = Math.max(1, ...bins.map((b) => b.otelSlow));
+    const maxOtelErr = Math.max(0, ...bins.map((b) => b.otelErr));
     const maxSelected = Math.max(0, ...bins.map((b) => b.selectedScore));
 
     const curves: CurveSpec[] = [];
-    let primaryYSForDiamonds: number[] | null = null;
+    let primaryYsForDiamonds: number[] | null = null;
     let zonesWestYs: number[] | null = null;
 
-    // 1. Zones lens (West vs East)
+    // 1. Zones / R&D lens (West vs East)
     if (activeSet.has('zones')) {
       const westP = buildMonotoneSpline(
         xs,
@@ -798,46 +800,46 @@ export function PulseWaveform({
       }
     }
 
-    // 2. Health lens (Passing Guardrails + Dirty/Buildup + Breaches/Faults)
-    if (activeSet.has('health')) {
-      const passP = buildMonotoneSpline(
+    // 2. OTel lens (OK Spans + Slow/Latency Pressure + ERROR Spans)
+    if (activeSet.has('otel')) {
+      const okP = buildMonotoneSpline(
         xs,
-        bins.map((b) => b.healthPass),
-        100
+        bins.map((b) => b.otelOk),
+        maxOtelOk
       );
-      const dirtyP = buildMonotoneSpline(
+      const slowP = buildMonotoneSpline(
         xs,
-        bins.map((b) => b.healthDirty),
-        maxHealthDirty
+        bins.map((b) => b.otelSlow),
+        maxOtelSlow
       );
-      const faultP =
-        maxHealthFault > 0
+      const errP =
+        maxOtelErr > 0
           ? buildMonotoneSpline(
               xs,
-              bins.map((b) => b.healthFault),
-              Math.max(1, maxHealthFault)
+              bins.map((b) => b.otelErr),
+              Math.max(1, maxOtelErr)
             )
           : null;
 
-      if (passP) {
+      if (okP) {
         curves.push({
-          key: 'health.pass',
-          lens: 'health',
+          key: 'otel.ok',
+          lens: 'otel',
           isLead: true,
-          paths: passP,
-          color: '#34a87e',
-          strokeWidth: isMulti ? 1.8 : 2.0,
-          soloFill: 0.14,
+          paths: okP,
+          color: '#38a3c7',
+          strokeWidth: isMulti ? 1.85 : 2.0,
+          soloFill: 0.15,
           dash: isMulti ? '2 2.5' : undefined,
           zOrder: 18,
         });
       }
-      if (dirtyP) {
+      if (slowP) {
         curves.push({
-          key: 'health.dirty',
-          lens: 'health',
+          key: 'otel.slow',
+          lens: 'otel',
           isLead: false,
-          paths: dirtyP,
+          paths: slowP,
           color: '#d99b38',
           strokeWidth: 1.85,
           soloFill: 0.14,
@@ -845,12 +847,12 @@ export function PulseWaveform({
           zOrder: 20,
         });
       }
-      if (faultP) {
+      if (errP) {
         curves.push({
-          key: 'health.fault',
-          lens: 'health',
+          key: 'otel.err',
+          lens: 'otel',
           isLead: false,
-          paths: faultP,
+          paths: errP,
           color: '#e5484d',
           strokeWidth: isMulti ? 1.95 : 2.1,
           soloFill: 0.14,
@@ -935,11 +937,14 @@ export function PulseWaveform({
 
     // 4. Pulse lens (Commits/Activity emerald + OTel/Flow cyan)
     if (activeSet.has('pulse')) {
-      const otelP = buildMonotoneSpline(
-        xs,
-        bins.map((b) => b.pulseSecondary),
-        maxPulseSecondary
-      );
+      const skipRedundantOtelFlow = activeSet.has('otel');
+      const otelP = !skipRedundantOtelFlow
+        ? buildMonotoneSpline(
+            xs,
+            bins.map((b) => b.pulseSecondary),
+            maxPulseSecondary
+          )
+        : null;
       const commitP = buildMonotoneSpline(
         xs,
         bins.map((b) => b.pulsePrimary),
@@ -959,7 +964,7 @@ export function PulseWaveform({
         });
       }
       if (commitP) {
-        primaryYSForDiamonds = commitP.ys;
+        primaryYsForDiamonds = commitP.ys;
         curves.push({
           key: 'pulse.commits',
           lens: 'pulse',
@@ -977,7 +982,7 @@ export function PulseWaveform({
 
     // Anti-Spaghetti Single-Fill Discipline:
     // - Multi-lens overlay: STRICTLY ONE 0.10 area fill behind primary lead curve
-    // - Solo lens: gentle 0.14–0.16 area fills on curves with soloFill > 0
+    // - Solo lens: gentle 0.14–0.16 area fills
     const fillMap = new Map<string, number>();
     if (isMulti) {
       let leadCurve: CurveSpec | null = null;
@@ -1030,13 +1035,13 @@ export function PulseWaveform({
       cursorTopByBin[i] = minY;
     }
 
-    // Show fault spikes when pulse or health is active (deduped)
-    const showFaultNeedles = (activeSet.has('pulse') || activeSet.has('health')) && maxFaults > 0;
+    // Deduped Sacred Red fault needles on pulse / otel
+    const showFaultNeedles = (activeSet.has('pulse') || activeSet.has('otel')) && maxFaults > 0;
     const showDiamonds =
       detent !== 'compact' && (activeSet.has('pulse') || activeSet.has('zones'));
-    const diamondYs = primaryYSForDiamonds ?? zonesWestYs;
+    const diamondYs = primaryYsForDiamonds ?? zonesWestYs;
 
-    // Forecast gutter bars (86%..100%) reflecting active lens pressure
+    // Forecast gutter bars (86%..100%)
     const fp = model.forecastPressure;
     const fcMaxW = SVG_W - PAST_X - 16;
     const forecastBars: ForecastBarSpec[] = [];
@@ -1122,61 +1127,24 @@ export function PulseWaveform({
           extendsBeyond: eRatio > 0.85,
         }
       );
-    } else if (activeSet.has('health')) {
+    } else if (activeSet.has('otel')) {
       if (fp.faults > 0) {
         forecastBars.push(
           {
-            key: 'fc-hlth-fault',
+            key: 'fc-otel-err',
             y: 22,
             height: 22,
-            width: fcMaxW * 0.92,
+            width: fcMaxW * 0.9,
             color: '#e5484d',
             fill: 'rgba(229, 72, 77, 0.18)',
             isWarn: true,
             extendsBeyond: true,
           },
           {
-            key: 'fc-hlth-dirty',
+            key: 'fc-otel-ok',
             y: 52,
             height: 22,
-            width: fcMaxW * clamp(fp.dirty / 40, 0.42, 0.95),
-            color: '#d99b38',
-            fill: 'rgba(217, 155, 56, 0.18)',
-            isWarn: true,
-            extendsBeyond: fp.dirty >= 24,
-          }
-        );
-      } else {
-        forecastBars.push({
-          key: 'fc-hlth-ok',
-          y: 34,
-          height: 26,
-          width: fcMaxW * 0.78,
-          color: '#34a87e',
-          fill: 'rgba(52, 168, 126, 0.16)',
-          isWarn: false,
-          extendsBeyond: false,
-        });
-      }
-    } else {
-      // Pulse lens forecast bars
-      if (model.forecastWarn) {
-        forecastBars.push(
-          {
-            key: 'fc-pulse-warn',
-            y: 22,
-            height: 22,
-            width: fcMaxW * 0.92,
-            color: '#d99b38',
-            fill: 'rgba(217, 155, 56, 0.20)',
-            isWarn: true,
-            extendsBeyond: true,
-          },
-          {
-            key: 'fc-pulse-flow',
-            y: 52,
-            height: 22,
-            width: fcMaxW * 0.76,
+            width: fcMaxW * clamp(fp.otelSpans / 24, 0.45, 0.92),
             color: '#38a3c7',
             fill: 'rgba(56, 163, 199, 0.16)',
             isWarn: false,
@@ -1185,19 +1153,53 @@ export function PulseWaveform({
         );
       } else {
         forecastBars.push({
-          key: 'fc-pulse-steady',
+          key: 'fc-otel-steady',
           y: 34,
           height: 26,
           width: fcMaxW * 0.78,
           color: '#38a3c7',
-          fill: 'rgba(56, 163, 199, 0.15)',
+          fill: 'rgba(56, 163, 199, 0.16)',
           isWarn: false,
           extendsBeyond: false,
         });
       }
+    } else if (model.forecastWarn) {
+      forecastBars.push(
+        {
+          key: 'fc-pulse-warn',
+          y: 22,
+          height: 22,
+          width: fcMaxW * 0.92,
+          color: '#d99b38',
+          fill: 'rgba(217, 155, 56, 0.20)',
+          isWarn: true,
+          extendsBeyond: true,
+        },
+        {
+          key: 'fc-pulse-flow',
+          y: 52,
+          height: 22,
+          width: fcMaxW * 0.76,
+          color: '#38a3c7',
+          fill: 'rgba(56, 163, 199, 0.16)',
+          isWarn: false,
+          extendsBeyond: false,
+        }
+      );
+    } else {
+      forecastBars.push({
+        key: 'fc-pulse-steady',
+        y: 34,
+        height: 26,
+        width: fcMaxW * 0.78,
+        color: '#38a3c7',
+        fill: 'rgba(56, 163, 199, 0.15)',
+        isWarn: false,
+        extendsBeyond: false,
+      });
     }
 
-    // Compact Y-scale peak badge adapting to active lenses
+    // Compact Y-scale peak badge
     const scaleParts: string[] = [];
     if (activeSet.has('pulse')) {
       const peakP = Math.round(maxPulsePrimary);
@@ -1216,10 +1218,10 @@ export function PulseWaveform({
       const peakE = Math.round(Math.max(...bins.map((b) => b.zonesEast)));
       scaleParts.push(`${peakW}W/${peakE}E`);
     }
-    if (activeSet.has('health')) {
-      const minH = Math.round(Math.min(...bins.map((b) => b.healthPass)));
-      const maxH = Math.round(Math.max(...bins.map((b) => b.healthPass)));
-      scaleParts.push(`hlth ${minH}–${maxH}%`);
+    if (activeSet.has('otel')) {
+      scaleParts.push(
+        `otel ${Math.round(maxOtelOk)} ok${maxOtelErr > 0 ? ` · ${Math.round(maxOtelErr)} err` : ''}`
+      );
     }
 
     return {
@@ -1244,8 +1246,10 @@ export function PulseWaveform({
         tone: 'em',
         text: model.mode === 'demo' ? `${bin.dirtyVal}D` : `${Math.round(bin.pulsePrimary)}c`,
       });
-      segments.push({ tone: 'cy', text: `${Math.round(bin.pulseSecondary)} otel` });
-      if (bin.faults > 0 && !activeSet.has('health')) {
+      if (!activeSet.has('otel')) {
+        segments.push({ tone: 'cy', text: `${Math.round(bin.pulseSecondary)} otel` });
+      }
+      if (bin.faults > 0 && !activeSet.has('otel')) {
         segments.push({ tone: 'co', text: `${bin.faults}!` });
       }
     }
@@ -1267,11 +1271,11 @@ export function PulseWaveform({
       segments.push({ tone: 'vi', text: `${Math.round(bin.zonesEast)}E` });
     }
 
-    if (activeSet.has('health')) {
-      segments.push({ tone: 'em', text: `${bin.healthPctVal}%` });
-      segments.push({ tone: 'am', text: `${Math.round(bin.healthDirty)}D` });
-      if (bin.faults > 0) {
-        segments.push({ tone: 'co', text: `${bin.faults}!` });
+    if (activeSet.has('otel')) {
+      segments.push({ tone: 'cy', text: `${Math.round(bin.otelOk)} ok` });
+      segments.push({ tone: 'am', text: `${Math.round(bin.otelSlow)} slow` });
+      if (bin.otelErr > 0) {
+        segments.push({ tone: 'co', text: `${Math.round(bin.otelErr)} err` });
       }
     }
 
@@ -1286,7 +1290,7 @@ export function PulseWaveform({
       isForecast: false,
       hintText:
         model.mode === 'demo'
-          ? 'drag to morph'
+          ? 'drag to scrub'
           : bin.topRepoId
           ? `click → ${bin.topRepoId}`
           : undefined,
@@ -1309,11 +1313,11 @@ export function PulseWaveform({
     if (fp.dirty > 0) {
       segments.push({ tone: 'am', text: `${fp.dirty}D pressure` });
     }
-    segments.push({ tone: 'cy', text: `${fp.healthPct}% projected` });
+    segments.push({ tone: 'cy', text: `${fp.otelSpans} otel` });
 
     return {
       label: aheadLabel,
-      detail: `${fp.faults > 0 ? `${fp.faults} alert pressure · ` : ''}${fp.dirty}D · ${fp.healthPct}% projected`,
+      detail: `${fp.faults > 0 ? `${fp.faults} alert · ` : ''}${fp.dirty}D · ${fp.otelSpans} otel`,
       isFault: fp.faults > 0,
       timeLabel: aheadLabel,
       segments,
@@ -1323,7 +1327,7 @@ export function PulseWaveform({
     };
   };
 
-  // Keep live readout refreshed if activeLenses change while cursor is parked on a bin
+  // Refresh live readout if lenses change while hovering a bin
   useEffect(() => {
     if (!onScrubChange) return;
     if (inForecast) {
@@ -1513,15 +1517,17 @@ export function PulseWaveform({
   };
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (model.mode !== 'demo' || !demoManifest || !onSelectDay) return;
+    if (model.mode !== 'demo' || !demoManifest) return;
     const total = demoManifest.days.length;
     if (total === 0) return;
     if (e.key === 'ArrowLeft') {
       e.preventDefault();
-      onSelectDay(Math.max(0, demoDayIndex - 1));
+      if (onPrevDay) onPrevDay();
+      else onSelectDay?.(Math.max(0, demoDayIndex - 1));
     } else if (e.key === 'ArrowRight') {
       e.preventDefault();
-      onSelectDay(Math.min(total - 1, demoDayIndex + 1));
+      if (onNextDay) onNextDay();
+      else onSelectDay?.(Math.min(total - 1, demoDayIndex + 1));
     }
   };
 
@@ -1547,7 +1553,7 @@ export function PulseWaveform({
         onPointerLeave={handlePointerLeave}
         onKeyDown={handleKeyDown}
         role="slider"
-        aria-label="Multi-lens Activity River waveform — hover to scrub and illuminate 3D peak beacon, click and drag to scrub history"
+        aria-label="Multi-lens Fleet River waveform — hover to scrub and illuminate 3D peak beacon, click and drag to scrub history"
         aria-valuemin={1}
         aria-valuemax={demoManifest?.days.length ?? 14}
         aria-valuenow={demoDayIndex + 1}
@@ -1572,13 +1578,13 @@ export function PulseWaveform({
                 y1="0"
                 x2="0"
                 y2="7"
-                stroke="rgba(100, 126, 158, 0.22)"
+                stroke="rgba(100, 126, 158, 0.20)"
                 strokeWidth="1.4"
               />
             </pattern>
           </defs>
 
-          {/* Horizontal and vertical observatory reference guides */}
+          {/* Horizontal and vertical observatory reference hairlines */}
           {[28, 52, 74].map((gy) => (
             <line
               key={`hg-${gy}`}
@@ -1586,7 +1592,7 @@ export function PulseWaveform({
               y1={gy}
               x2={PAST_X}
               y2={gy}
-              stroke="rgba(35, 51, 75, 0.38)"
+              stroke="rgba(35, 51, 75, 0.34)"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
             />
@@ -1598,7 +1604,7 @@ export function PulseWaveform({
               y1="0"
               x2={gx}
               y2={PLOT_BOTTOM}
-              stroke="rgba(35, 51, 75, 0.36)"
+              stroke="rgba(35, 51, 75, 0.34)"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
             />
@@ -1650,7 +1656,7 @@ export function PulseWaveform({
             vectorEffect="non-scaling-stroke"
           />
 
-          {/* Single-fill anti-spaghetti area fills (strictly 1 soft 0.10 fill when multi-overlaid) */}
+          {/* Anti-spaghetti area fills (strictly 1 soft 0.10 fill when multi-overlaid) */}
           {visuals.curves.map((c) => {
             const opacity = visuals.fillMap.get(c.key);
             if (!opacity) return null;
@@ -1712,7 +1718,7 @@ export function PulseWaveform({
               );
             })}
 
-          {/* Selected-Repo Spotlight white dashed curve on top of all lens curves */}
+          {/* Selected-Repo Spotlight white dashed curve */}
           {visuals.spotlightSpline && (
             <path
               data-testid="pulse-spotlight-curve"
@@ -1727,15 +1733,15 @@ export function PulseWaveform({
             />
           )}
 
-          {/* Synchronized Hover Day Band linking Day pills <-> Waveform <-> 3D Terrain */}
+          {/* Synchronized Hover Day Band linking Day ticks <-> Waveform <-> 3D Peak Beacon */}
           {hoveredBandRect && (
             <rect
               x={hoveredBandRect.x}
               y="0"
               width={hoveredBandRect.width}
               height={PLOT_BOTTOM}
-              fill="rgba(56, 189, 248, 0.10)"
-              stroke="rgba(103, 211, 234, 0.35)"
+              fill="rgba(56, 189, 248, 0.09)"
+              stroke="rgba(103, 211, 234, 0.34)"
               strokeWidth="1"
               vectorEffect="non-scaling-stroke"
             />
@@ -1749,19 +1755,19 @@ export function PulseWaveform({
               x2={model.activeDayX}
               y2={PLOT_BOTTOM}
               stroke="#67d3ea"
-              strokeOpacity="0.90"
-              strokeWidth="1.5"
+              strokeOpacity="0.88"
+              strokeWidth="1.45"
               vectorEffect="non-scaling-stroke"
             />
           )}
 
-          {/* NOW / DAY 14 vertical divider at 86% */}
+          {/* NOW / D14 vertical divider at 86% */}
           <line
             x1={PAST_X}
             y1="0"
             x2={PAST_X}
             y2={PLOT_BOTTOM}
-            stroke="rgba(103, 211, 234, 0.72)"
+            stroke="rgba(56, 163, 199, 0.78)"
             strokeWidth="1.4"
             vectorEffect="non-scaling-stroke"
           />
@@ -1792,7 +1798,7 @@ export function PulseWaveform({
             ) : null
           )}
 
-        {/* Tactile draggable cyan Time Fader Handle perched on the active day hairline */}
+        {/* Sleek playhead handle marker aligned to active day */}
         <div
           className={`pulse-fader-handle ${isDragging ? 'is-dragging' : ''}`}
           data-testid="pulse-fader-handle"
@@ -1851,20 +1857,93 @@ export function PulseWaveform({
         )}
       </div>
 
-      {/* Live mode compact X-axis time ticks */}
-      {model.mode === 'live' && detent !== 'compact' && (
-        <div className="pulse-axis-row mono" aria-hidden="true">
-          {model.axisTicks.map((tick) => (
-            <span
-              key={tick.label}
-              className={`pulse-axis-tick ${tick.label === 'NOW' ? 'is-now' : ''}`}
-              style={{ left: `${tick.xPct}%` }}
-            >
-              {tick.label}
-            </span>
-          ))}
-        </div>
-      )}
+      {/* Integrated Clickable D01..D14 X-Axis (demo mode) OR Time Ticks (live mode) */}
+      {detent !== 'compact' &&
+        (model.mode === 'demo' && demoManifest ? (
+          <div
+            className="pulse-axis-row is-demo-axis mono"
+            role="group"
+            aria-label="14-day historical timeline axis"
+            onMouseLeave={() => {
+              if (draggingRef.current) return;
+              onHoverDay?.(null);
+              onHoverRepo?.(null);
+              onScrubChange?.(null);
+            }}
+          >
+            <div className="pulse-day-grid">
+              {demoManifest.days.map((day) => {
+                const isActive = day.dayIndex === demoDayIndex;
+                const isHovered = day.dayIndex === hoveredDayIndex;
+                const hasFault = day.breachCount > 0 || day.activeFaultCount > 0;
+                const dayCode = `D${String(day.dayNumber).padStart(2, '0')}`;
+                const peakBin = model.bins[day.dayIndex * 4 + 1] ?? null;
+
+                return (
+                  <button
+                    key={day.dayIndex}
+                    type="button"
+                    data-testid={`day-btn-${day.dayNumber}`}
+                    data-day-index={day.dayIndex}
+                    data-has-breach={hasFault ? 'true' : 'false'}
+                    aria-pressed={isActive}
+                    className={`pulse-day-tick ${isActive ? 'is-active' : ''} ${
+                      isHovered ? 'is-hovered' : ''
+                    } ${hasFault ? 'has-breach' : ''}`}
+                    title={`${day.dateLabel} (${day.isoDate}) — ${day.headline} · ${day.healthPct}% hlth · ${day.dirtyFiles} dirty${
+                      hasFault ? ` · ${day.breachCount} breach, ${day.activeFaultCount} fault` : ''
+                    }`}
+                    onClick={() => onSelectDay?.(day.dayIndex)}
+                    onMouseEnter={() => {
+                      onHoverDay?.(day.dayIndex);
+                      onHoverRepo?.(day.focusRepoId ?? null);
+                      if (peakBin) {
+                        onScrubChange?.(buildBinReadout(peakBin));
+                      }
+                    }}
+                    onFocus={() => {
+                      onHoverDay?.(day.dayIndex);
+                      onHoverRepo?.(day.focusRepoId ?? null);
+                      if (peakBin) {
+                        onScrubChange?.(buildBinReadout(peakBin));
+                      }
+                    }}
+                    onBlur={() => {
+                      onHoverDay?.(null);
+                      onHoverRepo?.(null);
+                      onScrubChange?.(null);
+                    }}
+                  >
+                    <span className="pulse-day-label">{dayCode}</span>
+                    {hasFault && (
+                      <span
+                        className="pulse-day-fault-dot"
+                        data-testid="day-fault-dot"
+                        aria-hidden="true"
+                      />
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="pulse-fc-axis" aria-hidden="true">
+              <span className="pulse-fc-tick">+1d</span>
+              <span className="pulse-fc-tick is-end">+2d</span>
+            </div>
+          </div>
+        ) : (
+          <div className="pulse-axis-row mono" aria-hidden="true">
+            {model.axisTicks.map((tick) => (
+              <span
+                key={tick.label}
+                className={`pulse-axis-tick ${tick.label === 'NOW' ? 'is-now' : ''}`}
+                style={{ left: `${tick.xPct}%` }}
+              >
+                {tick.label}
+              </span>
+            ))}
+          </div>
+        ))}
     </div>
   );
 }

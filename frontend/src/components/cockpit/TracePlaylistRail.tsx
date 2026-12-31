@@ -6,7 +6,6 @@ import type {
   TraceTheatreHop,
   TraceTimeWindow,
 } from '../../utils/traceTheatre';
-import { InfoPopover } from './InfoPopover';
 
 interface TracePlaylistRailProps {
   hops: TraceTheatreHop[];
@@ -37,7 +36,6 @@ export function TracePlaylistRail({
   onJumpToHop,
   onCollapseToRibbon,
   onExitTrace,
-  onNavigate,
 }: TracePlaylistRailProps) {
   const activeRowRef = useRef<HTMLButtonElement | null>(null);
   const total = hops.length;
@@ -72,9 +70,8 @@ export function TracePlaylistRail({
           <p className="rail-subtitle">Space Play/Pause · ←/→ Step · Click any hop to jump</p>
         </div>
 
-        {/* Uniform Top-Right Family-C Windowing Group: (i), ↙, × */}
+        {/* Uniform Top-Right Windowing Group: ↙, × */}
         <div className="ui-fam-c-group">
-          <InfoPopover topicId="trace" align="right" onOpenFieldGuide={onNavigate} />
           {onCollapseToRibbon && (
             <button
               type="button"

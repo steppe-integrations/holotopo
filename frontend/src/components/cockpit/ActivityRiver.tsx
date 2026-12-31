@@ -1,17 +1,23 @@
 import { useMemo, useRef, useState } from 'react';
 import { getFactoryZone } from '../../engine/terrainMath';
-import type { AppView, DemoTimelineManifest, HudState, RiverDetent } from '../../types';
+import type {
+  AppMode,
+  DemoTimelineManifest,
+  HudState,
+  RiverDetent,
+  RuntimeMode,
+} from '../../types';
 import { formatSpeed } from '../../utils/traceTheatre';
 import type { TracePlaybackSpeed, TraceTheatreHop } from '../../utils/traceTheatre';
-import { InfoPopover } from './InfoPopover';
 import { PulseWaveform } from './PulseWaveform';
 import type { PulseScrubReadout, RiverLens } from './PulseWaveform';
-import { TimelineScrubber } from './TimelineScrubber';
 import { TraceDeck } from './TraceDeck';
 
 export interface ActivityRiverProps {
   state: HudState | null;
   online: boolean;
+  runtimeMode: RuntimeMode;
+  effectiveMode: AppMode;
   activeLenses: RiverLens[];
   detent: RiverDetent;
   collapsed?: boolean;
@@ -39,7 +45,6 @@ export interface ActivityRiverProps {
   onCustomResizeHeight?: (heightPx: number) => void;
   onFocusRepo: (repoId: string, focusRuleId?: string) => void;
   onInspectFromTrace: (repoId: string) => void;
-  onNavigate?: (view: AppView, query?: string) => void;
 }
 
 const LENS_DEFS: Array<{ id: RiverLens; label: string; summary: string }> = [
@@ -51,34 +56,32 @@ const LENS_DEFS: Array<{ id: RiverLens; label: string; summary: string }> = [
   {
     id: 'crew',
     label: 'Crew',
-    summary: 'Multi-line crew & agent activity across Production, R&D, Product & Creative',
+    summary: 'Active crew & agent activity across Production, R&D, Product & Creative',
   },
   {
     id: 'zones',
-    label: 'Zones',
+    label: 'Zones / R&D',
     summary: 'West (Product & Production) vs. East (R&D Lab & Creative Space) balance',
   },
   {
-    id: 'health',
-    label: 'Health',
-    summary: 'Passing guardrail health, dirty buildup pressure & breach/fault incidents',
+    id: 'otel',
+    label: 'OTel',
+    summary: 'OpenTelemetry OK spans, latency/buildup pressure & ERROR bursts',
   },
 ];
 
-const DETENTS: Array<{ id: RiverDetent; glyph: string; title: string }> = [
-  { id: 'compact', glyph: 'S', title: 'Small river height' },
-  { id: 'std', glyph: 'M', title: 'Medium river height' },
-  { id: 'tall', glyph: 'L', title: 'Large river height' },
-  {
-    id: 'half',
-    glyph: '½',
-    title: 'Half screen (50%) — expanded multi-line Activity River',
-  },
+const DETENTS: Array<{ id: RiverDetent; label: string; title: string }> = [
+  { id: 'compact', label: 'Compact', title: 'Compact (76px): slim River sparkline + source strip' },
+  { id: 'std', label: 'Std', title: 'Standard: balanced multi-line Fleet River' },
+  { id: 'tall', label: 'Tall', title: 'Tall: expanded Fleet River observatory' },
+  { id: 'half', label: '½', title: 'Half screen (50%) — expanded multi-line Fleet River' },
 ];
 
 export function ActivityRiver({
   state,
   online,
+  runtimeMode,
+  effectiveMode,
   activeLenses,
   detent,
   collapsed = false,
@@ -106,7 +109,6 @@ export function ActivityRiver({
   onCustomResizeHeight,
   onFocusRepo,
   onInspectFromTrace,
-  onNavigate,
 }: ActivityRiverProps) {
   const [scrubReadout, setScrubReadout] = useState<PulseScrubReadout | null>(null);
   const [hoveredDayIndex, setHoveredDayIndex] = useState<number | null>(null);
@@ -129,11 +131,11 @@ export function ActivityRiver({
   const effectiveDetent: RiverDetent =
     customHeightPx === null
       ? detent
-      : customHeightPx < 145
+      : customHeightPx < 120
       ? 'compact'
-      : customHeightPx >= 400
+      : customHeightPx >= 390
       ? 'half'
-      : customHeightPx >= 290
+      : customHeightPx >= 270
       ? 'tall'
       : 'std';
 
@@ -141,6 +143,7 @@ export function ActivityRiver({
     const repos = state?.repos ?? [];
     const gitHops = state?.traceHops ?? [];
     const otelSpans = state?.otel?.totalSpans ?? 0;
+    const otelErrors = state?.otel?.errorSpans ?? 0;
     const activeFaultCount = repos.filter(
       (r) => r.activeFaults.length > 0 || r.hasCriticalBreach || r.otel.errorCount > 0
     ).length;
@@ -163,10 +166,20 @@ export function ActivityRiver({
       else crewCreative += c;
     }
 
+    const totalCrew =
+      state?.progressFeed?.agents.length ?? crewProd + crewRnd + crewSdk + crewCreative;
+    const activeCrew =
+      state?.progressFeed?.activeCount ??
+      state?.progressFeed?.agents.filter((a) => a.status === 'active' || a.status === 'recent')
+        .length ??
+      totalCrew;
+
     return {
+      repoCount: repos.length,
       dirtyFiles: state?.topography.totalDirtyFiles ?? 0,
       commitCount: gitHops.length,
       otelSpans,
+      otelErrors,
       activeFaultCount,
       milestoneCount,
       westCount: state?.topography.westCount ?? 0,
@@ -176,7 +189,10 @@ export function ActivityRiver({
       crewRnd,
       crewSdk,
       crewCreative,
-      totalCrew: state?.progressFeed?.agents.length ?? crewProd + crewRnd + crewSdk + crewCreative,
+      totalCrew,
+      activeCrew,
+      progressConnected: Boolean(state?.progressFeed?.connected),
+      readOnlyExternal: Boolean(state?.workspace.readOnlyExternal),
     };
   }, [state, demoManifest]);
 
@@ -189,19 +205,21 @@ export function ActivityRiver({
 
     if (activeSet.has('pulse')) {
       items.push(
-        <span key="leg-pulse-p" className="ro-leg">
+        <span key="leg-pulse-c" className="ro-leg">
           <i className="ro-sw ro-em" />
           {demoManifest
-            ? `${fourUp ? '' : 'Dirty '}${summary.dirtyFiles}D`
+            ? `${fourUp ? '' : 'Commits '}${summary.commitCount}`
             : `${fourUp ? 'C ' : 'Commits '}${summary.commitCount}`}
         </span>
       );
-      items.push(
-        <span key="leg-pulse-o" className="ro-leg">
-          <i className={`ro-sw ${activeSet.has('crew') ? 'ro-cy-dash' : 'ro-cy'}`} />
-          {fourUp ? `${summary.otelSpans}o` : `OTel ${summary.otelSpans}`}
-        </span>
-      );
+      if (!activeSet.has('otel')) {
+        items.push(
+          <span key="leg-pulse-o" className="ro-leg">
+            <i className={`ro-sw ${activeSet.has('crew') ? 'ro-cy-dash' : 'ro-cy'}`} />
+            {fourUp ? `${summary.otelSpans}o` : `OTel ${summary.otelSpans}`}
+          </span>
+        );
+      }
       if (!fourUp && summary.milestoneCount > 0) {
         items.push(
           <span key="leg-pulse-ms" className="ro-leg">
@@ -210,11 +228,11 @@ export function ActivityRiver({
           </span>
         );
       }
-      if (summary.activeFaultCount > 0 && !activeSet.has('health')) {
+      if (summary.activeFaultCount > 0 && !activeSet.has('otel')) {
         items.push(
           <span key="leg-pulse-f" className="ro-leg ro-co">
             <i className="ro-sw ro-co" />
-            {summary.activeFaultCount}!
+            {summary.activeFaultCount} fault
           </span>
         );
       }
@@ -257,7 +275,7 @@ export function ActivityRiver({
           <span key="leg-zones-m" className="ro-leg">
             <i className="ro-sw ro-sap-dash" />
             <i className="ro-sw ro-vi" />
-            W {summary.westCount} / E {summary.eastCount}
+            West {summary.westCount} / East {summary.eastCount}
           </span>
         );
       } else {
@@ -274,26 +292,26 @@ export function ActivityRiver({
       }
     }
 
-    if (activeSet.has('health')) {
+    if (activeSet.has('otel')) {
       items.push(
-        <span key="leg-hlth-p" className="ro-leg">
-          <i className={`ro-sw ${isMulti ? 'ro-em-dot' : 'ro-em'}`} />
-          {summary.healthPct != null ? `Hlth ${summary.healthPct}%` : 'Hlth ctx ?'}
+        <span key="leg-otel-ok" className="ro-leg">
+          <i className={`ro-sw ${isMulti ? 'ro-cy-dash' : 'ro-cy'}`} />
+          OTel {summary.otelSpans}
         </span>
       );
       if (!fourUp) {
         items.push(
-          <span key="leg-hlth-d" className="ro-leg">
+          <span key="leg-otel-slow" className="ro-leg">
             <i className="ro-sw ro-am-dash" />
             {summary.dirtyFiles}D
           </span>
         );
       }
-      if (summary.activeFaultCount > 0) {
+      if (summary.otelErrors > 0 || summary.activeFaultCount > 0) {
         items.push(
-          <span key="leg-hlth-f" className="ro-leg ro-co">
+          <span key="leg-otel-err" className="ro-leg ro-co">
             <i className="ro-sw ro-co" />
-            {summary.activeFaultCount} alert
+            {summary.otelErrors > 0 ? `${summary.otelErrors} err` : `${summary.activeFaultCount} fault`}
           </span>
         );
       }
@@ -314,7 +332,7 @@ export function ActivityRiver({
           ))}
         </span>
         <span className="ro-hint">
-          {normalizedLenses.length >= 3 ? 'scrub' : 'hover to scrub · dbl-click to solo'}
+          {normalizedLenses.length >= 3 ? 'scrub' : 'hover to scrub'}
         </span>
       </>
     );
@@ -365,15 +383,111 @@ export function ActivityRiver({
     );
   };
 
+  const renderSourceHealthStrip = () => {
+    const isDemo = runtimeMode === 'static-demo';
+    const is3am = effectiveMode === '3am';
+    const totalDays = demoManifest?.days.length ?? 14;
+    const isRewound = isDemo && demoDayIndex < Math.max(0, totalDays - 1);
+    const activeDayNum = demoDayIndex + 1;
+
+    const crewCls = !online
+      ? 'src-offline'
+      : isDemo || summary.progressConnected
+      ? summary.activeCrew > 0
+        ? 'src-ok'
+        : 'src-stale'
+      : 'src-stale';
+    const crewLabel = !online
+      ? 'crew offline'
+      : isDemo || summary.progressConnected
+      ? `crew ${summary.totalCrew} active`
+      : 'crew standby';
+
+    const otelCls = !online
+      ? 'src-offline'
+      : summary.otelErrors > 0
+      ? 'src-stale'
+      : 'src-ok';
+    const otelLabel = !online
+      ? 'otel ctx ?'
+      : summary.otelErrors > 0
+      ? `otel ${summary.otelSpans} spans (${summary.otelErrors} err)`
+      : `otel ${summary.otelSpans} spans`;
+
+    const guardCls = !online
+      ? 'src-offline'
+      : summary.activeFaultCount > 0
+      ? 'src-stale'
+      : 'src-ok';
+    const guardLabel = !online
+      ? 'guardrails ctx ?'
+      : `guardrails ${summary.repoCount}r`;
+
+    const sourceCls = !online
+      ? 'src-offline'
+      : isRewound
+      ? 'src-stale'
+      : !isDemo && summary.readOnlyExternal
+      ? 'src-stale'
+      : 'src-ok';
+    const sourceLabel = !online
+      ? 'collector unreachable'
+      : isDemo
+      ? isRewound
+        ? `14d replay · D${String(activeDayNum).padStart(2, '0')} rewound`
+        : '14d replay'
+      : summary.readOnlyExternal
+      ? 'live tier-a read-only'
+      : 'live local';
+
+    const postureCls = !online ? 'src-offline' : is3am ? 'src-stale' : 'src-ok';
+    const postureLabel = !online
+      ? 'offline · ctx ?'
+      : is3am
+      ? '3 am lock · read-only'
+      : 'observe 0 blocked';
+
+    const tags = [
+      { key: 'crew', cls: crewCls, text: crewLabel },
+      { key: 'otel', cls: otelCls, text: otelLabel },
+      { key: 'guardrails', cls: guardCls, text: guardLabel },
+      { key: 'source', cls: sourceCls, text: sourceLabel },
+      { key: 'posture', cls: postureCls, text: postureLabel },
+    ];
+
+    return (
+      <div
+        className="source-health-strip mono"
+        data-testid="source-health-strip"
+        role="status"
+        aria-label="Live telemetry source health"
+      >
+        {tags.map((tag, idx) => (
+          <span key={tag.key} className="src-tag">
+            {idx > 0 && (
+              <span className="src-sep" aria-hidden="true">
+                ·
+              </span>
+            )}
+            <span className={`src-dot ${tag.cls}`} aria-hidden="true">
+              ●
+            </span>
+            <span className={tag.cls === 'src-offline' ? 'src-offline' : undefined}>{tag.text}</span>
+          </span>
+        ))}
+      </div>
+    );
+  };
+
   return (
     <section
       ref={dockRef}
       className={`river-dock ${resizing ? 'is-resizing' : ''} ${collapsed ? 'is-collapsed' : ''}`}
       data-testid="activity-river"
       data-collapsed={collapsed ? 'true' : 'false'}
-      aria-label={traceActive ? 'Trace Deck' : 'Multi-Lens Activity River'}
+      aria-label={traceActive ? 'Trace Deck' : 'Multi-Lens Fleet River'}
     >
-      {/* Tactile draggable top splitter handle (double-click toggles M <-> Half Screen) */}
+      {/* Tactile draggable top splitter handle (double-click toggles Std <-> Half Screen) */}
       {!collapsed && (
         <div
           className={`river-resize-handle ${resizing ? 'is-resizing' : ''}`}
@@ -443,11 +557,11 @@ export function ActivityRiver({
             </>
           ) : (
             <>
-              <span className="stage-label">ACTIVITY RIVER</span>
+              <span className="stage-label">FLEET RIVER</span>
               <div
                 className="river-tabs river-lens-group"
                 role="group"
-                aria-label="Activity River overlay lenses"
+                aria-label="Fleet River overlay lenses"
               >
                 {LENS_DEFS.map((lens) => {
                   const isActive = activeSet.has(lens.id);
@@ -482,6 +596,34 @@ export function ActivityRiver({
                   );
                 })}
               </div>
+
+              {showScrubber && demoManifest && onToggleTimelinePlay && (
+                <button
+                  type="button"
+                  className={`river-play-btn mono ${timelinePlaying ? 'is-playing' : ''}`}
+                  data-testid="timeline-play-btn"
+                  aria-pressed={timelinePlaying}
+                  onClick={() => {
+                    if (collapsed && onToggleCollapse) {
+                      onToggleCollapse();
+                    }
+                    onToggleTimelinePlay();
+                  }}
+                  title={
+                    timelinePlaying
+                      ? 'Pause 14-day evolution (Space)'
+                      : 'Play 14-day evolution (Space)'
+                  }
+                >
+                  {timelinePlaying ? '⏸ 14d' : '▶ 14d'}
+                </button>
+              )}
+
+              {loadingDemoDay && (
+                <span className="river-sync-tag mono" aria-live="polite">
+                  SYNC
+                </span>
+              )}
             </>
           )}
         </div>
@@ -497,19 +639,15 @@ export function ActivityRiver({
           </div>
         )}
 
-        {/* Right Windowing Controls: (i), S · M · L · ½ detents + Collapse toggle */}
-        <div className="ui-fam-c-group" role="group" aria-label="Activity River sizing and collapse">
-          <InfoPopover
-            topicId={traceActive ? 'trace' : 'pulse'}
-            align="up-right"
-            onOpenFieldGuide={onNavigate}
-          />
+        {/* Right Plain-Text Hairline Height Detents + Collapse Toggle (ZERO (i) icons!) */}
+        <div className="river-detent-group" role="group" aria-label="Fleet River height and collapse">
           {DETENTS.map((d) => (
             <button
               key={d.id}
               type="button"
               data-testid={`detent-${d.id}`}
-              className={`ui-fam-c ui-fam-c-detent ${
+              data-detent={d.id}
+              className={`detent-btn ${
                 !collapsed && !isCustomHeight && detent === d.id ? 'active is-active' : ''
               }`}
               onClick={() => {
@@ -522,22 +660,18 @@ export function ActivityRiver({
               aria-label={d.title}
               aria-pressed={!collapsed && !isCustomHeight && detent === d.id}
             >
-              {d.glyph}
+              {d.label}
             </button>
           ))}
           {onToggleCollapse && (
             <button
               type="button"
-              className="ui-fam-c ui-fam-c-collapse"
+              className="detent-btn river-collapse-btn"
               data-testid="river-collapse-btn"
               aria-expanded={!collapsed}
               onClick={onToggleCollapse}
-              title={
-                collapsed
-                  ? 'Expand Activity River'
-                  : 'Collapse Activity River to slim header bar'
-              }
-              aria-label={collapsed ? 'Expand Activity River' : 'Collapse Activity River'}
+              title={collapsed ? 'Expand Fleet River' : 'Collapse Fleet River to slim header strip'}
+              aria-label={collapsed ? 'Expand Fleet River' : 'Collapse Fleet River'}
             >
               {collapsed ? '▴' : '—'}
             </button>
@@ -545,19 +679,19 @@ export function ActivityRiver({
         </div>
       </div>
 
-      {!collapsed &&
-        (traceActive && online && state ? (
-          <TraceDeck
-            hops={traceHops}
-            stepIndex={safeTraceIdx}
-            onInspectRepo={onInspectFromTrace}
-          />
-        ) : (
-          <>
+      {!collapsed && (
+        <>
+          {traceActive && online && state ? (
+            <TraceDeck
+              hops={traceHops}
+              stepIndex={safeTraceIdx}
+              onInspectRepo={onInspectFromTrace}
+            />
+          ) : (
             <div className="river-body is-pulse-body">
               {!online || !state ? (
                 <div className="muted mono small river-offline-note">
-                  Activity River awaiting telemetry — unverified history shown honestly as ctx ?.
+                  Fleet River awaiting telemetry — unverified history shown honestly as ctx ?.
                 </div>
               ) : (
                 <PulseWaveform
@@ -569,6 +703,8 @@ export function ActivityRiver({
                   detent={effectiveDetent}
                   selectedRepoId={selectedRepoId}
                   onSelectDay={onSelectDay}
+                  onPrevDay={onPrevDay}
+                  onNextDay={onNextDay}
                   onHoverDay={setHoveredDayIndex}
                   onHoverRepo={onHoverRepo}
                   onFocusRepo={(id) => onFocusRepo(id)}
@@ -576,29 +712,11 @@ export function ActivityRiver({
                 />
               )}
             </div>
+          )}
 
-            {showScrubber &&
-              demoManifest &&
-              onSelectDay &&
-              onPrevDay &&
-              onNextDay &&
-              onToggleTimelinePlay && (
-                <TimelineScrubber
-                  manifest={demoManifest}
-                  dayIndex={demoDayIndex}
-                  hoveredDayIndex={hoveredDayIndex}
-                  playing={timelinePlaying}
-                  loadingDay={loadingDemoDay}
-                  onSelectDay={onSelectDay}
-                  onHoverDay={setHoveredDayIndex}
-                  onHoverRepo={onHoverRepo}
-                  onPrevDay={onPrevDay}
-                  onNextDay={onNextDay}
-                  onTogglePlay={onToggleTimelinePlay}
-                />
-              )}
-          </>
-        ))}
+          {renderSourceHealthStrip()}
+        </>
+      )}
     </section>
   );
 }

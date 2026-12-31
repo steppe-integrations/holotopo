@@ -532,29 +532,29 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                       <tbody>
                         <tr>
                           <td className="tb-mono"><strong>1</strong></td>
-                          <td>Health</td>
-                          <td>Guardrail health &amp; alerts; Sacred Red (`#e5484d`) strictly on real faults/breaches/errors</td>
+                          <td>Weariness</td>
+                          <td>Guardrail health, weariness &amp; drift; Sacred Red (`#e5484d`) strictly restrained to upper summit caps of real faults/breaches/errors</td>
                           <td>Core Git + OTel</td>
                           <td className="tb-no-print">
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('demo', 'drape=1')}>
-                              Open Lens 1 →
+                              Open Drape 1 →
                             </button>
                           </td>
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>2</strong></td>
-                          <td>Volume</td>
+                          <td>Build-Up</td>
                           <td>Worktrees, dirty/untracked files, stale branches, unpushed drift</td>
                           <td>Core Git</td>
                           <td className="tb-no-print">
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('demo', 'drape=2')}>
-                              Open Lens 2 →
+                              Open Drape 2 →
                             </button>
                           </td>
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>3</strong></td>
-                          <td>Zones</td>
+                          <td>Zones / R&amp;D</td>
                           <td>4-zone spectrum across `X = 0` meridian: `PRODUCT OFFERING · PRODUCTION LINE` (West) vs. `R&amp;D LAB · CREATIVE SPACE` (East)</td>
                           <td>
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('ontology')}>
@@ -563,14 +563,14 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                           </td>
                           <td className="tb-no-print">
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('demo', 'drape=3&tab=ontology')}>
-                              Open Lens 3 →
+                              Open Drape 3 →
                             </button>
                           </td>
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>4 · 5</strong></td>
-                          <td>Similar &amp; Links</td>
-                          <td>Pure-stdlib TF-IDF + Jaccard clusters, 3D lineage arcs &amp; copy-fork warnings (`&gt;= 0.72`)</td>
+                          <td>Similarity &amp; Links</td>
+                          <td>Pure-stdlib TF-IDF + Jaccard clusters, 3D lineage arcs &amp; golden `FORK 78%` copy-fork warnings (`&gt;= 0.72`)</td>
                           <td>Zero-Pip Stdlib</td>
                           <td className="tb-no-print">
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('demo', 'drape=4&links=1')}>
@@ -580,7 +580,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         </tr>
                         <tr>
                           <td className="tb-mono"><strong>6</strong></td>
-                          <td>Trace Theatre</td>
+                          <td>Trace</td>
                           <td>Chronological OTLP spans, commits &amp; crew hops as 3D comet arcs</td>
                           <td>
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('otel')}>
@@ -618,14 +618,15 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         </tr>
                       </thead>
                       <tbody>
-                        <tr><td className="tb-mono"><strong>1 · 2 · 3 · 4</strong></td><td>Switch 3D lenses: `1 Health`, `2 Volume`, `3 Zones`, `4 Similar`</td></tr>
+                        <tr><td className="tb-mono"><strong>1 · 2 · 3 · 4</strong></td><td>Switch 3D drapes: `1 Weariness`, `2 Build-Up`, `3 Zones / R&amp;D`, `4 Similarity`</td></tr>
                         <tr><td className="tb-mono"><strong>5</strong></td><td>Toggle 3D curved Lineage, TF-IDF Similarity &amp; Copy-Fork arcs</td></tr>
-                        <tr><td className="tb-mono"><strong>6 / Arc Click</strong></td><td>Enter or exit Trace Theatre (docked right Trace Playlist + bottom Origin → Destination Trace Deck; `Space`, `←`/`→`, `0.5×–4×`)</td></tr>
-                        <tr><td className="tb-mono"><strong>Peak Click / Radar</strong></td><td>Docked 3-tab Radar (`Watchlist · Crew · OTel`) drills straight into Peak Microscope (plus a white dashed Spotlight curve in the River); `← Radar` or `Esc` returns, `»` / `« Radar` collapses or reopens the rail</td></tr>
-                        <tr><td className="tb-mono"><strong>Activity River</strong></td><td>Always-open 4-lens multi-toggle graph (`Pulse · Crew · Prod / R&amp;D · Health` — click to stack, double-click to solo); hover for a live 3D cyan peak beacon, drag Days `01..14` to rewind, resize via `S · M · L · ½` or drag splitter</td></tr>
+                        <tr><td className="tb-mono"><strong>6</strong></td><td>Enter or exit Trace Theatre (docked right Trace Playlist + bottom Origin → Destination Trace Deck; `Space`, `←`/`→`, `0.5×–4×`; 2-line hover reticles stay live mid-trace)</td></tr>
+                        <tr><td className="tb-mono"><strong>Peak Click / Radar</strong></td><td>Clicking a peak casts golden connection arcs to peers and drills the right rail from `Flow &amp; Anomaly Radar` (`Crew · Build-Up · Flow`) into `Peak Microscope` (`Live · Code · Runs`) with drill breadcrumb &amp; white dashed River Spotlight; `← Radar` or `Esc` returns</td></tr>
+                        <tr><td className="tb-mono"><strong>ALL · ACTIVE · DRIFT / DIRTY · Δ</strong></td><td>Flush top-left stage filter strip + `Δ` historical ghost delta summit rings (`+Δ` / `-Δ` vs baseline)</td></tr>
+                        <tr><td className="tb-mono"><strong>Fleet River</strong></td><td>Always-open dot-toggle 4-lens river (`● Pulse · ● Crew · ● Zones / R&amp;D · ● OTel` — click to stack, double-click to solo), integrated `D01..D14` X-axis + `▶ 14d` play, hover cyan peak beacon, `Compact · Std · Tall · ½` detents &amp; bottom `22px` Source Health Strip</td></tr>
                         <tr><td className="tb-mono"><strong>F / Double-click · Right-drag</strong></td><td>Toggle architectural Close-Up framing on selected repository peak; left-drag orbits, right-drag or `Shift`+drag pans</td></tr>
-                        <tr><td className="tb-mono"><strong>0 / Esc · Site ▾ / View ▾</strong></td><td>Direct `0` button resets camera · `Esc` returns to Radar · `Site ▾` opens public pages · `View ▾` holds Text Size (`S/M/L/XL`), Theme, Panel toggles, Share View &amp; `4-Step Tour`; inline `TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]` filters sit top-left</td></tr>
-                        <tr><td className="tb-mono"><strong>3 AM</strong></td><td>Direct 1-click TopBar lock — low-glare dimming + backend `HTTP 423 Locked` on every mutating endpoint</td></tr>
+                        <tr><td className="tb-mono"><strong>0 / Esc · Utility Icon</strong></td><td>Direct `0` button resets camera · `Esc` returns to Radar · `HOLOTOPO` returns to Overview · single far-right utility icon holds Text Scale (`100% / 115% / 130%`), Share View &amp; Quick Guide (`?`)</td></tr>
+                        <tr><td className="tb-mono"><strong>3 AM</strong></td><td>Direct hairline TopBar lock — low-glare dimming + backend `HTTP 423 Locked` on every mutating endpoint</td></tr>
                         <tr><td className="tb-mono"><strong>?obs=1&amp;trace=1&amp;speed=2</strong></td><td>Chrome-stripped 16:9 broadcast overlay for OBS Browser Sources and release captures</td></tr>
                         <tr><td className="tb-mono"><strong>?simulateOffline=1</strong></td><td>Honest degraded mode verification (`OFFLINE` banner + `ctx ?`, zero fake `0`)</td></tr>
                       </tbody>

@@ -348,3 +348,25 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`524ms`, `0` errors, rebuilt post-media sync)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full docked 16-cell `G1–G5` matrix)
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 17. HoloTopo v3.1 — Pure Obsidian Hairline Cockpit, Serene Bathymetric Oceanic Relief, Golden Selection Arcs, `Δ` Ghost Deltas, Integrated Fleet River Axis & Symmetric `Crew / Build-Up / Flow` ⇄ `Live / Code / Runs` Rail (`45 / 45` Automated + Zero Leaks)
+
+- **Serene Oceanic 3D Relief, Dead-Calm Frame 0, Golden Selection Arcs & `Δ` Ghost Contours (`terrainShaders.ts`, `terrainMath.ts`, `holoTerrainEngine.ts`):**
+  - Tuned terrain geometry to graceful wide-shouldered bathymetric oceanic ridges (`targetH = 0.14 + normElev^1.15 * 1.16`, `sigma = 0.56..0.72`, `contourFreq = 12.5`) on pure obsidian (`#04070d`), replacing spiky neon cones with serene `#07101b` → `#0f3b54` → `#2b7a94` ocean contours, subtle warm ochre slopes, and restrained Sacred Red summit crowns.
+  - Restored dead-calm architectural stillness on Frame 0 (zero looping sky comets at rest); clicking any peak radiates luminous golden 3D WebGL2 parabolic arcs (`#d99b38` / `#edd18a`) to its interacting peers (brightening live on rail hover).
+  - Wired real `Δ` historical ghost delta contours (`showGhostDelta` + `baselineElevations`, dashed cyan/amber 3D rings + `+Δ`/`-Δ` markers), compact real telemetry nameplate tags (`FAULT · 11D·2WT`, `4D`, `1WT`, `↑4`), floating dual worker micro-bars (`wear` + honest `ctx` + uptime) above active standing worker pylons, and mid-trace 2-line precision hover reticles (`72/72` matrix PASS, `0` collisions).
+- **Pure Obsidian `44px` Hairline TopBar, Flush Stage Periphery & Symmetric Underline-Tab Rail (`TopBar.tsx`, `HoloStage.tsx`, `MicroscopeRail.tsx`, `TracePlaylistRail.tsx`, `CockpitView.tsx`, `cockpit.css`):**
+  - Dedicated the cockpit exclusively to pure obsidian dark (`#05080d`/`#090e16`/`#172233` hairlines, `JetBrains Mono` voice, `11–13px` optical floor scaling cleanly via `100% · 115% · 130%`), removing all `(i)` icon popovers across every cockpit mode and retiring dropdown navbar boxes.
+  - Streamlined TopBar (`44px`): clickable `● HOLOTOPO · HOLOGRAPHIC FLOW` brand + `DEMO · 14D` / `OBSERVE · 0 BLOCKED`, center `1 Weariness · 2 Build-Up · 3 Zones / R&D · 4 Similarity | 5 Links · 6 Trace`, right flat tabular telemetry (`DRIFT` crimson-ink link, `HLTH`, `DIRTY`, `OTEL`, `WT`), direct `3 AM` + `0` Reset Camera + single far-right utility icon (`100% · 115% · 130%`, `Share View URL`, `Quick Guide`).
+  - Restored flush top-left `HOLOGRAPHIC TOPOGRAPHY [ALL / ACTIVE / DRIFT-DIRTY / Δ]`, Drill Breadcrumb (`← Overview · ← prev › active › section · Close-Up (F)`), dynamic bottom-left color legend, bottom-right hotkey line, and symmetric underline-tab Right Rail (`Crew · Build-Up · Flow` ⇄ `Live · Code · Runs` with clickable `→ peer-repo` hop pills & `repoBackStack`).
+- **Dot-Toggle Fleet River, Integrated `D01..D14` X-Axis & `22px` Source Health Strip (`PulseWaveform.tsx`, `ActivityRiver.tsx`):**
+  - Replaced boxed river tabs and the separate stacked scrubber bar with hairline dot-toggle lenses (`● Pulse · ● Crew · ● Zones / R&D · ● OTel` — click to overlay with single-fill discipline, double-click to solo), inline `▶ 14d` play toggle, plain-text `Compact · Std · Tall · ½` height detents, clickable `D01..D14` X-axis ticks directly integrated into the River plot, dashed white `Spotlight: <repo>` curve, and a `22px` bottom `source-health-strip`.
+- **Overview Copy Sync & Refreshed Media (`LandingPage.tsx`, `GuidePage.tsx`, `HandbookPage.tsx`, `FieldGuidePage.tsx`, `capture_media.mjs`):**
+  - `docs/media/holotopo-hero.gif` (`1.96 MiB <= 4.00 MiB`), `holotopo-hero.webm` (`510.1 KiB`), `story-01..03.webm` (`213.0–259.6 KiB`), `feat-01/02/03/05.webm` (`192.7–273.2 KiB`), rebuilt & synced into `frontend/dist/media/`.
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` errors, rebuilt post-media sync)
+  - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full 12-cell multi-viewport ergonomics gate)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `49` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

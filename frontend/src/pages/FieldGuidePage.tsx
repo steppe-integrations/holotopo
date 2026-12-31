@@ -104,9 +104,9 @@ export function FieldGuidePage({ onNavigate }: FieldGuidePageProps) {
             <button
               type="button"
               className="site-btn site-btn-secondary"
-              onClick={() => onNavigate('demo', 'briefing=1')}
+              onClick={() => onNavigate('demo', 'trace=1')}
             >
-              ▶ Run 60s Interactive HUD Briefing
+              ▶ Open 6 Trace Replay
             </button>
             <button
               type="button"
@@ -118,69 +118,70 @@ export function FieldGuidePage({ onNavigate }: FieldGuidePageProps) {
           </div>
         </header>
 
-        {/* Docked 2-Column Cockpit Architecture & Multi-Line Activity River */}
-        <section className="fg-section" aria-label="v3.0 docked 2-column cockpit and operator jobs">
-          <h2 className="fg-h2">v3.0 Docked 2-Column Cockpit — Zero Hidden Panels</h2>
+        {/* Obsidian 2-Column Cockpit Architecture & Multi-Lens Fleet River */}
+        <section className="fg-section" aria-label="v3.1 obsidian 2-column cockpit and operator jobs">
+          <h2 className="fg-h2">v3.1 Obsidian 2-Column Cockpit — Calm at Rest, Deep on Demand</h2>
           <p className="fg-prose">
-            HoloTopo opens straight into a crisp 2-column instrument layout: a single{' '}
-            <code>48px</code> TopBar (<code>Site ▾</code> on the far left, <code>1–6</code> lenses
-            centered, direct <code>3 AM</code> + <code>0</code> Reset Camera + single{' '}
-            <code>View ▾</code> display settings on the far right), an uncluttered 3D stage with
-            inline top-left <code>TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]</code> filters, an
-            always-open 4-lens multi-toggle <strong>Activity River</strong> along the bottom, and a
-            docked 3-tab <strong>Radar</strong> rail on the right:
+            HoloTopo opens directly into a calm obsidian 2-column instrument surface: a{' '}
+            <code>44px</code> hairline TopBar (<code>HOLOTOPO · HOLOGRAPHIC FLOW</code> far left,{' '}
+            <code>1–6</code> drapes/overlays centered, flat tabular readouts + direct{' '}
+            <code>3 AM</code> &amp; <code>0</code> Reset Camera + single far-right utility icon), a
+            bathymetric 3D landscape with flush top-left{' '}
+            <code>HOLOGRAPHIC TOPOGRAPHY  ALL · ACTIVE · DRIFT / DIRTY · Δ</code> controls, an
+            always-open dot-toggle <strong>Fleet River</strong> along the bottom, and a symmetric
+            right-hand rail (<code>Crew · Build-Up · Flow</code> ⇄{' '}
+            <code>Live · Code · Runs</code>):
           </p>
 
           <div className="fg-layers-grid">
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">TOPBAR · 3-PART AVIONICS RHYTHM</span>
-              <h3>Site ▾ · Lenses 1–6 · Direct 3 AM, 0 &amp; View ▾</h3>
+              <span className="fg-layer-num mono">TOPBAR · 44PX HAIRLINE AVIONICS</span>
+              <h3>1 Weariness · 2 Build-Up · 3 Zones / R&amp;D · 4 Similarity</h3>
               <p>
-                Far left holds <code>HOLOTOPO</code> + <code>Site ▾</code>; center holds{' '}
-                <code>1 Health</code>, <code>2 Volume</code>, <code>3 Zones</code>,{' '}
-                <code>4 Similar</code>, <code>5 Links</code>, and <code>6 Trace</code>; far right
-                shows flat <code>HLTH</code>, <code>DIRTY</code>, <code>OTEL</code> readouts,
-                Sacred Red <code>3 ALERTS</code>, direct <code>3 AM</code> &amp; <code>0</code>{' '}
-                reset buttons, and one unified <code>View ▾</code> menu (Text Size{' '}
-                <code>S/M/L/XL</code>, Theme, Panel toggles, Share View, 4-Step Tour).
+                Far left clicks <code>HOLOTOPO</code> straight back to Overview; center switches{' '}
+                <code>1 Weariness</code>, <code>2 Build-Up</code>, <code>3 Zones / R&amp;D</code>,{' '}
+                <code>4 Similarity</code>, <code>5 Links</code>, and <code>6 Trace</code>; far
+                right displays flat tabular readouts, direct <code>3 AM</code> &amp; <code>0</code>{' '}
+                controls, and one quiet utility menu for Text Scale (<code>100% / 115% / 130%</code>
+                ), Share View URL, and Quick Guide (<code>?</code>).
               </p>
               <button
                 type="button"
                 className="fg-inline-link mono"
                 onClick={() => onNavigate('demo')}
               >
-                Open 2-column cockpit →
+                Open obsidian cockpit →
               </button>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">BOTTOM · ALWAYS-OPEN ACTIVITY RIVER</span>
-              <h3>4-Lens Multi-Toggle Curves + Time Machine</h3>
+              <span className="fg-layer-num mono">BOTTOM · DOT-TOGGLE FLEET RIVER</span>
+              <h3>● Pulse · ● Crew · ● Zones / R&amp;D · ● OTel + D01..D14</h3>
               <p>
-                Stack any combination of <code>Pulse</code>, <code>Crew</code>,{' '}
-                <code>Prod / R&amp;D</code>, and <code>Health</code> splines (click to overlay,
-                double-click to solo). Hovering beams a live 3D cyan locator onto the owning hill;
-                dragging across Days 01–14 morphs terrain in real time; resize via{' '}
-                <code>S · M · L · ½</code>, drag the top splitter, or fold to a slim bar.
+                Stack any combination of the 4 dot-toggle splines (click to overlay, double-click
+                to solo) directly above an integrated clickable <code>D01..D14</code> X-axis with{' '}
+                <code>▶ 14d</code> playback, hover-to-peak 3D cyan beacon,{' '}
+                <code>Compact · Std · Tall · ½</code> detents, and a flush <code>22px</code>{' '}
+                <strong>Source Health Strip</strong> at the base.
               </p>
               <button
                 type="button"
                 className="fg-inline-link mono"
                 onClick={() => onNavigate('demo', 'day=6')}
               >
-                Scrub 14-day Activity River →
+                Scrub Fleet River timeline →
               </button>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">RIGHT RAIL · 3-TAB RADAR ⇄ MICROSCOPE</span>
-              <h3>Watchlist · Crew · OTel + Peak Microscope</h3>
+              <span className="fg-layer-num mono">RIGHT RAIL · SYMMETRIC RADAR ⇄ MICROSCOPE</span>
+              <h3>Crew / Build-Up / Flow ⇄ Live / Code / Runs</h3>
               <p>
-                Browse severity-sorted repos (<code>Watchlist</code>), 6-agent workstreams (
-                <code>Crew</code>), and live OTLP spans / ontology / laps (<code>OTel</code>)
-                right beside the map. Click any hill or Watchlist card to drill straight into{' '}
-                <strong>Peak Microscope</strong> (adding a white dashed Spotlight curve in the
-                River); click <code>← Radar</code> to return or <code>»</code> to collapse.
+                Hovering any Radar card lights up its mountain live; clicking any peak casts
+                luminous golden connection arcs to connected peers and drills into{' '}
+                <strong>Peak Microscope</strong> (<code>Live · Code · Runs</code>, clickable{' '}
+                <code>→ peer-repo</code> hop pills, drill breadcrumb, and white dashed River
+                Spotlight).
               </p>
               <button
                 type="button"
@@ -192,14 +193,14 @@ export function FieldGuidePage({ onNavigate }: FieldGuidePageProps) {
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">TRACE THEATRE · KEY 6 OR ARC CLICK</span>
-              <h3>Synchronized Playlist Rail + Bottom Trace Deck</h3>
+              <span className="fg-layer-num mono">STAGE · GOLDEN ARCS, Δ GHOST DELTA &amp; 6 TRACE</span>
+              <h3>Dead-Calm Overview, Δ Contours &amp; Split Trace Theatre</h3>
               <p>
-                Click any glowing cross-repo comet arc or press <code>6</code> to swap the right
-                rail to the chronological <strong>Trace Playlist</strong> and the bottom strip to
-                the split Origin → Destination <strong>Trace Deck</strong> (<code>Space</code>{' '}
-                play/pause, <code>←/→</code> step, <code>0.5×–4×</code> speed). Press{' '}
-                <code>Esc</code> to return cleanly to Radar and the Activity River.
+                Frame 0 stays serene with zero looping idle sky comets. Toggle <code>Δ</code> in
+                the flush top-left strip for dashed historical elevation rings, or press{' '}
+                <code>6</code> (<code>Trace</code>) for chronological comet playback with the right
+                Trace Playlist, bottom Origin → Destination Trace Deck, and live 2-line hover
+                reticles.
               </p>
               <button
                 type="button"
@@ -214,46 +215,46 @@ export function FieldGuidePage({ onNavigate }: FieldGuidePageProps) {
 
         {/* Visual Affordances & 4-Zone Factory Spectrum */}
         <section className="fg-section" aria-label="Visual affordances and 4-zone factory spectrum">
-          <h2 className="fg-h2">Visual Affordances &amp; 4-Zone Factory Spectrum</h2>
+          <h2 className="fg-h2">Obsidian Hairline Grammar &amp; 4-Zone Factory Spectrum</h2>
           <p className="fg-prose">
-            Every visible control inside the cockpit keeps interactive actions, flat telemetry
-            readouts, and panel sizing visually distinct — anchored over the 4-zone{' '}
+            Every visible element keeps interactive drapes, flat tabular telemetry, and panel
+            detents whisper-quiet and readable — anchored over the 4-zone{' '}
             <strong>Acme Software Factory</strong> sea-floor spectrum (
             <code>PRODUCT OFFERING · PRODUCTION LINE ◀ | ▶ R&amp;D LAB · CREATIVE SPACE</code>):
           </p>
 
           <div className="fg-layers-grid">
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">DIRECT ACTIONS &amp; INLINE FILTERS</span>
-              <h3>Bordered Lenses, Inline Stage Bar &amp; Sacred Red</h3>
+              <span className="fg-layer-num mono">HAIRLINE DRAPES &amp; FLUSH STAGE STRIP</span>
+              <h3>1–6 Lenses, ALL / ACTIVE / DRIFT / DIRTY / Δ &amp; Sacred Red</h3>
               <p>
-                TopBar lenses (<code>1 Health</code>, <code>2 Volume</code>, <code>3 Zones</code>,{' '}
-                <code>4 Similar</code>, <code>5 Links</code>, <code>6 Trace</code>), direct{' '}
-                <code>3 AM</code> &amp; <code>0</code> reset controls, inline top-left{' '}
-                <code>TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]</code> filters, and the
-                conditional Sacred Red <code>3 ALERTS</code> pill. Zero dead buttons.
+                Center drapes (<code>1 Weariness</code>, <code>2 Build-Up</code>,{' '}
+                <code>3 Zones / R&amp;D</code>, <code>4 Similarity</code>, <code>5 Links</code>,{' '}
+                <code>6 Trace</code>), flush top-left stage filters + <code>Δ</code> ghost delta
+                toggle, and Sacred Red strictly restrained to the upper summit cap of real
+                faults/breaches.
               </p>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">READ-ONLY TELEMETRY READOUTS</span>
-              <h3>Flat, Borderless Metrics + Hover Tooltips</h3>
+              <span className="fg-layer-num mono">FLAT TABULAR TELEMETRY &amp; SOURCE STRIP</span>
+              <h3>Borderless Metrics + 22px Provenance Bar</h3>
               <p>
-                Readouts like <code>HLTH 92%</code>, <code>DIRTY</code>, and <code>OTEL 22</code>{' '}
-                sit flat and borderless with <code>cursor: default</code> (never boxed like
-                buttons). Hovering any readout reveals an immediate tooltip naming what is measured
-                and its canonical data source.
+                Top-right readouts (<code>HLTH</code>, <code>DIRTY</code>, <code>OTEL</code>,{' '}
+                <code>WT</code>, crimson-ink alerts) sit flat and borderless alongside the bottom{' '}
+                <code>22px</code> Source Health Strip reporting live crew, OTel spans, guardrails,
+                replay status, and Observe posture honestly.
               </p>
             </article>
 
             <article className="fg-layer-card">
-              <span className="fg-layer-num mono">DOCK CONTROLS &amp; GLANCE-FIRST (i)</span>
-              <h3>S · M · L · ½ Detents, Collapse &amp; Zero-Scroll (i)</h3>
+              <span className="fg-layer-num mono">SYMMETRIC TABS, DETENTS &amp; DRILL BREADCRUMB</span>
+              <h3>Compact / Std / Tall / ½ · ← Overview · Close-Up (F)</h3>
               <p>
-                Resize the Activity River with <code>S · M · L · ½</code> or its top drag splitter,
-                fold it to a slim bar via <code>—</code>, collapse the right rail via{' '}
-                <code>»</code> (reopening from <code>« Radar</code>), and open compact{' '}
-                <code>340px</code> zero-scroll <code>(i)</code> decoders anywhere.
+                Resize the Fleet River with plain-text <code>Compact · Std · Tall · ½</code>{' '}
+                detents or the top drag splitter, collapse the right rail with <code>»</code>, and
+                step cleanly across peer hops with the flush drill breadcrumb beneath the top-left
+                stage strip.
               </p>
             </article>
 

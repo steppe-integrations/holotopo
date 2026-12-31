@@ -892,8 +892,9 @@ async function main() {
           await page.keyboard.press('5');
           await page.waitForTimeout(850);
 
-          // Click rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) in the docked Watchlist -> Peak Microscope + Spotlight curve
-          const forkCard = page.locator('[data-testid="repo-card-rnd-telemetry-v2"]');
+          // Switch to Build-Up tab -> click rnd-telemetry-v2 (78% copy-fork of acme-telemetry-bus) -> Golden Arcs + Microscope + Spotlight
+          await page.locator('[data-testid="radar-tab-buildup"]').click();
+          const forkCard = page.locator('[data-testid="radar-buildup-list"] [data-testid="repo-card-rnd-telemetry-v2"]');
           if ((await forkCard.count()) > 0 && (await forkCard.isVisible())) {
             await forkCard.click();
             await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
@@ -985,7 +986,7 @@ async function main() {
       });
     }
 
-    // 5. feat-05-crew-flow: 4-Lens Multi-Toggle River (Pulse + Crew) + Docked Radar Crew tab + Day 06 hover beacon
+    // 5. feat-05-crew-flow: Dot-Toggle Fleet River (Pulse + Crew) + Symmetric Crew/Flow Radar + Day 06 hover beacon
     if (shouldRun('feat-05')) {
       await recordScenario({
         browser,
@@ -1006,18 +1007,18 @@ async function main() {
           markStart();
           await page.waitForTimeout(350);
 
-          // Overlay Crew multi-line curves onto Activity River + switch Right Radar to Crew tab (6 Acme Crew + Workstreams)
+          // Overlay Crew multi-line curves onto Fleet River (Crew tab is already open on Right Rail!)
           await page.locator('[data-testid="river-lens-crew"]').click();
-          await page.locator('[data-testid="radar-tab-crew"]').click();
           await page.waitForSelector('[data-testid="pilot-watchlist"]', { state: 'visible', timeout: 5000 });
-          await page.waitForTimeout(700);
+          await page.waitForTimeout(650);
 
-          // Hover Day 06 pill to illuminate the 3D cyan hover beacon on rnd-drift-probe
-          await page.locator('[data-testid="timeline-day-6"]').hover();
+          // Hover integrated D06 tick to illuminate the 3D cyan hover beacon on rnd-drift-probe
+          await page.locator('[data-testid="day-btn-6"]').hover();
           await page.waitForTimeout(950);
           await capturePoster();
+          await page.locator('[data-testid="radar-tab-flow"]').click();
           await smoothOrbitCanvas(page, 95, -14, 14, 42);
-          await page.waitForTimeout(1050);
+          await page.waitForTimeout(950);
           return { durationSec: 4.6 };
         },
       });
@@ -1083,18 +1084,20 @@ async function main() {
           await page.waitForTimeout(450);
 
           markStart();
-          // Beat 1 (~2.5s): Cohesive v3.0 2-column cockpit (3D peaks + always-open Activity River + docked Watchlist Radar)
+          // Beat 1 (~2.5s): Dead-calm serene v3.1 obsidian cockpit (1 Weariness + Crew Radar + dot-toggle Fleet River + D01..D14)
           await page.waitForTimeout(900);
           await capturePoster();
           await page.waitForTimeout(1600);
 
-          // Beat 2 (~1.8s): Multi-toggle Crew + Prod/R&D splines in Bottom River + 3 Zones drape across the meridian
+          // Beat 2 (~1.8s): Multi-toggle Crew + Zones/R&D splines + 2 Build-Up + Δ historical ghost delta
           await page.locator('[data-testid="river-lens-crew"]').click();
           await page.locator('[data-testid="river-lens-zones"]').click();
-          await page.keyboard.press('3');
+          await page.locator('[data-testid="toggle-ghost-delta-btn"]').click();
+          await page.keyboard.press('2');
           await page.waitForTimeout(1800);
 
-          // Beat 3 (~2.2s): Return to 1 Health & click glowing red acme-qa-gate -> Peak Microscope + white dashed Spotlight curve
+          // Beat 3 (~2.2s): Return to 1 Weariness & click acme-qa-gate -> radiating Golden Selection Arcs + Live Microscope + Spotlight
+          await page.locator('[data-testid="toggle-ghost-delta-btn"]').click();
           await page.keyboard.press('1');
           await page.waitForTimeout(250);
           await page.mouse.move(hit.x, hit.y, { steps: 10 });
@@ -1103,13 +1106,15 @@ async function main() {
           await page.mouse.move(16, hit.box.y + hit.box.height * 0.85);
           await page.waitForTimeout(1950);
 
-          // Beat 4 (~1.8s): Toggle 5 Links showing glowing amber copy-fork bridge across meridian
+          // Beat 4 (~1.8s): Switch to 4 Similarity + 5 Links showing 6 communities & glowing golden FORK 78% bridge
+          await page.keyboard.press('4');
           await page.keyboard.press('5');
           await page.waitForTimeout(1800);
 
-          // Beat 5 (~1.8s): Turn off Links, return to Watchlist Radar, solo Pulse & glide back to overview
+          // Beat 5 (~1.8s): Turn off Links, return to Overview Radar, solo Pulse, 1 Weariness & glide back cleanly
           await page.keyboard.press('5');
-          await page.locator('[data-testid="back-to-radar-btn"]').click();
+          await page.keyboard.press('1');
+          await page.locator('[data-testid="crumb-overview-btn"]').click();
           await page.locator('[data-testid="river-lens-pulse"]').dblclick();
           await page.keyboard.press('0');
           await page.waitForTimeout(1800);
@@ -1296,9 +1301,9 @@ async function main() {
           await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
           await waitForCockpitSettled(page);
 
-          // Overlay Health curve on the already-open Activity River so red/amber peaks stand out clearly
+          // Overlay OTel curve on the already-open Fleet River so span & fault spikes stand out clearly
           await page.waitForSelector('[data-testid="river-timeline-svg"]', { state: 'visible', timeout: 5000 });
-          await page.locator('[data-testid="river-lens-health"]').click();
+          await page.locator('[data-testid="river-lens-otel"]').click();
           await page.waitForTimeout(350);
 
           const waveBox = await page.locator('[data-testid="river-timeline-svg"]').boundingBox();

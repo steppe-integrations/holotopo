@@ -17,7 +17,7 @@ export interface CockpitViewProps {
 export type AppMode = 'observe' | '3am';
 export type ThemeMode = 'graphite' | 'light';
 export type DrapeMode = 'drift' | 'entropy' | 'ontology' | 'similarity';
-export type TopographyFilter = 'all' | 'breached' | 'ontology' | 'rnd';
+export type TopographyFilter = 'all' | 'active' | 'breached' | 'ontology' | 'rnd';
 export type FactoryZoneId =
   | 'product_offering'
   | 'production_line'
@@ -25,8 +25,9 @@ export type FactoryZoneId =
   | 'creative_space';
 export type TraceTier = 'ambient' | 'ribbon' | 'theatre';
 export type InspectTier = 'none' | 'glance' | 'microscope';
-export type RiverLens = 'pulse' | 'crew' | 'zones' | 'health';
-export type RadarTab = 'watchlist' | 'crew' | 'otel';
+export type RiverLens = 'pulse' | 'crew' | 'zones' | 'otel';
+export type RadarTab = 'crew' | 'buildup' | 'flow';
+export type PlotTab = 'live' | 'code' | 'runs';
 export type RiverTab =
   | 'river'
   | 'flow'

@@ -30,12 +30,12 @@ import type {
   DemoTimelineManifest,
   DrapeMode,
   HudState,
+  PlotTab,
   QuarantineDiffExport,
   RadarTab,
   RepoTelemetry,
   RiverDetent,
   RiverLens,
-  ThemeMode,
   TopographyFilter,
 } from '../../types';
 import { trackClarityEvent } from '../../utils/analytics';
@@ -46,7 +46,6 @@ import type {
   TraceTimeWindow,
 } from '../../utils/traceTheatre';
 import { ActivityRiver } from './ActivityRiver';
-import { BRIEFING_BEATS, GuidedBriefingOverlay } from './GuidedBriefingOverlay';
 import { HoloStage } from './HoloStage';
 import type { HoloStageHandle } from './HoloStage';
 import { MicroscopeRail } from './MicroscopeRail';
@@ -57,7 +56,7 @@ const DEMO_LOCK_BANNER =
   '3 AM LOCK (DEMO PREVIEW) — Read-only replay mode; in live local mode the backend enforces HTTP 423 Locked on every mutation.';
 
 const TEXT_SCALE_KEY = 'holotopo-text-scale-v1';
-const TEXT_SCALE_STEPS = [0.9, 1.0, 1.15, 1.3] as const;
+const TEXT_SCALE_STEPS = [1.0, 1.15, 1.3] as const;
 
 function readInitialTextScale(): number {
   if (typeof window === 'undefined') return 1.0;
@@ -66,17 +65,9 @@ function readInitialTextScale(): number {
     if (!raw) return 1.0;
     const parsed = Number.parseFloat(raw);
     if (!Number.isFinite(parsed)) return 1.0;
-    if (parsed >= 1.4) return 1.3;
-    let nearest: number = TEXT_SCALE_STEPS[1];
-    let bestDist = Number.POSITIVE_INFINITY;
-    for (const step of TEXT_SCALE_STEPS) {
-      const dist = Math.abs(step - parsed);
-      if (dist < bestDist) {
-        bestDist = dist;
-        nearest = step;
-      }
-    }
-    return nearest;
+    if (parsed >= 1.25) return 1.3;
+    if (parsed >= 1.08) return 1.15;
+    return 1.0;
   } catch {
     return 1.0;
   }
@@ -92,7 +83,6 @@ function readInitialUrlOptions(): {
   initialSpeed: TracePlaybackSpeed;
   initialDay1Based: number | null;
   obsMode: boolean;
-  initialBriefing: boolean;
   minimalPanels: boolean;
 } {
   if (typeof window === 'undefined') {
@@ -100,13 +90,12 @@ function readInitialUrlOptions(): {
       drape: 'drift',
       showLinks: false,
       showTrace: false,
-      initialRadarTab: 'watchlist',
+      initialRadarTab: 'crew',
       initialHop1Based: null,
       initialPaused: false,
       initialSpeed: 1,
       initialDay1Based: null,
       obsMode: false,
-      initialBriefing: false,
       minimalPanels: false,
     };
   }
@@ -119,16 +108,17 @@ function readInitialUrlOptions(): {
   else if (drapeParam === '4' || drapeParam === 'similarity') drape = 'similarity';
 
   const tabParam = (params.get('tab') || '').toLowerCase();
-  let initialRadarTab: RadarTab = 'watchlist';
-  if (tabParam === 'flow' || tabParam === 'crew' || tabParam === 'workstreams') {
-    initialRadarTab = 'crew';
+  let initialRadarTab: RadarTab = 'crew';
+  if (tabParam === 'buildup' || tabParam === 'watchlist') {
+    initialRadarTab = 'buildup';
   } else if (
+    tabParam === 'flow' ||
     tabParam === 'otel' ||
     tabParam === 'ontology' ||
     tabParam === 'laps' ||
     tabParam === 'snapshots'
   ) {
-    initialRadarTab = 'otel';
+    initialRadarTab = 'flow';
   }
 
   const hopRaw = params.get('hop');
@@ -145,8 +135,6 @@ function readInitialUrlOptions(): {
 
   const obsRaw = params.get('obs');
   const obsMode = params.has('obs') && obsRaw !== '0' && obsRaw !== 'false';
-  const briefingRaw = params.get('briefing');
-  const initialBriefing = !obsMode && (briefingRaw === '1' || briefingRaw === 'true');
 
   const panelsRaw = (params.get('panels') || '').toLowerCase();
   const minimalPanels =
@@ -162,9 +150,17 @@ function readInitialUrlOptions(): {
     initialSpeed,
     initialDay1Based,
     obsMode,
-    initialBriefing,
     minimalPanels,
   };
+}
+
+function buildElevationMap(hud: HudState | null): Record<string, number> {
+  if (!hud) return {};
+  const map: Record<string, number> = {};
+  for (const r of hud.repos) {
+    map[r.id] = r.elevation;
+  }
+  return map;
 }
 
 export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
@@ -182,6 +178,9 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [drapeMode, setDrapeMode] = useState<DrapeMode>(initialOpts.drape);
   const [filterMode, setFilterMode] = useState<TopographyFilter>('all');
   const [showLinks, setShowLinks] = useState<boolean>(initialOpts.showLinks);
+  const [showGhostDelta, setShowGhostDelta] = useState<boolean>(false);
+  const [baselineElevations, setBaselineElevations] = useState<Record<string, number>>({});
+  const baselineCapturedRef = useRef<boolean>(false);
 
   // 14-Day Historical Time Scrubber state (static-demo mode)
   const [demoManifest, setDemoManifest] = useState<DemoTimelineManifest | null>(null);
@@ -198,6 +197,10 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [railOpen, setRailOpen] = useState<boolean>(!initialOpts.minimalPanels);
   const [railMode, setRailMode] = useState<'radar' | 'microscope'>('radar');
   const [radarTab, setRadarTab] = useState<RadarTab>(initialOpts.initialRadarTab);
+  const [plotTab, setPlotTab] = useState<PlotTab>('live');
+  const [repoBackStack, setRepoBackStack] = useState<string[]>([]);
+  const [hoveredPeerRepoId, setHoveredPeerRepoId] = useState<string | null>(null);
+
   const [riverCollapsed, setRiverCollapsed] = useState<boolean>(initialOpts.minimalPanels);
   const [activeLenses, setActiveLenses] = useState<RiverLens[]>(['pulse']);
   const [riverDetent, setRiverDetent] = useState<RiverDetent>('std');
@@ -219,16 +222,12 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const [focusedRuleId, setFocusedRuleId] = useState<string | null>(null);
   const [quarantineDiff, setQuarantineDiff] = useState<QuarantineDiffExport | null>(null);
 
-  const [theme, setTheme] = useState<ThemeMode>('graphite');
   const [textScale, setTextScale] = useState<number>(() => readInitialTextScale());
   const [localMode, setLocalMode] = useState<AppMode>('observe');
   const [confirmReset, setConfirmReset] = useState<boolean>(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [receipt, setReceipt] = useState<ActionReceipt | null>(null);
   const [sharedUrlNotice, setSharedUrlNotice] = useState<string | null>(null);
-  const [briefingActive, setBriefingActive] = useState<boolean>(initialOpts.initialBriefing);
-  const [briefingStep, setBriefingStep] = useState<number>(0);
-  const initialBriefingAppliedRef = useRef<boolean>(false);
 
   const stageHandleRef = useRef<HoloStageHandle | null>(null);
 
@@ -240,27 +239,12 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
     }
   }, [textScale]);
 
-  const handleDecreaseTextScale = useCallback(() => {
-    setTextScale((cur) => {
-      const idx = TEXT_SCALE_STEPS.findIndex((s) => Math.abs(s - cur) < 0.01);
-      const safeIdx = idx >= 0 ? idx : 1;
-      return TEXT_SCALE_STEPS[Math.max(0, safeIdx - 1)];
-    });
+  const handleSetTextScale = useCallback((next: number) => {
+    const valid = TEXT_SCALE_STEPS.includes(next as (typeof TEXT_SCALE_STEPS)[number]) ? next : 1.0;
+    setTextScale(valid);
   }, []);
 
-  const handleIncreaseTextScale = useCallback(() => {
-    setTextScale((cur) => {
-      const idx = TEXT_SCALE_STEPS.findIndex((s) => Math.abs(s - cur) < 0.01);
-      const safeIdx = idx >= 0 ? idx : 1;
-      return TEXT_SCALE_STEPS[Math.min(TEXT_SCALE_STEPS.length - 1, safeIdx + 1)];
-    });
-  }, []);
-
-  const handleResetTextScale = useCallback(() => {
-    setTextScale(1.0);
-  }, []);
-
-  // Multi-toggle Activity River lenses (always keep >= 1 active)
+  // Multi-toggle Fleet River lenses (always keep >= 1 active)
   const handleToggleLens = useCallback((lens: RiverLens) => {
     setRiverCollapsed(false);
     setActiveLenses((prev) => {
@@ -315,7 +299,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
     if (isStaticDemo) {
       params.set('day', String(demoDayIndex + 1));
     }
-    if (radarTab !== 'watchlist') {
+    if (radarTab !== 'crew') {
       params.set('tab', radarTab);
     }
     const cleanHash = `#/demo?${params.toString()}`;
@@ -401,6 +385,10 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
       setState(next);
       if (!isStaticDemo) {
         setLocalMode(next.mode);
+        if (!baselineCapturedRef.current) {
+          baselineCapturedRef.current = true;
+          setBaselineElevations(buildElevationMap(next));
+        }
       }
       setOnline(true);
       setOfflineReason(null);
@@ -414,6 +402,8 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         setQuarantineDiff(null);
         setFocusedPile(null);
         setFocusedRuleId(null);
+        setRepoBackStack([]);
+        setHoveredPeerRepoId(null);
         setRailMode('radar');
         stageHandleRef.current?.resetCamera();
       }
@@ -476,6 +466,18 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             ? Math.max(0, Math.min(total - 1, initialOpts.initialDay1Based - 1))
             : Math.max(0, Math.min(total - 1, DEFAULT_DEMO_DAY_INDEX));
         await selectDemoDay(startIdx, manifest);
+
+        // Load Day 01 baseline elevations cleanly for Δ historical ghost delta contours
+        if (!baselineCapturedRef.current) {
+          loadDemoDay(0, manifest)
+            .then((day1) => {
+              baselineCapturedRef.current = true;
+              setBaselineElevations(buildElevationMap(day1));
+            })
+            .catch(() => {
+              // Non-fatal; baseline remains empty if Day 01 unavailable
+            });
+        }
       } catch (err) {
         setOnline(false);
         setState(null);
@@ -569,6 +571,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
       setTimelinePlaying(false);
       setRailOpen(true);
       setRiverCollapsed(false);
+      setHoveredPeerRepoId(null);
       const hops = buildTraceTheatreHops(state, traceSourceFilter, traceTimeWindow);
       const firstOtelIdx = hops.findIndex((h) => h.isOtel && h.isCrossRepo);
       const fallbackOtel = hops.findIndex((h) => h.isOtel);
@@ -627,43 +630,105 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   }, []);
 
   // Single-click 3D peak / plinth pile -> glide camera + drill Right Rail straight into Peak Microscope
-  const handleSelectPeakCanvas = useCallback((repoId: string, pileKind?: PileKind) => {
-    setTraceActive(false);
-    setSelectedRepoId(repoId);
-    setFocusedPile(pileKind ?? null);
-    setFocusedRuleId(null);
-    setRailOpen(true);
-    setRailMode('microscope');
-    stageHandleRef.current?.flyToRepo(repoId, false);
-  }, []);
+  const handleSelectPeakCanvas = useCallback(
+    (repoId: string, pileKind?: PileKind) => {
+      setTraceActive(false);
+      setHoveredPeerRepoId(null);
+      if (railMode === 'microscope' && selectedRepoId && selectedRepoId !== repoId) {
+        setRepoBackStack((prev) => [...prev.slice(-11), selectedRepoId]);
+      }
+      setSelectedRepoId(repoId);
+      setFocusedPile(pileKind ?? null);
+      setFocusedRuleId(null);
+      setPlotTab(pileKind === 'milestones' ? 'runs' : 'live');
+      setRailOpen(true);
+      setRailMode('microscope');
+      stageHandleRef.current?.flyToRepo(repoId, false);
+    },
+    [railMode, selectedRepoId]
+  );
 
   // Double-click 3D peak -> close-up fly + Peak Microscope
-  const handleDoubleClickPeakCanvas = useCallback((repoId: string) => {
-    setTraceActive(false);
-    setSelectedRepoId(repoId);
-    setFocusedPile(null);
-    setFocusedRuleId(null);
-    setRailOpen(true);
-    setRailMode('microscope');
-    stageHandleRef.current?.flyToRepo(repoId, true);
-  }, []);
+  const handleDoubleClickPeakCanvas = useCallback(
+    (repoId: string) => {
+      setTraceActive(false);
+      setHoveredPeerRepoId(null);
+      if (railMode === 'microscope' && selectedRepoId && selectedRepoId !== repoId) {
+        setRepoBackStack((prev) => [...prev.slice(-11), selectedRepoId]);
+      }
+      setSelectedRepoId(repoId);
+      setFocusedPile(null);
+      setFocusedRuleId(null);
+      setPlotTab('live');
+      setRailOpen(true);
+      setRailMode('microscope');
+      stageHandleRef.current?.flyToRepo(repoId, true);
+    },
+    [railMode, selectedRepoId]
+  );
 
   // Clicking a repo inside Radar / River / TraceDeck -> Peak Microscope
   const handleInspectRepo = useCallback((repoId: string, ruleId?: string) => {
     setTraceActive(false);
+    setHoveredPeerRepoId(null);
+    setRepoBackStack([]);
     setSelectedRepoId(repoId);
     setFocusedPile(null);
     setFocusedRuleId(ruleId ?? null);
+    setPlotTab(ruleId ? 'code' : 'live');
     setRailOpen(true);
     setRailMode('microscope');
     stageHandleRef.current?.flyToRepo(repoId, false);
   }, []);
 
-  // TopBar Alerts pill -> open/focus Radar Watchlist
+  // Hop from current peak -> peer repo via -> peer-repo pill (pushes onto repoBackStack <= 12)
+  const handleHopToPeerRepo = useCallback(
+    (peerRepoId: string) => {
+      if (!peerRepoId || peerRepoId === selectedRepoId) return;
+      setTraceActive(false);
+      setHoveredPeerRepoId(null);
+      stageHandleRef.current?.setHoverBeaconRepoId(null);
+      if (selectedRepoId) {
+        setRepoBackStack((prev) => [...prev.slice(-11), selectedRepoId]);
+      }
+      setSelectedRepoId(peerRepoId);
+      setFocusedPile(null);
+      setFocusedRuleId(null);
+      setPlotTab('live');
+      setRailOpen(true);
+      setRailMode('microscope');
+      stageHandleRef.current?.flyToRepo(peerRepoId, false);
+    },
+    [selectedRepoId]
+  );
+
+  // Pop previous repo from back-stack
+  const handlePopRepoBack = useCallback(() => {
+    setHoveredPeerRepoId(null);
+    stageHandleRef.current?.setHoverBeaconRepoId(null);
+    setRepoBackStack((prev) => {
+      if (prev.length === 0) {
+        setRailMode('radar');
+        stageHandleRef.current?.resetCamera();
+        return prev;
+      }
+      const prevRepo = prev[prev.length - 1];
+      setSelectedRepoId(prevRepo);
+      setFocusedPile(null);
+      setFocusedRuleId(null);
+      setRailMode('microscope');
+      stageHandleRef.current?.flyToRepo(prevRepo, false);
+      return prev.slice(0, -1);
+    });
+  }, []);
+
+  // TopBar crimson alert count -> open/focus Radar Crew tab
   const handleOpenAlerts = useCallback(() => {
     setTraceActive(false);
+    setRepoBackStack([]);
+    setHoveredPeerRepoId(null);
     setRailMode('radar');
-    setRadarTab('watchlist');
+    setRadarTab('crew');
     setRailOpen(true);
   }, []);
 
@@ -671,18 +736,24 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
     setConfirmReset(false);
     setFocusedPile(null);
     setFocusedRuleId(null);
+    setRepoBackStack([]);
+    setHoveredPeerRepoId(null);
     setRailMode('radar');
     setRailOpen(true);
     stageHandleRef.current?.resetCamera();
   }, []);
 
+  const handleRailBackClick = useCallback(() => {
+    if (repoBackStack.length > 0) {
+      handlePopRepoBack();
+    } else {
+      handleReturnToRadar();
+    }
+  }, [repoBackStack.length, handlePopRepoBack, handleReturnToRadar]);
+
   const handleCollapseRail = useCallback(() => {
     setConfirmReset(false);
     setRailOpen(false);
-  }, []);
-
-  const handleToggleRail = useCallback(() => {
-    setRailOpen((prev) => !prev);
   }, []);
 
   // Global cockpit hotkeys
@@ -827,8 +898,12 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
     setBusyAction('snapshot');
     const res = await postSnapshot();
     setReceipt(res.receipt);
-    if (res.state) applyNewState(res.state);
-    else if (res.ok) await refreshState();
+    if (res.state) {
+      setBaselineElevations(buildElevationMap(res.state));
+      applyNewState(res.state);
+    } else if (res.ok) {
+      await refreshState();
+    }
     setBusyAction(null);
   };
 
@@ -948,110 +1023,6 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   };
 
   const showScrubber = isStaticDemo && !obsMode && online;
-
-  // Live 4-step walkthrough tuned for the v3.0 2-column docked cockpit
-  const applyBriefingBeat = useCallback(
-    (rawIdx: number) => {
-      const idx = Math.max(0, Math.min(BRIEFING_BEATS.length - 1, rawIdx));
-      setBriefingStep(idx);
-      trackClarityEvent(`briefing:step-${idx + 1}`);
-
-      const lastDay = demoManifest ? demoManifest.days.length - 1 : DEFAULT_DEMO_DAY_INDEX;
-      if (idx === 0) {
-        setTimelinePlaying(false);
-        setTraceActive(false);
-        setRailMode('radar');
-        setRadarTab('watchlist');
-        setRailOpen(true);
-        setRiverCollapsed(false);
-        setActiveLenses(['pulse']);
-        setShowLinks(false);
-        setDrapeMode('drift');
-        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
-        stageHandleRef.current?.setHoverBeaconRepoId(null);
-        stageHandleRef.current?.resetCamera();
-      } else if (idx === 1) {
-        setTimelinePlaying(false);
-        setTraceActive(false);
-        setRailOpen(true);
-        setRiverCollapsed(false);
-        setShowLinks(false);
-        setDrapeMode('drift');
-        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
-        setSelectedRepoId('acme-qa-gate');
-        setRailMode('microscope');
-        stageHandleRef.current?.setHoverBeaconRepoId(null);
-        stageHandleRef.current?.flyToRepo('acme-qa-gate', false);
-      } else if (idx === 2) {
-        setTimelinePlaying(false);
-        setRailOpen(true);
-        setRiverCollapsed(false);
-        setShowLinks(false);
-        setDrapeMode('drift');
-        if (isStaticDemo && demoManifest) void selectDemoDay(lastDay);
-        const crossIdx = traceTheatreHops.findIndex((h) => h.isCrossRepo && h.isOtel);
-        const fallbackCross = traceTheatreHops.findIndex((h) => h.isCrossRepo);
-        if (crossIdx >= 0) setTraceStepIndex(crossIdx);
-        else if (fallbackCross >= 0) setTraceStepIndex(fallbackCross);
-        setTraceSpeed(1);
-        setTracePaused(false);
-        setTraceActive(true);
-        stageHandleRef.current?.setHoverBeaconRepoId(null);
-        stageHandleRef.current?.resetCamera();
-      } else if (idx === 3) {
-        setTimelinePlaying(false);
-        setTraceActive(false);
-        setRailMode('radar');
-        setRadarTab('watchlist');
-        setRailOpen(true);
-        setShowLinks(false);
-        setDrapeMode('drift');
-        setRiverCollapsed(false);
-        setActiveLenses(['pulse', 'health']);
-        if (isStaticDemo && demoManifest) {
-          void selectDemoDay(Math.min(5, lastDay));
-        }
-        stageHandleRef.current?.setHoverBeaconRepoId('rnd-drift-probe');
-        stageHandleRef.current?.resetCamera();
-      }
-    },
-    [demoManifest, isStaticDemo, selectDemoDay, traceTheatreHops]
-  );
-
-  useEffect(() => {
-    if (briefingActive && state && !initialBriefingAppliedRef.current) {
-      initialBriefingAppliedRef.current = true;
-      applyBriefingBeat(0);
-    }
-  }, [briefingActive, state, applyBriefingBeat]);
-
-  useEffect(() => {
-    const onHashSync = () => {
-      const params = getEffectiveSearchParams();
-      const b = params.get('briefing');
-      if (!obsMode && (b === '1' || b === 'true')) {
-        initialBriefingAppliedRef.current = true;
-        setBriefingActive(true);
-        applyBriefingBeat(0);
-      }
-    };
-    window.addEventListener('hashchange', onHashSync);
-    return () => window.removeEventListener('hashchange', onHashSync);
-  }, [obsMode, applyBriefingBeat]);
-
-  const handleStartBriefing = useCallback(() => {
-    initialBriefingAppliedRef.current = true;
-    setBriefingActive(true);
-    applyBriefingBeat(0);
-  }, [applyBriefingBeat]);
-
-  const handleCloseBriefing = useCallback(() => {
-    setTimelinePlaying(false);
-    setBriefingActive(false);
-    stageHandleRef.current?.setHoverBeaconRepoId(null);
-    trackClarityEvent('briefing:closed');
-  }, []);
-
   const showStatusStrip = Boolean(
     !obsMode &&
       (sharedUrlNotice ||
@@ -1065,20 +1036,18 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
   const effectiveShowRail = !obsMode && (traceActive || railOpen);
   const effectiveShowRiver = !obsMode || traceActive;
   const effectiveRiverCollapsed = riverCollapsed && !traceActive;
-  const ambientTraceActive = Boolean(
-    online && !traceActive && !briefingActive && traceTheatreHops.length > 0
-  );
   const activeDemoDay =
     isStaticDemo && demoManifest ? demoManifest.days[demoDayIndex] ?? null : null;
   const isLatestDemoDay =
     !demoManifest || demoDayIndex >= Math.max(0, demoManifest.days.length - 1);
+  const prevRepoId = repoBackStack.length > 0 ? repoBackStack[repoBackStack.length - 1] : null;
 
   return (
     <div
       className={`cockpit-shell ${showStatusStrip ? 'has-status-strip' : ''}`}
       style={{ '--user-scale': String(textScale) } as React.CSSProperties}
       data-surface="cockpit"
-      data-theme={theme}
+      data-theme="graphite"
       data-mode={effectiveMode}
       data-runtime={runtimeMode}
       data-text-scale={String(Math.round(textScale * 100))}
@@ -1091,40 +1060,27 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         online={online}
         runtimeMode={runtimeMode}
         effectiveMode={effectiveMode}
-        theme={theme}
         drapeMode={drapeMode}
         showLinks={showLinks}
         traceActive={traceActive}
-        railOpen={effectiveShowRail}
-        riverCollapsed={effectiveRiverCollapsed}
-        briefingActive={briefingActive}
         readOnlyExternal={readOnlyExternal}
         mutationsLocked={mutationsLocked}
         busyAction={busyAction}
         confirmReset={confirmReset}
         shareCopied={sharedUrlNotice !== null}
         textScale={textScale}
-        canDecreaseTextScale={textScale > TEXT_SCALE_STEPS[0] + 0.001}
-        canIncreaseTextScale={textScale < TEXT_SCALE_STEPS[TEXT_SCALE_STEPS.length - 1] - 0.001}
         onNavigate={onNavigate}
         onSetDrape={setDrapeMode}
         onToggleLinks={() => setShowLinks((prev) => !prev)}
         onToggleTrace={handleToggleTrace}
         onOpenAlerts={handleOpenAlerts}
-        onToggleRail={handleToggleRail}
-        onToggleRiver={handleToggleRiverCollapse}
-        onToggleBriefing={briefingActive ? handleCloseBriefing : handleStartBriefing}
         onToggleMode={() => void handleToggleMode()}
-        onToggleTheme={() => setTheme((prev) => (prev === 'graphite' ? 'light' : 'graphite'))}
         onResetCamera={() => stageHandleRef.current?.resetCamera()}
         onShareView={() => void handleShareView()}
         onTakeSnapshot={() => void handleTakeSnapshot()}
         onResetSandbox={() => void handleResetSandbox()}
         onCancelReset={() => setConfirmReset(false)}
-        onSetTextScale={setTextScale}
-        onDecreaseTextScale={handleDecreaseTextScale}
-        onIncreaseTextScale={handleIncreaseTextScale}
-        onResetTextScale={handleResetTextScale}
+        onSetTextScale={handleSetTextScale}
       />
 
       {showStatusStrip && (
@@ -1139,7 +1095,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
               </div>
               <button
                 type="button"
-                className="ui-fam-c ui-fam-c-close"
+                className="topbar-ctrl-btn"
                 onClick={() => setSharedUrlNotice(null)}
                 aria-label="Dismiss link copied notice"
               >
@@ -1152,7 +1108,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
                 <span className="offline-pill">OFFLINE · ctx ?</span>
                 <span>{offlineReason ?? 'Collector offline — retrying…'}</span>
               </div>
-              <button type="button" className="ui-fam-a" onClick={() => void refreshState()}>
+              <button type="button" className="topbar-ctrl-btn" onClick={() => void refreshState()}>
                 Retry
               </button>
             </div>
@@ -1161,7 +1117,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
               <span>{DEMO_LOCK_BANNER}</span>
               <button
                 type="button"
-                className="ui-fam-a"
+                className="topbar-ctrl-btn"
                 onClick={() => setLocalMode('observe')}
               >
                 Exit 3 AM
@@ -1183,7 +1139,7 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
                   </div>
                   <button
                     type="button"
-                    className="ui-fam-c ui-fam-c-close"
+                    className="topbar-ctrl-btn"
                     onClick={() => setReceipt(null)}
                     aria-label="Clear receipt"
                   >
@@ -1210,14 +1166,6 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
         </div>
       )}
 
-      <GuidedBriefingOverlay
-        active={briefingActive && !obsMode && online}
-        stepIndex={briefingStep}
-        onStepChange={applyBriefingBeat}
-        onClose={handleCloseBriefing}
-        onNavigate={onNavigate}
-      />
-
       <main className={`cockpit-grid ${effectiveShowRail ? 'has-rail' : 'is-fullbleed'}`}>
         <section
           className={`instrument-column ${
@@ -1239,8 +1187,10 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             drapeMode={drapeMode}
             filterMode={filterMode}
             showLinks={showLinks}
+            showGhostDelta={showGhostDelta}
+            baselineElevations={baselineElevations}
+            hoveredPeerRepoId={hoveredPeerRepoId}
             traceActive={traceActive}
-            ambientTraceActive={ambientTraceActive}
             traceHops={traceTheatreHops}
             traceStepIndex={traceStepIndex}
             tracePaused={tracePaused}
@@ -1249,8 +1199,9 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             traceTimeWindow={traceTimeWindow}
             selectedRepo={selectedRepo}
             inspectingRepo={railMode === 'microscope'}
+            activePlotTab={plotTab}
+            prevRepoId={prevRepoId}
             mode3am={is3am}
-            theme={theme}
             textScale={textScale}
             obsMode={obsMode}
             showRail={effectiveShowRail}
@@ -1260,12 +1211,15 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             isLatestDemoDay={isLatestDemoDay}
             stageHandleRef={stageHandleRef}
             onSetFilter={setFilterMode}
+            onToggleGhostDelta={() => setShowGhostDelta((prev) => !prev)}
             onSetTraceSourceFilter={handleSetTraceSourceFilter}
             onSetTraceTimeWindow={handleSetTraceTimeWindow}
             onTraceStepAdvance={setTraceStepIndex}
             onClickTraceArc={handleClickTraceArc}
             onSelectRepo={handleSelectPeakCanvas}
             onDoubleClickRepo={handleDoubleClickPeakCanvas}
+            onReturnToOverview={handleReturnToRadar}
+            onPopRepoBack={handlePopRepoBack}
             onRetryTelemetry={() => void refreshState()}
             onOpenRail={() => setRailOpen(true)}
             onJumpLatestDay={() => {
@@ -1277,6 +1231,8 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
             <ActivityRiver
               state={state}
               online={online}
+              runtimeMode={runtimeMode}
+              effectiveMode={effectiveMode}
               activeLenses={activeLenses}
               detent={riverDetent}
               collapsed={effectiveRiverCollapsed}
@@ -1304,7 +1260,6 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
               onCustomResizeHeight={handleCustomRiverResize}
               onFocusRepo={handleInspectRepo}
               onInspectFromTrace={handleInspectRepo}
-              onNavigate={onNavigate}
             />
           )}
         </section>
@@ -1323,7 +1278,6 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
               onCycleSpeed={handleCycleTraceSpeed}
               onJumpToHop={(i) => setTraceStepIndex(i)}
               onExitTrace={handleExitTrace}
-              onNavigate={onNavigate}
             />
           ) : (
             <MicroscopeRail
@@ -1336,20 +1290,24 @@ export function CockpitView({ runtimeMode, onNavigate }: CockpitViewProps) {
               busyAction={busyAction}
               sortedRepos={sortedRepos}
               selectedRepo={selectedRepo}
+              prevRepoId={prevRepoId}
               progressFeed={state?.progressFeed ?? null}
               railMode={railMode}
               radarTab={radarTab}
+              plotTab={plotTab}
               focusedPile={focusedPile}
               focusedRuleId={focusedRuleId}
               repoVerdicts={repoVerdicts}
               repoOtelSpans={repoOtelSpans}
               quarantineDiff={quarantineDiff}
               onSetRadarTab={setRadarTab}
+              onSetPlotTab={setPlotTab}
               onSelectRepo={handleInspectRepo}
-              onShowRadar={handleReturnToRadar}
-              onToggleCloseUp={() => stageHandleRef.current?.toggleCloseUp(selectedRepo?.id ?? null)}
+              onHopToPeerRepo={handleHopToPeerRepo}
+              onHoverRepo={handleHoverBeaconRepo}
+              onHoverPeerRepo={setHoveredPeerRepoId}
+              onBackClick={handleRailBackClick}
               onCollapseRail={handleCollapseRail}
-              onNavigate={onNavigate}
               onApplyFix={(id, act) => void handleApplyFix(id, act)}
               onQuarantineClone={(id) => void handleQuarantineClone(id)}
               onQuarantineFix={(id, act) => void handleQuarantineFix(id, act)}

@@ -34,8 +34,8 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
   },
   {
     id: 'drapes',
-    title: 'Verify hotkeys 1–4 (Lenses), 5 (Links), and 6 (Trace Theatre)',
-    detail: 'Confirm Health, Volume, Zones, Similar, and Links switch cleanly.',
+    title: 'Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace)',
+    detail: 'Confirm Weariness, Build-Up, Zones / R&D, Similarity, and Links switch cleanly.',
   },
   {
     id: 'safety',
@@ -334,9 +334,9 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                     <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd>
                   </td>
                   <td>
-                    Switch 3D lenses: <strong>1 Health</strong> ·{' '}
-                    <strong>2 Volume</strong> · <strong>3 Zones</strong> ·{' '}
-                    <strong>4 Similar</strong>
+                    Switch terrain drapes: <strong>1 Weariness</strong> ·{' '}
+                    <strong>2 Build-Up</strong> · <strong>3 Zones / R&amp;D</strong> ·{' '}
+                    <strong>4 Similarity</strong>
                   </td>
                 </tr>
                 <tr>
@@ -347,32 +347,47 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                 </tr>
                 <tr>
                   <td>
-                    <kbd>6</kbd> / Click Arc
+                    <kbd>6</kbd>
                   </td>
                   <td>
                     Enter or exit <strong>Trace Theatre</strong> (docked right Trace Playlist +
-                    bottom Origin → Destination Trace Deck); click any glowing arc to jump straight
-                    to that hop
+                    bottom Origin → Destination Trace Deck); hover any peak, stack, or crew pylon
+                    mid-trace for live 2-line reticles
                   </td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Click Peak / Watchlist</strong>
+                    <strong>Click Peak / Radar</strong>
                   </td>
                   <td>
-                    Drills the docked 3-tab Radar rail (<code>Watchlist · Crew · OTel</code>) into{' '}
-                    <strong>Peak Microscope</strong> and adds a white dashed Spotlight curve in
-                    the Activity River; click <code>← Radar</code> or press <kbd>Esc</kbd> to return
+                    Clicking a peak casts luminous golden connection arcs to connected peers and
+                    drills the right rail from <strong>Flow &amp; Anomaly Radar</strong> (
+                    <code>Crew · Build-Up · Flow</code>) into <strong>Peak Microscope</strong> (
+                    <code>Live · Code · Runs</code>) with a white dashed River Spotlight; follow{' '}
+                    <code>→ peer-repo</code> pills or click <code>← Overview</code> in the drill
+                    breadcrumb
                   </td>
                 </tr>
                 <tr>
                   <td>
-                    <strong>Activity River (4 Lenses)</strong>
+                    <strong>ALL · ACTIVE · DRIFT / DIRTY · Δ</strong>
                   </td>
                   <td>
-                    Always-open multi-toggle graph (<code>Pulse · Crew · Prod / R&amp;D · Health</code>{' '}
-                    — click to overlay, double-click to solo); hover for a live 3D cyan peak beacon,
-                    drag across Days 01–14 to rewind, or resize with <code>S · M · L · ½</code>
+                    Flush top-left stage filter strip; toggle <strong>Δ</strong> to overlay dashed
+                    historical ghost elevation rings and <code>+Δ</code> / <code>-Δ</code> markers
+                    against baseline
+                  </td>
+                </tr>
+                <tr>
+                  <td>
+                    <strong>Fleet River (4 Lenses)</strong>
+                  </td>
+                  <td>
+                    Always-open dot-toggle river (<code>● Pulse · ● Crew · ● Zones / R&amp;D · ● OTel</code>{' '}
+                    — click to overlay, double-click to solo) with integrated clickable{' '}
+                    <code>D01..D14</code> X-axis, <code>▶ 14d</code> playback,{' '}
+                    <code>Compact · Std · Tall · ½</code> detents, hover-to-peak 3D cyan beacon,
+                    and bottom <code>22px</code> Source Health Strip
                   </td>
                 </tr>
                 <tr>
@@ -392,13 +407,13 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                 </tr>
                 <tr>
                   <td>
-                    <kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Site ▾ / View ▾</strong>
+                    <kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Utility Icon</strong>
                   </td>
                   <td>
-                    Direct <kbd>0</kbd> button resets camera · <kbd>Esc</kbd> returns to Radar ·{' '}
-                    <strong>Site ▾</strong> opens public pages · <strong>View ▾</strong> holds Text
-                    Size (<code>S/M/L/XL</code>), Theme, Panel toggles, Share View &amp; 4-Step Tour;
-                    inline <code>TOPOGRAPHY [ALL / ALERTS / PROD / R&amp;D]</code> filters sit top-left
+                    Direct <kbd>0</kbd> button resets camera · <kbd>Esc</kbd> returns to Radar ·
+                    clicking <code>HOLOTOPO</code> returns to Overview · single far-right utility
+                    icon holds Text Scale (<code>100% / 115% / 130%</code>), Share View URL, and
+                    Quick Guide (<code>?</code>)
                   </td>
                 </tr>
                 <tr>
@@ -406,7 +421,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
                     <strong>3 AM</strong>
                   </td>
                   <td>
-                    Direct 1-click TopBar lock — dims glare and enforces <code>HTTP 423 Locked</code>{' '}
+                    Direct hairline TopBar lock — dims glare and enforces <code>HTTP 423 Locked</code>{' '}
                     on all mutating backend routes while keeping reads and OTLP ingest live
                   </td>
                 </tr>
@@ -427,7 +442,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
           <div className="site-cmd-stack">
             <CopyBlock
               variant="cmd"
-              label="Local Health Lens (1920×1080 or 1280×720)"
+              label="Local Weariness Drape (1920×1080 or 1280×720)"
               text="http://127.0.0.1:8896/?obs=1&drape=1"
               copyButtonLabel="Copy URL"
               nextStepMessage="Copied — paste into an OBS Browser Source pointed at your local HoloTopo server."

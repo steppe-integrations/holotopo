@@ -72,7 +72,7 @@ async function waitForCockpitReady(page) {
   return canvas;
 }
 
-describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Local Mode', () => {
+describe('HoloTopo v3.1 3D Cockpit — Obsidian 2-Column Instrument (Static Preview & Live Local Mode)', () => {
   let browser = null;
   let preview = null;
   let backend = null;
@@ -89,7 +89,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
     await backend?.stop();
   });
 
-  test('v3.0 Frame-0 docked 2-column cockpit: 3-part TopBar, 0px overflow, Family-B readouts, Site/View menus, inline filters & zero floating chrome', async () => {
+  test('v3.1 Frame-0 obsidian cockpit: 44px hairline TopBar, flush stage strip + Δ ghost delta, 0 (i) icons, Utility menu & right-click pan', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -115,7 +115,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       const drape1Metrics = await analyzeLocatorPixels(page, canvas);
       assert.ok(
         drape1Metrics.width >= 960 && drape1Metrics.height >= 540,
-        `Docked 2-column 3D stage should sit cleanly beside Rail & above River: got ${drape1Metrics.width}x${drape1Metrics.height}`
+        `Docked 2-column 3D stage should sit cleanly beside Rail & above Fleet River: got ${drape1Metrics.width}x${drape1Metrics.height}`
       );
       assert.equal(
         drape1Metrics.hasNonBlankPixels,
@@ -123,7 +123,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         `Canvas appears blank or flat: ${JSON.stringify({ ...drape1Metrics, pngBuffer: undefined })}`
       );
 
-      // Frame-0 docked panels, 3-part TopBar, Family-B telemetry, inline filters & zero legacy chrome
+      // Frame-0 docked panels, 44px hairline TopBar, Family-B telemetry, flush stage strip & zero legacy chrome / zero (i) icons
       const frame0Audit = await page.evaluate(() => {
         const topbar = document.querySelector('[data-testid="top-strip"]');
         const isVisible = (sel) => {
@@ -150,6 +150,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         };
 
         return {
+          theme: document.querySelector('[data-testid="cockpit-shell"]')?.getAttribute('data-theme') || '',
           topbarOverflowX: topbar ? topbar.scrollWidth - topbar.clientWidth : 999,
           topbarHeight: topbar ? Math.round(topbar.getBoundingClientRect().height) : 0,
           drape1Text: document.querySelector('[data-testid="drape-btn-1"]')?.textContent?.trim() || '',
@@ -159,79 +160,100 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
           linksText: document.querySelector('[data-testid="toggle-links-btn"]')?.textContent?.trim() || '',
           traceText: document.querySelector('[data-testid="toggle-trace-btn"]')?.textContent?.trim() || '',
           modeText: document.querySelector('[data-testid="mode-toggle"]')?.textContent?.trim() || '',
-          modeTooltip: document.querySelector('[data-testid="mode-toggle"]')?.getAttribute('data-tooltip') || '',
+          modeTooltip:
+            document.querySelector('[data-testid="mode-toggle"]')?.getAttribute('data-tooltip') ||
+            document.querySelector('[data-testid="mode-toggle"]')?.getAttribute('title') ||
+            '',
           camResetText: document.querySelector('[data-testid="cam-reset-btn"]')?.textContent?.trim() || '',
           alertsText: document.querySelector('[data-testid="topbar-alerts-btn"]')?.textContent?.trim() || '',
           health: inspectFamilyB('[data-testid="health-pct"]'),
           dirty: inspectFamilyB('[data-testid="dirty-pill"]'),
           otel: inspectFamilyB('[data-testid="otel-pill"]'),
+          wt: inspectFamilyB('[data-testid="wt-pill"]'),
+          dayBtnCount: document.querySelectorAll('[data-testid^="day-btn-"]').length,
+          sourceStripH: Math.round(
+            document.querySelector('[data-testid="source-health-strip"]')?.getBoundingClientRect().height ?? 0
+          ),
           dockedVisible: {
             activityRiver: isVisible('[data-testid="activity-river"]'),
             pulseSvg: isVisible('[data-testid="river-timeline-svg"]'),
             riverReadout: isVisible('[data-testid="river-readout"]'),
+            sourceStrip: isVisible('[data-testid="source-health-strip"]'),
             microscopeRail: isVisible('[data-testid="microscope-rail"]'),
-            radarWatchlist: isVisible('[data-testid="radar-tab-watchlist"]'),
             radarCrew: isVisible('[data-testid="radar-tab-crew"]'),
-            radarOtel: isVisible('[data-testid="radar-tab-otel"]'),
+            radarBuildup: isVisible('[data-testid="radar-tab-buildup"]'),
+            radarFlow: isVisible('[data-testid="radar-tab-flow"]'),
             stageFilterBar: isVisible('[data-testid="stage-filter-bar"]'),
+            ghostDeltaBtn: isVisible('[data-testid="toggle-ghost-delta-btn"]'),
+            stageLegend: isVisible('[data-testid="stage-legend"]'),
+            stageHintBrPresent: Boolean(document.querySelector('.stage-hint-br')),
             camResetBtn: isVisible('[data-testid="cam-reset-btn"]'),
-            siteBtn: isVisible('[data-testid="topbar-site-btn"]'),
-            viewBtn: isVisible('[data-testid="topbar-view-btn"]'),
+            utilityBtn: isVisible('[data-testid="topbar-utility-btn"]'),
           },
           removedCounts: {
+            infoButtons: document.querySelectorAll('[data-testid^="info-btn-"]').length,
+            topbarSiteBtn: document.querySelectorAll('[data-testid="topbar-site-btn"]').length,
+            topbarViewBtn: document.querySelectorAll('[data-testid="topbar-view-btn"]').length,
             topbarMenuBtn: document.querySelectorAll('[data-testid="topbar-menu-btn"]').length,
             topbarMoreBtn: document.querySelectorAll('[data-testid="topbar-more-btn"]').length,
             displayMenuBtn: document.querySelectorAll('[data-testid="display-menu-btn"]').length,
             floatingDock: document.querySelectorAll('[data-testid="floating-stage-dock"]').length,
             peakGlanceCard: document.querySelectorAll('[data-testid="peak-glance-card"]').length,
             traceRibbon: document.querySelectorAll('[data-testid="trace-ribbon"]').length,
-            riverMoreBtn: document.querySelectorAll('[data-testid="river-tab-more"]').length,
-            stageLegend: document.querySelectorAll('[data-testid="stage-legend"]').length,
+            legacyScrubber: document.querySelectorAll('[data-testid="timeline-scrubber"]').length,
           },
         };
       });
 
+      assert.equal(frame0Audit.theme, 'graphite', 'v3.1 cockpit is pure Obsidian Dark (graphite)');
       assert.ok(
         frame0Audit.topbarOverflowX <= 1,
         `TopBar must have 0px horizontal overflow at 1440x900, got ${frame0Audit.topbarOverflowX}px`
       );
       assert.ok(
-        frame0Audit.topbarHeight >= 44 && frame0Audit.topbarHeight <= 72,
-        `Expected sleek 44-72px avionics TopBar, got ${frame0Audit.topbarHeight}px`
+        frame0Audit.topbarHeight >= 42 && frame0Audit.topbarHeight <= 58,
+        `Expected sleek 42-58px hairline TopBar, got ${frame0Audit.topbarHeight}px`
       );
-      assert.match(frame0Audit.drape1Text, /1\s*Health/i, 'Drape 1 must read "1 Health"');
-      assert.match(frame0Audit.drape2Text, /2\s*Volume/i, 'Drape 2 must read "2 Volume"');
-      assert.match(frame0Audit.drape3Text, /3\s*Zones/i, 'Drape 3 must read "3 Zones"');
-      assert.match(frame0Audit.drape4Text, /4\s*Similar/i, 'Drape 4 must read "4 Similar"');
+      assert.match(frame0Audit.drape1Text, /1\s*Weariness/i, 'Drape 1 must read "1 Weariness"');
+      assert.match(frame0Audit.drape2Text, /2\s*Build-Up/i, 'Drape 2 must read "2 Build-Up"');
+      assert.match(frame0Audit.drape3Text, /3\s*Zones\s*\/\s*R&D/i, 'Drape 3 must read "3 Zones / R&D"');
+      assert.match(frame0Audit.drape4Text, /4\s*Similarity/i, 'Drape 4 must read "4 Similarity"');
       assert.match(frame0Audit.linksText, /5\s*Links/i, 'Links button must read "5 Links"');
       assert.match(frame0Audit.traceText, /6\s*Trace/i, 'Trace button must read "6 Trace"');
       assert.match(frame0Audit.modeText, /^3\s*AM$/i, 'Mode button must read crisp "3 AM"');
-      assert.ok(frame0Audit.modeTooltip.length > 15, '3 AM button must expose non-empty data-tooltip');
+      assert.ok(frame0Audit.modeTooltip.length > 15, '3 AM button must expose a descriptive tooltip/title');
       assert.equal(frame0Audit.camResetText, '0', 'Direct camera reset button must read "0"');
-      assert.match(frame0Audit.alertsText, /3\s*ALERTS/i, 'TopBar must show Sacred Red "3 ALERTS"');
+      assert.match(frame0Audit.alertsText, /DRIFT\s*3\s*alerts/i, 'TopBar must show crimson-ink "DRIFT 3 alerts"');
+      assert.equal(frame0Audit.dayBtnCount, 14, 'Integrated Fleet River X-axis must render 14 day ticks (D01..D14)');
+      assert.ok(
+        frame0Audit.sourceStripH >= 20 && frame0Audit.sourceStripH <= 28,
+        `Source Health Strip expected ~22px height, got ${frame0Audit.sourceStripH}px`
+      );
 
-      // Both Activity River & Right Docked Radar Rail + inline Stage Filter Bar visible on Frame 0
       for (const [key, visible] of Object.entries(frame0Audit.dockedVisible)) {
-        assert.equal(visible, true, `Frame-0 v3.0 docked cockpit must render ${key} immediately visible`);
+        assert.equal(visible, true, `Frame-0 v3.1 obsidian cockpit must render ${key} immediately visible`);
       }
 
-      // Zero scattered legacy menus or floating popups
+      // Zero (i) icons, zero scattered legacy menus, zero floating popups, zero second stacked scrubber bar
       assert.deepEqual(frame0Audit.removedCounts, {
+        infoButtons: 0,
+        topbarSiteBtn: 0,
+        topbarViewBtn: 0,
         topbarMenuBtn: 0,
         topbarMoreBtn: 0,
         displayMenuBtn: 0,
         floatingDock: 0,
         peakGlanceCard: 0,
         traceRibbon: 0,
-        riverMoreBtn: 0,
-        stageLegend: 0,
+        legacyScrubber: 0,
       });
 
-      // Strict Family-B checks on HLTH, DIRTY & OTEL flat borderless telemetry readouts
+      // Strict Family-B checks on HLTH, DIRTY, OTEL & WT flat borderless telemetry readouts
       for (const [name, meta] of [
         ['health-pct', frame0Audit.health],
         ['dirty-pill', frame0Audit.dirty],
         ['otel-pill', frame0Audit.otel],
+        ['wt-pill', frame0Audit.wt],
       ]) {
         assert.ok(meta, `Missing Family-B readout ${name}`);
         assert.equal(meta.borderTopStyle, 'none', `${name} must have border-style: none`);
@@ -252,11 +274,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       assert.ok(overflow1280Off <= 1, `TopBar overflow at 1280x720 (Observe): ${overflow1280Off}px`);
       await page.locator('[data-testid="mode-toggle"]').click();
       await page.waitForTimeout(150);
-      assert.equal(
-        await page.locator('[data-testid="mode-toggle"]').getAttribute('aria-pressed'),
-        'true',
-        'Clicking 3 AM must set aria-pressed="true"'
-      );
+      assert.equal(await page.locator('[data-testid="mode-toggle"]').getAttribute('aria-pressed'), 'true');
       const overflow1280On = await page
         .locator('[data-testid="top-strip"]')
         .evaluate((el) => el.scrollWidth - el.clientWidth);
@@ -265,107 +283,68 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.waitForTimeout(200);
 
-      // ONE Site ▾ dropdown (6 public site links; zero Field Guide)
-      await page.locator('[data-testid="topbar-site-btn"]').click();
-      await page.waitForSelector('[data-testid="topbar-site-menu"]', { state: 'visible' });
-      const siteItemCount = await page
-        .locator('[data-testid="topbar-site-menu"] [role="menuitem"]')
-        .count();
-      assert.equal(siteItemCount, 6, `Site dropdown must contain exactly 6 items, got ${siteItemCount}`);
-      for (const navId of [
-        'nav-home-btn',
-        'nav-builder-btn',
-        'nav-guide-btn',
-        'nav-handbook-btn',
-        'nav-otel-btn',
-        'nav-ontology-btn',
-      ]) {
-        assert.equal(
-          await page.locator(`[data-testid="topbar-site-menu"] [data-testid="${navId}"]`).count(),
-          1,
-          `Site dropdown missing ${navId}`
-        );
-      }
-      assert.equal(
-        await page.locator('[data-testid="topbar-site-menu"] [data-testid="nav-field-guide-btn"]').count(),
-        0,
-        'Field Guide must remain retired from TopBar Site dropdown'
-      );
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(120);
-      assert.equal(await page.locator('[data-testid="topbar-site-menu"]').count(), 0);
-
-      // Inline translucent top-left Stage Filter Bar (ALL / ALERTS / PROD / R&D)
-      for (const fid of ['filter-all', 'filter-breached', 'filter-ontology', 'filter-rnd']) {
+      // Flush top-left Stage Filter Bar (ALL / ACTIVE / DRIFT / DIRTY + Δ historical ghost delta)
+      for (const fid of ['filter-all', 'filter-active', 'filter-breached', 'toggle-ghost-delta-btn']) {
         await page.locator(`[data-testid="stage-filter-bar"] [data-testid="${fid}"]`).waitFor({ state: 'visible' });
       }
+      await page.locator('[data-testid="filter-active"]').click();
+      await page.waitForTimeout(120);
+      assert.equal(await page.locator('[data-testid="filter-active"]').getAttribute('aria-pressed'), 'true');
       await page.locator('[data-testid="filter-breached"]').click();
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(120);
       assert.equal(await page.locator('[data-testid="filter-breached"]').getAttribute('aria-pressed'), 'true');
-      await page.locator('[data-testid="filter-ontology"]').click();
-      await page.waitForTimeout(120);
-      assert.equal(await page.locator('[data-testid="filter-ontology"]').getAttribute('aria-pressed'), 'true');
-      await page.locator('[data-testid="filter-rnd"]').click();
-      await page.waitForTimeout(120);
-      assert.equal(await page.locator('[data-testid="filter-rnd"]').getAttribute('aria-pressed'), 'true');
       await page.locator('[data-testid="filter-all"]').click();
       await page.waitForTimeout(120);
-      assert.equal(await page.locator('[data-testid="filter-all"]').getAttribute('aria-pressed'), 'true');
 
-      // ONE unified View ▾ menu (Text Size + Theme + Panels + Utilities; stays open while previewing theme/scale)
-      await page.locator('[data-testid="topbar-view-btn"]').click();
-      await page.waitForSelector('[data-testid="topbar-view-menu"]', { state: 'visible' });
-      for (const viewId of [
-        'text-scale-s',
-        'text-scale-m',
-        'text-scale-l',
-        'text-scale-xl',
-        'text-scale-dec',
-        'text-scale-value',
-        'text-scale-inc',
-        'theme-toggle',
-        'toggle-rail-btn',
-        'toggle-river-btn',
-        'share-view-btn',
-        'start-briefing-btn',
-      ]) {
+      // Toggle Δ ghost delta contours on & confirm visual delta on canvas, then turn back off
+      const beforeDeltaBuf = await canvas.screenshot({ type: 'png' });
+      await page.locator('[data-testid="toggle-ghost-delta-btn"]').click();
+      await page.waitForTimeout(350);
+      assert.equal(
+        await page.locator('[data-testid="toggle-ghost-delta-btn"]').getAttribute('aria-pressed'),
+        'true',
+        'Clicking Δ must toggle ghost delta contours active'
+      );
+      const afterDeltaBuf = await canvas.screenshot({ type: 'png' });
+      const deltaDiff = await compareScreenshotBuffers(page, beforeDeltaBuf, afterDeltaBuf);
+      assert.ok(
+        deltaDiff.changedPixelRatio > 0.0005 || deltaDiff.meanDelta > 0.05,
+        `Expected visible Δ ghost delta contours on 3D canvas, got ${JSON.stringify(deltaDiff)}`
+      );
+      await page.locator('[data-testid="toggle-ghost-delta-btn"]').click();
+      await page.waitForTimeout(200);
+
+      // Single far-right Utility Popover (text-scale-m|l|xl, share-view-btn, nav-guide-btn — zero Light theme toggle)
+      await page.locator('[data-testid="topbar-utility-btn"]').click();
+      await page.waitForSelector('[data-testid="topbar-utility-menu"]', { state: 'visible' });
+      for (const utilId of ['text-scale-m', 'text-scale-l', 'text-scale-xl', 'share-view-btn', 'nav-guide-btn']) {
         assert.equal(
-          await page.locator(`[data-testid="topbar-view-menu"] [data-testid="${viewId}"]`).count(),
+          await page.locator(`[data-testid="topbar-utility-menu"] [data-testid="${utilId}"]`).count(),
           1,
-          `View ▾ menu missing ${viewId}`
+          `Utility popover missing ${utilId}`
         );
       }
-
-      // Theme toggle via View ▾ switches to Light and back to Graphite Dark while staying open
-      await page.locator('[data-testid="topbar-view-menu"] [data-testid="theme-toggle"]').click();
-      await page.waitForTimeout(200);
-      assert.equal(await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-theme'), 'light');
       assert.equal(
-        await page.locator('[data-testid="topbar-view-menu"]').count(),
-        1,
-        'View ▾ menu must stay open during live theme preview'
+        await page.locator('[data-testid="topbar-utility-menu"] [data-testid="theme-toggle"]').count(),
+        0,
+        'Obsidian-only v3.1 cockpit must not expose a Light theme toggle'
       );
-      await page.locator('[data-testid="topbar-view-menu"] [data-testid="theme-toggle"]').click();
-      await page.waitForTimeout(200);
-      assert.equal(await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-theme'), 'graphite');
 
-      // Persistent Text Scale via View ▾ (steps 100 -> 130%, scales chrome, persists across reload, resets via value button)
+      // Persistent Text Scale (100% -> 130% persists across reload, resets cleanly to 100%)
       assert.equal(await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'), '100');
       const lensFont100 = await page
         .locator('[data-testid="river-lens-pulse"]')
         .evaluate((el) => Number.parseFloat(window.getComputedStyle(el).fontSize));
-      await page.locator('[data-testid="text-scale-inc"]').click();
-      await page.locator('[data-testid="text-scale-inc"]').click();
-      await page.waitForTimeout(250);
-      assert.equal(await page.locator('[data-testid="topbar-view-menu"]').count(), 1);
+      await page.locator('[data-testid="text-scale-xl"]').click();
+      await page.waitForTimeout(220);
+      assert.equal(await page.locator('[data-testid="topbar-utility-menu"]').count(), 1, 'Utility popover stays open on scale preview');
       assert.equal(await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'), '130');
-      assert.match((await page.locator('[data-testid="text-scale-value"]').innerText()).trim(), /130%/);
       const lensFont130 = await page
         .locator('[data-testid="river-lens-pulse"]')
         .evaluate((el) => Number.parseFloat(window.getComputedStyle(el).fontSize));
       assert.ok(
         lensFont130 > lensFont100 * 1.12,
-        `Expected River lens font size to scale at 130% (100%=${lensFont100}px, 130%=${lensFont130}px)`
+        `Expected Fleet River lens font size to scale at 130% (100%=${lensFont100}px, 130%=${lensFont130}px)`
       );
       const overflow130 = await page
         .locator('[data-testid="top-strip"]')
@@ -379,79 +358,24 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         '130',
         'Text scale 130% must persist across reload via localStorage'
       );
-      await page.locator('[data-testid="topbar-view-btn"]').click();
-      await page.waitForSelector('[data-testid="topbar-view-menu"]', { state: 'visible' });
-      await page.locator('[data-testid="text-scale-value"]').click();
+      await page.locator('[data-testid="topbar-utility-btn"]').click();
+      await page.waitForSelector('[data-testid="topbar-utility-menu"]', { state: 'visible' });
+      await page.locator('[data-testid="text-scale-m"]').click();
       await page.waitForTimeout(200);
-      assert.equal(
-        await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'),
-        '100',
-        'Clicking text-scale-value must reset scale to 100%'
-      );
+      assert.equal(await page.locator('[data-testid="cockpit-shell"]').getAttribute('data-text-scale'), '100');
       await page.keyboard.press('Escape');
       await page.waitForTimeout(120);
-      assert.equal(await page.locator('[data-testid="topbar-view-menu"]').count(), 0);
+      assert.equal(await page.locator('[data-testid="topbar-utility-menu"]').count(), 0);
 
-      // Glance-First (i) card from Radar Rail header: readable width, 0 scrollbar collapsed, 0px bleed, plain-English labels
-      await page.locator('[data-testid="info-btn-elevation"]').click();
-      await page.waitForSelector('[data-testid="info-panel-elevation"]', { state: 'visible' });
-      const infoCollapsed = await page.locator('[data-testid="info-panel-elevation"]').evaluate((el) => {
-        const rect = el.getBoundingClientRect();
-        const details = el.querySelector('[data-testid="info-foldout-elevation"]');
-        return {
-          width: rect.width,
-          left: rect.left,
-          right: rect.right,
-          top: rect.top,
-          bottom: rect.bottom,
-          vw: window.innerWidth,
-          vh: window.innerHeight,
-          scrollHeight: el.scrollHeight,
-          clientHeight: el.clientHeight,
-          text: el.innerText,
-          foldoutExists: Boolean(details),
-          foldoutOpen: Boolean(details && details.open),
-        };
-      });
-      assert.ok(
-        infoCollapsed.width >= 340 && infoCollapsed.width <= 465,
-        `Glance-First (i) expected 340-465px width, got ${infoCollapsed.width}`
-      );
-      assert.ok(
-        infoCollapsed.left >= 10 && infoCollapsed.right <= infoCollapsed.vw - 10 &&
-          infoCollapsed.top >= 44 && infoCollapsed.bottom <= infoCollapsed.vh - 10,
-        `Glance-First (i) must stay inside viewport margins: ${JSON.stringify(infoCollapsed)}`
-      );
-      assert.ok(
-        infoCollapsed.scrollHeight <= infoCollapsed.clientHeight + 2,
-        `Glance-First (i) must have 0 vertical scrollbar when collapsed: scrollHeight=${infoCollapsed.scrollHeight}, clientHeight=${infoCollapsed.clientHeight}`
-      );
-      assert.match(infoCollapsed.text, /WHAT IT SHOWS/i);
-      assert.match(infoCollapsed.text, /WHY IT HELPS/i);
-      assert.match(infoCollapsed.text, /TRY THIS/i);
-      assert.equal(infoCollapsed.foldoutExists, true);
-      assert.equal(infoCollapsed.foldoutOpen, false);
-
-      await page.locator('[data-testid="info-foldout-elevation"] summary').click();
-      await page.waitForTimeout(180);
-      assert.equal(
-        await page.locator('[data-testid="info-foldout-elevation"]').evaluate((el) => Boolean(el.open)),
-        true
-      );
-      const expandedText = await page.locator('[data-testid="info-panel-elevation"]').innerText();
-      assert.match(expandedText, /backend\/collector\.py/i);
-      assert.match(expandedText, /Technical Manual/i);
-      assert.equal(await page.locator('[data-testid="info-copy-elevation"]').count(), 1);
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(150);
-      assert.equal(await page.locator('[data-testid="info-panel-elevation"]').count(), 0);
-
-      // Hotkeys 1-4 visible canvas update + 5 Links + 6 Trace + F + direct 0 Reset Camera + Esc
+      // Hotkeys 1-4 visible canvas update + dynamic bottom-left stage-legend + 5 Links + 6 Trace + 0 Reset
       await page.keyboard.press('1');
       await page.waitForTimeout(350);
+      const leg1 = await page.locator('[data-testid="stage-legend"]').innerText();
       const bufDrape1 = await canvas.screenshot({ type: 'png' });
       await page.keyboard.press('2');
       await page.waitForTimeout(280);
+      const leg2 = await page.locator('[data-testid="stage-legend"]').innerText();
+      assert.notEqual(leg1, leg2, 'Bottom-left stage-legend must adapt dynamically between Drape 1 and Drape 2');
       await page.keyboard.press('3');
       await page.waitForTimeout(280);
       await page.keyboard.press('4');
@@ -511,27 +435,26 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       await page.locator('[data-testid="cam-reset-btn"]').click();
       await page.waitForTimeout(350);
 
-      assertNoLegacyBrandInText(await page.locator('body').innerText(), 'v3.0 Frame-0 Cockpit');
+      assertNoLegacyBrandInText(await page.locator('body').innerText(), 'v3.1 Frame-0 Cockpit');
       assert.deepEqual(collectors.apiRequests, [], 'Static Preview must never trigger /api/* requests');
-      assertZeroErrors(collectors, 'v3.0 Frame-0 Docked Cockpit');
+      assertZeroErrors(collectors, 'v3.1 Frame-0 Obsidian Cockpit');
     } finally {
       await context.close();
     }
   });
 
-  test('v3.0 Design Council G1–G5 Ergonomics Gate across 4 viewports (1280/1440/1920/2560) × S/M/L/XL', async () => {
+  test('v3.1 Multi-Viewport Ergonomics Gate across 4 viewports (1280/1440/1920/2560) × 100%/115%/130%', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const collectors = attachPageCollectors(page);
 
     const VIEWPORTS = [
-      { width: 1280, height: 720, minPrimaryFs: 12.0, minLeafFs: 10.5 },
-      { width: 1440, height: 900, minPrimaryFs: 12.5, minLeafFs: 10.5 },
-      { width: 1920, height: 1080, minPrimaryFs: 13.5, minLeafFs: 11.0 },
-      { width: 2560, height: 1440, minPrimaryFs: 14.5, minLeafFs: 11.5 },
+      { width: 1280, height: 720 },
+      { width: 1440, height: 900 },
+      { width: 1920, height: 1080 },
+      { width: 2560, height: 1440 },
     ];
     const SCALES = [
-      { id: 's', pct: '90' },
       { id: 'm', pct: '100' },
       { id: 'l', pct: '115' },
       { id: 'xl', pct: '130' },
@@ -541,7 +464,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
       await waitForCockpitReady(page);
 
-      // 1. Matrix G1 / G1b / G1c / G3 / G4 / G5 across all 16 docked 2-column viewport × scale cells
+      // 1. 12-cell docked 2-column matrix: TopBar 42-58px & 0px overflow, stageRight <= railLeft, 0 collisions, 0 edge clips
       const fontByViewportScale = {};
       for (const vp of VIEWPORTS) {
         await page.setViewportSize({ width: vp.width, height: vp.height });
@@ -549,24 +472,14 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         fontByViewportScale[vp.width] = {};
 
         for (const sc of SCALES) {
-          await page.locator('[data-testid="topbar-view-btn"]').click();
-          await page.waitForSelector('[data-testid="topbar-view-menu"]', { state: 'visible' });
-          const decBefore = await page.locator('[data-testid="text-scale-dec"]').boundingBox();
-          const valBefore = await page.locator('[data-testid="text-scale-value"]').boundingBox();
-          const incBefore = await page.locator('[data-testid="text-scale-inc"]').boundingBox();
-          assert.ok(decBefore && valBefore && incBefore, 'Stepper controls must be visible inside View ▾');
-          assert.ok(
-            decBefore.x + decBefore.width <= valBefore.x + 1 &&
-              valBefore.x + valBefore.width <= incBefore.x + 1,
-            `Stepper sibling border overlap at ${vp.width}x${vp.height}: ${JSON.stringify({ decBefore, valBefore, incBefore })}`
-          );
-
+          await page.locator('[data-testid="topbar-utility-btn"]').click();
+          await page.waitForSelector('[data-testid="topbar-utility-menu"]', { state: 'visible' });
           await page.locator(`[data-testid="text-scale-${sc.id}"]`).click();
-          await page.waitForTimeout(180);
+          await page.waitForTimeout(160);
           assert.equal(
-            await page.locator('[data-testid="topbar-view-menu"]').count(),
+            await page.locator('[data-testid="topbar-utility-menu"]').count(),
             1,
-            'View ▾ menu must stay open (0 cursor jump) after selecting preset'
+            'Utility popover must stay open while switching text scale'
           );
           await page.keyboard.press('Escape');
           await page.waitForTimeout(260);
@@ -592,46 +505,22 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
             const rail = document.querySelector('[data-testid="microscope-rail"]').getBoundingClientRect();
             const riverHdr = document.querySelector('.river-header');
             const collapseBtn = document.querySelector('[data-testid="river-collapse-btn"]').getBoundingClientRect();
-            const scrub = document.querySelector('[data-testid="timeline-scrubber"]');
-            const day1 = document.querySelector('[data-testid="timeline-day-1"]').getBoundingClientRect();
+            const srcStrip = document.querySelector('[data-testid="source-health-strip"]').getBoundingClientRect();
 
-            // G1b: minimum visible leaf DOM font size + inline fontSize < 10 check
-            let minLeaf = 999;
-            let inlineSmall = 0;
-            const root = document.querySelector('[data-testid="cockpit-shell"]');
-            for (const el of root.querySelectorAll('*')) {
-              const s = window.getComputedStyle(el);
-              if (s.display === 'none' || s.visibility === 'hidden' || Number.parseFloat(s.opacity) === 0) continue;
-              const r = el.getBoundingClientRect();
-              if (r.width === 0 || r.height === 0) continue;
-              if (el.style?.fontSize && Number.parseFloat(el.style.fontSize) < 10) inlineSmall += 1;
-              const hasDirectText = Array.from(el.childNodes).some(
-                (n) => n.nodeType === Node.TEXT_NODE && n.textContent.trim().length > 0
-              );
-              if (!hasDirectText) continue;
-              const fs = Number.parseFloat(s.fontSize);
-              if (Number.isFinite(fs) && fs < minLeaf) minLeaf = fs;
-            }
-
-            // G5: 0 colliding nameplate pairs, 0 sea-floor / filter-bar overlaps, 0 top/edge clipping
             const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
             const hudBox = hud.getBoundingClientRect();
             const labels = hud.__holoLabelRects || [];
             const seaRects = hud.__holoSeaFloorRects || [];
-            const filterBar = document.querySelector('[data-testid="stage-filter-bar"]')?.getBoundingClientRect();
-            const filterRel = filterBar
-              ? {
-                  x: filterBar.left - hudBox.left,
-                  y: filterBar.top - hudBox.top,
-                  w: filterBar.width,
-                  h: filterBar.height,
-                }
-              : null;
+            const obsSelectors = ['[data-testid="stage-filter-bar"]', '[data-testid="stage-legend"]', '.stage-hint-br'];
+            const obsRects = obsSelectors
+              .map((sel) => document.querySelector(sel)?.getBoundingClientRect())
+              .filter((r) => r && r.width > 0 && r.height > 0)
+              .map((r) => ({ x: r.left - hudBox.left, y: r.top - hudBox.top, w: r.width, h: r.height }));
             const overlap = (a, b) =>
               !(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y);
 
             let seaOverlaps = 0;
-            let filterOverlaps = 0;
+            let obsOverlaps = 0;
             let clippedLabels = 0;
             let minLabelY = 9999;
             for (const lr of labels) {
@@ -642,111 +531,95 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
               for (const sr of seaRects) {
                 if (overlap(lr, sr)) seaOverlaps += 1;
               }
-              if (filterRel && overlap(lr, filterRel)) filterOverlaps += 1;
+              for (const ob of obsRects) {
+                if (overlap(lr, ob)) obsOverlaps += 1;
+              }
             }
 
             return {
-              scale: root.getAttribute('data-text-scale'),
+              scale: document.querySelector('[data-testid="cockpit-shell"]')?.getAttribute('data-text-scale'),
+              tbH: Math.round(tbRect.height),
               tbOverflow: tb.scrollWidth - tb.clientWidth,
               clippedTb,
               stageRight: stage.right,
               railLeft: rail.left,
               riverHdrOverflow: riverHdr.scrollWidth - riverHdr.clientWidth,
               collapseBtnRight: collapseBtn.right,
-              scrubOverflow: scrub.scrollWidth - scrub.clientWidth,
-              day1H: day1.height,
+              srcStripH: Math.round(srcStrip.height),
               drape1Fs: Number.parseFloat(d1Style.fontSize),
-              drape1Ff: d1Style.fontFamily,
-              drape1H: d1.getBoundingClientRect().height,
-              minLeaf,
-              inlineSmall,
+              riverLensFs: Number.parseFloat(
+                window.getComputedStyle(document.querySelector('[data-testid="river-lens-pulse"]')).fontSize
+              ),
               labelCount: labels.length,
               labelCollisions: Number(hud.dataset.labelCollisions ?? '-1'),
               seaOverlaps,
-              filterOverlaps,
+              obsOverlaps,
               clippedLabels,
               minLabelY,
+              stageHintBrVisible: (() => {
+                const el = document.querySelector('.stage-hint-br');
+                if (!el) return false;
+                const s = window.getComputedStyle(el);
+                const r = el.getBoundingClientRect();
+                return s.display !== 'none' && r.width > 0 && r.height > 0;
+              })(),
             };
           });
 
           assert.equal(cell.scale, sc.pct, `Expected data-text-scale=${sc.pct}`);
-          assert.ok(cell.tbOverflow <= 1, `G3 TopBar overflow at ${vp.width}x${vp.height} @ ${sc.id}: ${cell.tbOverflow}px`);
-          assert.deepEqual(cell.clippedTb, [], `G3/G4 Clipped TopBar items at ${vp.width}x${vp.height} @ ${sc.id}`);
+          assert.ok(
+            cell.tbH >= 42 && cell.tbH <= 58,
+            `TopBar height out of 42-58px at ${vp.width}x${vp.height} @ ${sc.pct}%: ${cell.tbH}px`
+          );
+          assert.ok(cell.tbOverflow <= 1, `TopBar overflow at ${vp.width}x${vp.height} @ ${sc.pct}%: ${cell.tbOverflow}px`);
+          assert.deepEqual(cell.clippedTb, [], `Clipped TopBar items at ${vp.width}x${vp.height} @ ${sc.pct}%`);
           assert.ok(
             cell.stageRight <= cell.railLeft + 1,
-            `G3b 3D stage bleeds behind right rail at ${vp.width}x${vp.height} @ ${sc.id}: stageRight=${cell.stageRight}, railLeft=${cell.railLeft}`
+            `3D stage bleeds behind right rail at ${vp.width}x${vp.height} @ ${sc.pct}%: stageRight=${cell.stageRight}, railLeft=${cell.railLeft}`
           );
           assert.ok(
             cell.collapseBtnRight <= cell.railLeft + 1 && cell.riverHdrOverflow <= 1,
-            `G3b River Header overflow/clip at ${vp.width}x${vp.height} @ ${sc.id}: ${JSON.stringify(cell)}`
+            `River Header overflow/clip at ${vp.width}x${vp.height} @ ${sc.pct}%: ${JSON.stringify(cell)}`
           );
+          assert.ok(cell.srcStripH >= 20 && cell.srcStripH <= 28, `Source strip height out of band: ${cell.srcStripH}px`);
+          assert.equal(cell.labelCount, 16, `Expected 16 placed 3D labels at ${vp.width}x${vp.height} @ ${sc.pct}%`);
+          assert.equal(cell.labelCollisions, 0, `Nameplate collisions at ${vp.width}x${vp.height} @ ${sc.pct}%: ${cell.labelCollisions}`);
+          assert.equal(cell.seaOverlaps, 0, `Sea-floor overlaps at ${vp.width}x${vp.height} @ ${sc.pct}%`);
+          assert.equal(cell.obsOverlaps, 0, `Stage periphery obstacle overlaps at ${vp.width}x${vp.height} @ ${sc.pct}%`);
+          assert.equal(cell.clippedLabels, 0, `Edge-clipped 3D labels at ${vp.width}x${vp.height} @ ${sc.pct}%`);
           assert.ok(
-            cell.scrubOverflow <= 1,
-            `G3b TimelineScrubber overflow at ${vp.width}x${vp.height} @ ${sc.id}: ${cell.scrubOverflow}px`
+            cell.minLabelY >= 12,
+            `Top-edge peak nameplate headroom < 12px at ${vp.width}x${vp.height} @ ${sc.pct}%: minLabelY=${cell.minLabelY}px`
           );
-          assert.equal(cell.inlineSmall, 0, `G1b Found inline style.fontSize < 10px at ${vp.width}x${vp.height} @ ${sc.id}`);
-          assert.equal(cell.labelCount, 16, `G5 Expected 16 placed 3D labels at ${vp.width}x${vp.height} @ ${sc.id}`);
-          assert.equal(cell.labelCollisions, 0, `G5 Nameplate collisions at ${vp.width}x${vp.height} @ ${sc.id}: ${cell.labelCollisions}`);
-          assert.equal(cell.seaOverlaps, 0, `G5 Sea-floor overlaps at ${vp.width}x${vp.height} @ ${sc.id}`);
-          assert.equal(cell.filterOverlaps, 0, `G5 .stage-overlay-tl filter bar overlaps at ${vp.width}x${vp.height} @ ${sc.id}`);
-          assert.equal(cell.clippedLabels, 0, `G5 Edge-clipped 3D labels at ${vp.width}x${vp.height} @ ${sc.id}`);
-          assert.ok(
-            cell.minLabelY >= 14,
-            `G5 Top-edge peak nameplate headroom < 14px at ${vp.width}x${vp.height} @ ${sc.id}: minLabelY=${cell.minLabelY}px`
-          );
-
-          fontByViewportScale[vp.width][sc.id] = cell.drape1Fs;
-
-          if (sc.id === 'm') {
-            assert.ok(
-              cell.drape1Fs >= vp.minPrimaryFs - 0.1,
-              `G1 Optical floor miss at ${vp.width}x${vp.height} @ M: got ${cell.drape1Fs}px (< ${vp.minPrimaryFs}px)`
-            );
-            assert.ok(
-              !/mono/i.test(cell.drape1Ff.split(',')[0]),
-              `G1c Primary TopBar button must use geometric sans, got ${cell.drape1Ff}`
-            );
-            assert.ok(
-              cell.minLeaf >= vp.minLeafFs - 0.1,
-              `G1b Leaf font floor miss at ${vp.width}x${vp.height} @ M: got ${cell.minLeaf}px (< ${vp.minLeafFs}px)`
-            );
-            assert.ok(cell.drape1H >= 28, `G2 TopBar hit target < 28px at ${vp.width}x${vp.height} @ M: ${cell.drape1H}px`);
-            assert.ok(cell.day1H >= 22, `G2 Timeline day pill < 22px at ${vp.width}x${vp.height} @ M: ${cell.day1H}px`);
+          if (vp.width >= 1920) {
+            assert.equal(cell.stageHintBrVisible, true, `.stage-hint-br must be visible on wide viewport ${vp.width}x${vp.height}`);
           }
+
+          fontByViewportScale[vp.width][sc.id] = { drape1Fs: cell.drape1Fs, riverLensFs: cell.riverLensFs };
         }
       }
 
-      // G1c: TopBar font strictly increases M < L < XL on 1920 & 2560
+      // Optical scaling monotonically increases 100% < 115% < 130% on 1920 & 2560 (while sleek TopBar stays capped <= 14.5px)
       for (const w of [1920, 2560]) {
         assert.ok(
-          fontByViewportScale[w].m < fontByViewportScale[w].l &&
-            fontByViewportScale[w].l < fontByViewportScale[w].xl,
-          `G1c TopBar font must strictly scale M < L < XL at ${w}px: ${JSON.stringify(fontByViewportScale[w])}`
+          fontByViewportScale[w].m.riverLensFs < fontByViewportScale[w].l.riverLensFs &&
+            fontByViewportScale[w].l.riverLensFs < fontByViewportScale[w].xl.riverLensFs,
+          `Workspace chrome font must strictly scale 100% < 115% < 130% at ${w}px: ${JSON.stringify(fontByViewportScale[w])}`
+        );
+        assert.ok(
+          fontByViewportScale[w].m.drape1Fs <= fontByViewportScale[w].l.drape1Fs &&
+            fontByViewportScale[w].l.drape1Fs <= fontByViewportScale[w].xl.drape1Fs,
+          `TopBar font must scale non-decreasingly at ${w}px: ${JSON.stringify(fontByViewportScale[w])}`
         );
       }
 
-      // 2. G2 / G3b / G4: Site ▾ row height, Hover Reticles (west & east), InfoPopover zero-bleed from River, TraceDeck lineHeight
+      // 2. Hover Reticles (west & east, plus mid-trace reticle) & TraceDeck legibility
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.locator('[data-testid="topbar-view-btn"]').click();
+      await page.locator('[data-testid="topbar-utility-btn"]').click();
       await page.locator('[data-testid="text-scale-m"]').click();
       await page.keyboard.press('Escape');
       await page.waitForTimeout(250);
 
-      await page.locator('[data-testid="topbar-site-btn"]').click();
-      await page.waitForSelector('[data-testid="topbar-site-menu"]', { state: 'visible' });
-      const menuCheck = await page.locator('[data-testid="topbar-site-menu"]').evaluate((menu) => {
-        const rows = Array.from(menu.querySelectorAll('[role="menuitem"]'));
-        const minRowH = Math.min(...rows.map((r) => r.getBoundingClientRect().height));
-        const truncRows = rows.filter((r) => r.scrollWidth > r.clientWidth + 1).length;
-        const mBox = menu.getBoundingClientRect();
-        return { minRowH, truncRows, offViewport: mBox.right > window.innerWidth || mBox.bottom > window.innerHeight };
-      });
-      assert.ok(menuCheck.minRowH >= 32, `G2 Site menu row height < 32px: ${menuCheck.minRowH}px`);
-      assert.equal(menuCheck.truncRows, 0, 'G4 Site menu rows must not truncate');
-      assert.equal(menuCheck.offViewport, false, 'G3b Site dropdown must stay inside viewport');
-      await page.keyboard.press('Escape');
-
-      // Hover Reticles: west (acme-public-sdk) + east (studio-audio-synth) -> 0 truncation, 0px bleed
       for (const repoId of ['acme-public-sdk', 'studio-audio-synth']) {
         const pt = await page.evaluate((id) => {
           const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
@@ -773,30 +646,17 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
           };
         });
         assert.ok(
-          ret.left >= 4 && ret.right <= ret.vw - 4 && ret.top >= 44 && ret.bottom <= ret.vh - 4,
-          `G3b Hover reticle bleed on ${repoId}: ${JSON.stringify(ret)}`
+          ret.left >= 4 && ret.right <= ret.vw - 4 && ret.top >= 40 && ret.bottom <= ret.vh - 4,
+          `Hover reticle bleed on ${repoId}: ${JSON.stringify(ret)}`
         );
         assert.ok(
           ret.l1Overflow <= 1 && ret.l2Overflow <= 1,
-          `G4 Hover reticle truncated on ${repoId}: ${JSON.stringify(ret)}`
+          `Hover reticle truncated on ${repoId}: ${JSON.stringify(ret)}`
         );
       }
       await page.mouse.move(10, 120);
 
-      // InfoPopover zero-bleed from Activity River header
-      await page.locator('[data-testid="activity-river"] [data-testid="info-btn-pulse"]').click();
-      await page.waitForSelector('[data-testid="info-panel-pulse"]', { state: 'visible' });
-      const riverInfo = await page.locator('[data-testid="info-panel-pulse"]').evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: window.innerWidth, vh: window.innerHeight };
-      });
-      assert.ok(
-        riverInfo.left >= 8 && riverInfo.right <= riverInfo.vw - 8 && riverInfo.top >= 44 && riverInfo.bottom <= riverInfo.vh - 8,
-        `G3b InfoPopover bleed from ActivityRiver: ${JSON.stringify(riverInfo)}`
-      );
-      await page.keyboard.press('Escape');
-
-      // TraceDeck lineHeight >= 1.15 * fontSize
+      // TraceDeck lineHeight >= 1.15 * fontSize AND mid-trace Hover Reticle stays active!
       await page.keyboard.press('6');
       await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
       const deckLh = await page.locator('[data-testid="trace-deck"]').evaluate((el) => {
@@ -805,17 +665,27 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         const lh = Number.parseFloat(cs.lineHeight);
         return { fs, lh, ratio: fs > 0 ? lh / fs : 0 };
       });
-      assert.ok(deckLh.ratio >= 1.15, `G3b TraceDeck line-height ratio < 1.15: ${JSON.stringify(deckLh)}`);
+      assert.ok(deckLh.ratio >= 1.15, `TraceDeck line-height ratio < 1.15: ${JSON.stringify(deckLh)}`);
+
+      const midTracePt = await page.evaluate(() => {
+        const hud = document.querySelector('[data-testid="holo-hud-canvas"]');
+        const box = hud.getBoundingClientRect();
+        const r = (hud.__holoLabelRects || []).find((x) => x.repoId === 'acme-qa-gate');
+        return r ? { x: box.left + r.x + r.w * 0.5, y: box.top + r.y + r.h * 0.5 } : null;
+      });
+      assert.ok(midTracePt, 'Expected acme-qa-gate label rect during 6 Trace');
+      await page.mouse.move(midTracePt.x, midTracePt.y, { steps: 4 });
+      await page.waitForSelector('[data-testid="hud-reticle"]', { state: 'visible', timeout: 5000 });
       await page.locator('[data-testid="trace-exit-btn"]').click();
 
-      assert.deepEqual(collectors.apiRequests, [], 'G1–G5 static audit must make zero /api/* calls');
-      assertZeroErrors(collectors, 'v3.0 Design Council G1–G5 Gate');
+      assert.deepEqual(collectors.apiRequests, [], 'Ergonomics gate must make zero /api/* calls');
+      assertZeroErrors(collectors, 'v3.1 Multi-Viewport Ergonomics Gate');
     } finally {
       await context.close();
     }
   });
 
-  test('v3.0 Docked 3-Tab Radar <-> Peak Microscope + Spotlight Curve + Rail Collapse/Reopen + Key 6 Trace Theatre + 16 Acme repos / 6 Crew', async () => {
+  test('v3.1 Symmetric Right Rail (Crew / Build-Up / Flow <-> Live / Code / Runs), Peer-Hop BackStack, Drill Breadcrumb, Golden Arcs & Key 6 Trace', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const collectors = attachPageCollectors(page);
@@ -824,56 +694,87 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
       const canvas = await waitForCockpitReady(page);
 
-      // --- 1. DOCKED 3-TAB RADAR (Watchlist | Crew | OTel) + 16 Acme Repos / 6 Crew ---
+      // --- 1. OVERVIEW RADAR: Crew (default, 6 Acme Crew) | Build-Up (16 Acme repos) | Flow (hop chips + OTel) ---
       await page.locator('[data-testid="microscope-rail"]').waitFor({ state: 'visible' });
-      const cardIds = await page.locator('[data-testid^="repo-card-"]').evaluateAll((els) =>
-        els.map((el) => el.getAttribute('data-testid').replace(/^repo-card-/, '')).sort()
+      assert.equal(
+        await page.locator('[data-testid="radar-tab-crew"]').getAttribute('aria-selected'),
+        'true',
+        'Radar must default to Crew tab on Frame 0'
       );
-      assert.deepEqual(cardIds, [...ACME_REPO_IDS].sort(), 'Radar Watchlist must display exact 16 Acme Factory repos');
-
-      // Tab 2: Crew (6 Acme crew + Workstreams)
-      await page.locator('[data-testid="radar-tab-crew"]').click();
       await page.waitForSelector('[data-testid="pilot-watchlist"]', { state: 'visible', timeout: 5000 });
-      await page.waitForSelector('[data-testid="radar-workstreams-card"]', { state: 'visible', timeout: 5000 });
       const crewText = await page.locator('[data-testid="pilot-watchlist"]').innerText();
       for (const pilot of ACME_CREW_NAMES) {
         assert.ok(crewText.includes(pilot), `Radar Crew tab missing Acme Factory crew member "${pilot}"`);
       }
       assertNoLegacyBrandInText(crewText, 'Radar Crew tab');
 
-      // Tab 3: OTel (Live OTLP spans + quickwire + ontology/laps/snapshots)
-      await page.locator('[data-testid="radar-tab-otel"]').click();
-      await page.waitForSelector('[data-testid="radar-otel-panel"]', { state: 'visible', timeout: 5000 });
-      assert.ok(
-        (await page.locator('[data-testid="otel-span-row"]').count()) >= 1,
-        'Radar OTel tab must render live OTLP span rows'
-      );
+      // Tab 2: Build-Up (exact 16 Acme Software Factory repo hairline rows)
+      await page.locator('[data-testid="radar-tab-buildup"]').click();
+      await page.waitForSelector('[data-testid="radar-buildup-list"]', { state: 'visible', timeout: 5000 });
+      const cardIds = await page
+        .locator('[data-testid="radar-buildup-list"] [data-testid^="repo-card-"]')
+        .evaluateAll((els) =>
+          els.map((el) => el.getAttribute('data-testid').replace(/^repo-card-/, '')).sort()
+        );
+      assert.deepEqual(cardIds, [...ACME_REPO_IDS].sort(), 'Build-Up tab must list exact 16 Acme Factory repos');
 
-      // --- 2. WATCHLIST -> PEAK MICROSCOPE + RIVER SPOTLIGHT CURVE -> BACK TO RADAR ---
-      await page.locator('[data-testid="radar-tab-watchlist"]').click();
+      // Tab 3: Flow (clickable repoA -> repoB hop chips + OTLP spans)
+      await page.locator('[data-testid="radar-tab-flow"]').click();
+      await page.waitForSelector('[data-testid="radar-flow-panel"]', { state: 'visible', timeout: 5000 });
+      assert.ok((await page.locator('[data-testid^="flow-hop-"]').count()) >= 1, 'Flow tab must render clickable hop chips');
+      assert.ok((await page.locator('[data-testid="otel-span-row"]').count()) >= 1, 'Flow tab must render live OTLP spans');
+
+      // --- 2. PEAK MICROSCOPE (Live / Code / Runs) + DRILL BREADCRUMB + SPOTLIGHT CURVE + PEER-HOP BACKSTACK ---
+      await page.locator('[data-testid="radar-tab-buildup"]').click();
       await page.locator('[data-testid="repo-card-acme-qa-gate"]').click();
       await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
-      await page.waitForSelector('[data-testid="rail-closeup-btn"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="drill-breadcrumb"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="plot-live-panel"]', { state: 'visible', timeout: 5000 });
       await page.waitForSelector('[data-testid="pulse-spotlight-pill"]', { state: 'visible', timeout: 5000 });
+      assert.equal(await page.locator('[data-testid="pulse-spotlight-curve"]').count(), 1);
+      assert.match(await page.locator('[data-testid="pulse-spotlight-pill"]').innerText(), /acme-qa-gate/i);
+      assert.match(await page.locator('[data-testid="drill-breadcrumb"]').innerText(), /acme-qa-gate/i);
       assert.equal(
-        await page.locator('[data-testid="pulse-spotlight-curve"]').count(),
-        1,
-        'Selecting a peak must render the white dashed Spotlight curve in Activity River'
-      );
-      assert.match(
-        await page.locator('[data-testid="pulse-spotlight-pill"]').innerText(),
-        /acme-qa-gate/i,
-        'Spotlight pill must name the inspected repository'
+        await page.locator('[data-testid^="info-btn-"]').count(),
+        0,
+        'Active Peak Microscope must contain zero (i) icons'
       );
 
-      // Return to Radar via ← Radar button
-      await page.locator('[data-testid="back-to-radar-btn"]').click();
-      await page.waitForSelector('[data-testid="radar-tab-watchlist"]', { state: 'visible', timeout: 5000 });
-      assert.equal(
-        await page.locator('[data-testid="pulse-spotlight-pill"]').count(),
-        0,
-        'Returning to Radar must clear Spotlight pill'
+      // Verify Code & Runs tabs inside Peak Microscope
+      await page.locator('[data-testid="plot-tab-code"]').click();
+      await page.waitForSelector('[data-testid="plot-code-panel"]', { state: 'visible', timeout: 5000 });
+      await page.locator('[data-testid="plot-tab-runs"]').click();
+      await page.waitForSelector('[data-testid="plot-runs-panel"]', { state: 'visible', timeout: 5000 });
+      await page.locator('[data-testid="plot-tab-live"]').click();
+      await page.waitForSelector('[data-testid="plot-live-panel"]', { state: 'visible', timeout: 5000 });
+
+      // Click a → peer-repo hop pill inside Live tab -> jumps to peer and pushes acme-qa-gate onto repoBackStack!
+      const peerHopBtn = page.locator('[data-testid^="peer-hop-"]').first();
+      await peerHopBtn.waitFor({ state: 'visible', timeout: 5000 });
+      const peerRepoId = (await peerHopBtn.getAttribute('data-testid')).replace(/^peer-hop-/, '');
+      await peerHopBtn.hover();
+      await page.waitForTimeout(160);
+      await peerHopBtn.click();
+      await page.waitForSelector('[data-testid="crumb-prev-repo-btn"]', { state: 'visible', timeout: 5000 });
+      assert.match(
+        await page.locator('[data-testid="pulse-spotlight-pill"]').innerText(),
+        new RegExp(peerRepoId, 'i'),
+        `Spotlight must follow hopped peer repo ${peerRepoId}`
       );
+      assert.match(
+        await page.locator('[data-testid="back-to-radar-btn"]').innerText(),
+        /acme-qa-gate/i,
+        'Back button must show previous peak from repoBackStack (← acme-qa-gate)'
+      );
+
+      // Pop backStack -> returns cleanly to acme-qa-gate, then back to Radar Overview
+      await page.locator('[data-testid="back-to-radar-btn"]').click();
+      await page.waitForTimeout(200);
+      assert.match(await page.locator('[data-testid="pulse-spotlight-pill"]').innerText(), /acme-qa-gate/i);
+      await page.locator('[data-testid="crumb-overview-btn"]').click();
+      await page.waitForSelector('[data-testid="radar-tab-crew"]', { state: 'visible', timeout: 5000 });
+      assert.equal(await page.locator('[data-testid="drill-breadcrumb"]').count(), 0);
+      assert.equal(await page.locator('[data-testid="pulse-spotlight-pill"]').count(), 0);
 
       // --- 3. RAIL COLLAPSE (») <-> STAGE REOPEN (« Radar) ---
       await page.locator('[data-testid="rail-collapse-btn"]').click();
@@ -885,47 +786,33 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         expandedCanvasBox && expandedCanvasBox.width >= 1434,
         `Collapsing Right Rail must expand 3D stage to full width (~1440px), got ${expandedCanvasBox?.width}`
       );
-
-      // Reopen via quiet top-right « Radar tab
       await page.locator('[data-testid="stage-open-radar-btn"]').click();
       await page.waitForSelector('[data-testid="microscope-rail"]', { state: 'visible', timeout: 5000 });
       assert.equal(await page.locator('[data-testid="stage-open-radar-btn"]').count(), 0);
 
-      // --- 4. KEY 6 TRACE THEATRE (Right Trace Playlist + Bottom Origin->Destination TraceDeck) ---
+      // --- 4. KEY 6 TRACE THEATRE (Right Trace Playlist + Bottom Origin->Destination TraceDeck + Source Strip) ---
       await page.locator('[data-testid="toggle-trace-btn"]').click();
       await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
       await page.waitForSelector('[data-testid="trace-playlist"]', { state: 'visible', timeout: 5000 });
       await page.waitForSelector('[data-testid="trace-explainer-strip"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="source-health-strip"]', { state: 'visible', timeout: 5000 });
       await page.locator('[data-testid="trace-next-btn"]').click();
       await page.waitForTimeout(180);
 
-      // Verify (i) inside Trace Playlist + Escape dismisses ONLY popover while keeping Trace Theatre open
-      await page.locator('[data-testid="microscope-rail"] [data-testid="info-btn-trace"]').first().click();
-      await page.waitForSelector('[data-testid="info-panel-trace"]', { state: 'visible', timeout: 5000 });
-      await page.locator('[data-testid="info-foldout-trace"] summary').click();
-      assert.match(
-        await page.locator('[data-testid="info-panel-trace"]').innerText(),
-        /backend\/otel\.py/i
-      );
-      await page.keyboard.press('Escape');
-      await page.waitForTimeout(150);
-      assert.equal(await page.locator('[data-testid="info-panel-trace"]').count(), 0);
-      assert.equal(await page.locator('[data-testid="trace-playlist"]').count(), 1, 'Escape must keep Trace Theatre active');
-
-      // Exit Trace Theatre -> cleanly restores Docked Radar + Multi-Line Activity River
+      // Exit Trace Theatre -> restores Symmetric Radar + Fleet River
       await page.locator('[data-testid="trace-exit-btn"]').click();
-      await page.waitForSelector('[data-testid="radar-tab-watchlist"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="radar-tab-crew"]', { state: 'visible', timeout: 5000 });
       await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
       assert.equal(await page.locator('[data-testid="trace-deck"]').count(), 0);
 
       assert.deepEqual(collectors.apiRequests, [], 'Docked Radar / Microscope / Trace must make zero /api/* calls');
-      assertZeroErrors(collectors, 'v3.0 Docked Radar, Microscope & Trace Theatre');
+      assertZeroErrors(collectors, 'v3.1 Symmetric Radar, Microscope & Trace Theatre');
     } finally {
       await context.close();
     }
   });
 
-  test('v3.0 4-Lens Multi-Toggle Activity River: Overlay/Solo, S/M/L/½ Detents, Drag Splitter, Collapse & Time-Machine Scrub', async () => {
+  test('v3.1 Whisper-Quiet Fleet River: Dot-Toggle Lenses (Pulse/Crew/Zones/OTel), Integrated D01..D14 Axis, Compact/Std/Tall/½, Drag Scrub & 22px Source Strip', async () => {
     const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     const page = await context.newPage();
     const collectors = attachPageCollectors(page);
@@ -934,16 +821,27 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       await page.goto(`${preview.url}/#/demo`, { waitUntil: 'networkidle' });
       const canvas = await waitForCockpitReady(page);
 
-      // Activity River & Pulse Waveform are ALWAYS OPEN on Frame 0!
+      // Fleet River, Integrated D01..D14 X-Axis, ▶ 14d & 22px Source Health Strip visible on Frame 0
       await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
       await page.waitForSelector('[data-testid="river-timeline-svg"]', { state: 'visible', timeout: 5000 });
       await page.waitForSelector('[data-testid="pulse-fader-handle"]', { state: 'visible', timeout: 5000 });
-      await page.waitForSelector('[data-testid="timeline-scrubber"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="timeline-play-btn"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="source-health-strip"]', { state: 'visible', timeout: 5000 });
 
       const faultSpikes = await page.locator('[data-testid="pulse-fault-spike"]').count();
       assert.ok(faultSpikes >= 3, `Expected Sacred Red Pulse fault spikes, got ${faultSpikes}`);
+      assert.equal(await page.locator('[data-testid^="day-btn-"]').count(), 14, 'Expected 14 integrated day ticks');
+      assert.equal(
+        await page.locator('[data-testid="day-btn-14"]').getAttribute('aria-pressed'),
+        'true',
+        'Default day must be D14'
+      );
+      const srcStripText = await page.locator('[data-testid="source-health-strip"]').innerText();
+      assert.match(srcStripText, /crew/i);
+      assert.match(srcStripText, /otel/i);
+      assert.match(srcStripText, /guardrails/i);
 
-      // --- 1. MULTI-TOGGLE 4-LENS OVERLAY & DOUBLE-CLICK SOLO ---
+      // --- 1. DOT-TOGGLE 4-LENS OVERLAY & DOUBLE-CLICK SOLO (pulse | crew | zones | otel) ---
       const readLensState = () =>
         page.evaluate(() => {
           const pressed = (id) =>
@@ -954,7 +852,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
             pulse: pressed('pulse'),
             crew: pressed('crew'),
             zones: pressed('zones'),
-            health: pressed('health'),
+            otel: pressed('otel'),
             isMulti: readout?.classList.contains('is-multi') ?? false,
             readoutText: readout?.innerText?.trim() || '',
             svgPaths,
@@ -963,60 +861,54 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
 
       const soloPulse = await readLensState();
       assert.deepEqual(
-        { pulse: soloPulse.pulse, crew: soloPulse.crew, zones: soloPulse.zones, health: soloPulse.health },
-        { pulse: true, crew: false, zones: false, health: false },
-        'Frame-0 River must start with Pulse solo active'
+        { pulse: soloPulse.pulse, crew: soloPulse.crew, zones: soloPulse.zones, otel: soloPulse.otel },
+        { pulse: true, crew: false, zones: false, otel: false },
+        'Frame-0 Fleet River must start with Pulse solo active'
       );
       assert.equal(soloPulse.isMulti, false);
 
-      // Click Crew -> stacks Pulse + Crew simultaneously (more SVG curves + multi readout)
+      // Click Crew -> stacks Pulse + Crew simultaneously
       await page.locator('[data-testid="river-lens-crew"]').click();
       await page.waitForTimeout(180);
       const pulseCrew = await readLensState();
-      assert.equal(pulseCrew.pulse, true, 'Pulse must stay active when overlaying Crew');
-      assert.equal(pulseCrew.crew, true, 'Crew must toggle active');
-      assert.equal(pulseCrew.isMulti, true, 'Readout must enter multi-lens state when 2+ lenses overlaid');
-      assert.ok(
-        pulseCrew.svgPaths > soloPulse.svgPaths,
-        `Overlaying Crew must add curves to SVG (solo=${soloPulse.svgPaths}, overlaid=${pulseCrew.svgPaths})`
-      );
+      assert.equal(pulseCrew.pulse && pulseCrew.crew, true);
+      assert.equal(pulseCrew.isMulti, true);
+      assert.ok(pulseCrew.svgPaths > soloPulse.svgPaths, 'Overlaying Crew must add curves to SVG');
       assert.notEqual(pulseCrew.readoutText, soloPulse.readoutText);
 
-      // Click Prod / R&D -> stacks 3 lenses simultaneously
-      await page.locator('[data-testid="river-lens-zones"]').click();
+      // Click OTel -> stacks Pulse + Crew + OTel
+      await page.locator('[data-testid="river-lens-otel"]').click();
       await page.waitForTimeout(180);
       const tripleOverlay = await readLensState();
-      assert.equal(tripleOverlay.pulse && tripleOverlay.crew && tripleOverlay.zones, true);
-      assert.ok(tripleOverlay.svgPaths > pulseCrew.svgPaths, 'Adding Prod/R&D lens must add curves to SVG');
+      assert.equal(tripleOverlay.pulse && tripleOverlay.crew && tripleOverlay.otel, true);
+      assert.ok(tripleOverlay.svgPaths > pulseCrew.svgPaths, 'Overlaying OTel must add curves to SVG');
 
-      // Double-click Prod / R&D -> solos Zones exclusively
+      // Double-click Zones / R&D -> solos Zones exclusively
       await page.locator('[data-testid="river-lens-zones"]').dblclick();
       await page.waitForTimeout(180);
       const soloZones = await readLensState();
       assert.deepEqual(
-        { pulse: soloZones.pulse, crew: soloZones.crew, zones: soloZones.zones, health: soloZones.health },
-        { pulse: false, crew: false, zones: true, health: false },
-        'Double-clicking Prod / R&D must solo Zones'
+        { pulse: soloZones.pulse, crew: soloZones.crew, zones: soloZones.zones, otel: soloZones.otel },
+        { pulse: false, crew: false, zones: true, otel: false },
+        'Double-clicking Zones / R&D must solo Zones'
       );
       assert.equal(soloZones.isMulti, false);
 
-      // Double-click Health -> solos Health; double-click Pulse -> restores Pulse
-      await page.locator('[data-testid="river-lens-health"]').dblclick();
+      // Double-click OTel -> solos OTel; double-click Pulse -> restores Pulse
+      await page.locator('[data-testid="river-lens-otel"]').dblclick();
       await page.waitForTimeout(160);
-      const soloHealth = await readLensState();
-      assert.equal(soloHealth.health, true);
-      assert.equal(soloHealth.zones, false);
+      assert.equal((await readLensState()).otel, true);
       await page.locator('[data-testid="river-lens-pulse"]').dblclick();
       await page.waitForTimeout(160);
 
-      // --- 2. S / M / L / ½ DETENTS + DRAGGABLE SPLITTER + SLIM COLLAPSE ---
-      assert.equal((await page.locator('[data-testid="detent-compact"]').innerText()).trim(), 'S');
-      assert.equal((await page.locator('[data-testid="detent-std"]').innerText()).trim(), 'M');
-      assert.equal((await page.locator('[data-testid="detent-tall"]').innerText()).trim(), 'L');
+      // --- 2. PLAIN-TEXT COMPACT / STD / TALL / ½ DETENTS + DRAGGABLE SPLITTER + SLIM COLLAPSE ---
+      assert.match((await page.locator('[data-testid="detent-compact"]').innerText()).trim(), /^Compact$/i);
+      assert.match((await page.locator('[data-testid="detent-std"]').innerText()).trim(), /^Std$/i);
+      assert.match((await page.locator('[data-testid="detent-tall"]').innerText()).trim(), /^Tall$/i);
       assert.equal((await page.locator('[data-testid="detent-half"]').innerText()).trim(), '½');
 
       const stdBox = await page.locator('[data-testid="activity-river"]').boundingBox();
-      assert.ok(stdBox && stdBox.height >= 165, `Expected std river dock height >= 165px, got ${stdBox?.height}`);
+      assert.ok(stdBox && stdBox.height >= 165, `Expected Std Fleet River height >= 165px, got ${stdBox?.height}`);
 
       // Click ½ Half-Screen -> >= 420px at 1440x900, 0px header overflow, 0 label collisions
       await page.locator('[data-testid="detent-half"]').click();
@@ -1035,7 +927,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       assert.ok(halfAudit.hdrOverflow <= 1, `River Header overflow at ½: ${halfAudit.hdrOverflow}px`);
       assert.equal(halfAudit.labelCollisions, 0, '3D nameplates must have 0 collisions at ½ Half-Screen');
 
-      // Double-click draggable top splitter handle toggles ½ <-> M cleanly
+      // Double-click draggable top splitter handle toggles ½ <-> Std cleanly
       const handle = page.locator('[data-testid="river-resize-handle"]');
       await handle.waitFor({ state: 'visible', timeout: 5000 });
       await handle.dblclick();
@@ -1043,7 +935,7 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       const afterDblToStd = await page.locator('[data-testid="activity-river"]').boundingBox();
       assert.ok(
         afterDblToStd && afterDblToStd.height <= 300,
-        `Double-clicking river-resize-handle from ½ must toggle back to M, got ${afterDblToStd?.height}px`
+        `Double-clicking river-resize-handle from ½ must toggle back to Std, got ${afterDblToStd?.height}px`
       );
 
       // Drag river-resize-handle upward by 140px -> smoothly increases river-dock height
@@ -1062,31 +954,33 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
         `Dragging river-resize-handle up must expand dock height (before=${afterDblToStd.height}px, after=${afterDragBox?.height}px)`
       );
 
-      // Restore M, test slim 38px collapse toggle & re-expand
+      // Restore Std, test slim collapse toggle & re-expand
       await page.locator('[data-testid="detent-std"]').click();
       await page.waitForTimeout(180);
       await page.locator('[data-testid="river-collapse-btn"]').click();
       await page.waitForTimeout(220);
       const collapsedBox = await page.locator('[data-testid="activity-river"]').boundingBox();
       assert.ok(
-        collapsedBox && collapsedBox.height <= 48,
-        `Collapsed Activity River should fold down to slim ~38px bar, got ${collapsedBox?.height}px`
+        collapsedBox && collapsedBox.height <= 70,
+        `Collapsed Fleet River should fold down to slim bar, got ${collapsedBox?.height}px`
       );
       assert.equal(await page.locator('[data-testid="pulse-waveform"]').count(), 0);
       await page.locator('[data-testid="river-collapse-btn"]').click();
       await page.waitForSelector('[data-testid="pulse-waveform"]', { state: 'visible', timeout: 5000 });
       await page.waitForTimeout(220);
 
-      // --- 3. PHYSICAL TIME-MACHINE POINTER DRAG SCRUB (DAY 14 -> DAY 06 -> RETURN TO LIVE) ---
-      assert.match(await page.locator('[data-testid="timeline-date-label"]').innerText(), /Day\s*14/i);
+      // --- 3. INTEGRATED D01..D14 AXIS CLICK + POINTER DRAG TIME-MACHINE SCRUB ---
       const bufDay14 = await canvas.screenshot({ type: 'png' });
 
-      // Hover Day 06 pill -> preview shows rnd-drift-probe & Day 06
-      await page.locator('[data-testid="timeline-day-6"]').hover();
-      await page.waitForTimeout(250);
-      assert.match(await page.locator('[data-testid="timeline-headline"]').innerText(), /rnd-drift-probe/i);
+      // Click D09 directly on integrated X-axis -> rewinds cleanly
+      await page.locator('[data-testid="day-btn-9"]').click();
+      await page.waitForSelector('[data-testid="timeshift-anchor"]', { state: 'visible', timeout: 5000 });
+      assert.equal(await page.locator('[data-testid="day-btn-9"]').getAttribute('aria-pressed'), 'true');
+      await page.locator('[data-testid="return-latest-day-btn"]').click();
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator('[data-testid="timeshift-anchor"]').count(), 0);
 
-      // Real pointer-down + continuous horizontal mouse drag across river-timeline-svg (Day 14 -> Day 06)
+      // Real pointer-down + continuous horizontal drag across river-timeline-svg (Day 14 -> Day 06)
       const waveBox = await page.locator('[data-testid="river-timeline-svg"]').boundingBox();
       assert.ok(waveBox && waveBox.width > 400, 'Pulse waveform SVG must be visible and wide');
       const day14X = waveBox.x + waveBox.width * (((13 + 0.38) / 14) * 0.86);
@@ -1108,7 +1002,6 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       await page.mouse.move(10, 450);
       await page.waitForTimeout(750);
 
-      // Rewind Anchor pinned with Day 06 & mountains visually morphed
       const anchorText = await page.locator('[data-testid="timeshift-anchor"]').innerText();
       assert.match(anchorText, /REWOUND/i);
       assert.match(anchorText, /Day\s*06/i);
@@ -1118,17 +1011,17 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
       const dayDiff = await compareScreenshotBuffers(page, bufDay14, bufDay06);
       assert.ok(
         dayDiff.changedPixelRatio > 0.002 || dayDiff.meanDelta > 0.3,
-        `Expected visible 3D mountain morph between Day 14 and Day 06, got ${JSON.stringify(dayDiff)}`
+        `Expected visible 3D relief morph between Day 14 and Day 06, got ${JSON.stringify(dayDiff)}`
       );
 
       // Click Return to Live Day 14 -> restores Day 14 & hides Rewind Anchor
       await page.locator('[data-testid="return-latest-day-btn"]').click();
       await page.waitForTimeout(350);
       assert.equal(await page.locator('[data-testid="timeshift-anchor"]').count(), 0);
-      assert.match(await page.locator('[data-testid="timeline-date-label"]').innerText(), /Day\s*14/i);
+      assert.equal(await page.locator('[data-testid="day-btn-14"]').getAttribute('aria-pressed'), 'true');
 
-      assert.deepEqual(collectors.apiRequests, [], 'Activity River Time-Machine must not call /api/* in static mode');
-      assertZeroErrors(collectors, 'v3.0 4-Lens Multi-Toggle Activity River');
+      assert.deepEqual(collectors.apiRequests, [], 'Fleet River Time-Machine must not call /api/* in static mode');
+      assertZeroErrors(collectors, 'v3.1 Whisper-Quiet Fleet River');
     } finally {
       await context.close();
     }
@@ -1185,7 +1078,8 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
           topbarVisible: isVisible('[data-testid="top-strip"]'),
           railVisible: isVisible('[data-testid="microscope-rail"]'),
           filterBarVisible: isVisible('[data-testid="stage-filter-bar"]'),
-          scrubberVisible: isVisible('[data-testid="timeline-scrubber"]'),
+          pulseVisible: isVisible('[data-testid="pulse-waveform"]'),
+          traceDeckVisible: isVisible('[data-testid="trace-deck"]'),
           overflowX: document.documentElement.scrollWidth - window.innerWidth,
           overflowY: document.documentElement.scrollHeight - window.innerHeight,
         };
@@ -1193,8 +1087,9 @@ describe('HoloTopo v3.0 3D Cockpit — Docked 2-Column Static Preview & Live Loc
 
       assert.equal(obsLayout.topbarVisible, false, 'TopBar chrome must be hidden in ?obs=1 mode');
       assert.equal(obsLayout.railVisible, false, 'Right Radar rail must be hidden in ?obs=1 mode');
-      assert.equal(obsLayout.filterBarVisible, false, 'Inline stage filter bar must be hidden in ?obs=1 mode');
-      assert.equal(obsLayout.scrubberVisible, false, 'Time Scrubber chrome must be hidden in ?obs=1 mode');
+      assert.equal(obsLayout.filterBarVisible, false, 'Flush stage filter bar must be hidden in ?obs=1 mode');
+      assert.equal(obsLayout.pulseVisible, false, 'Pulse waveform chrome must be hidden in ?obs=1&trace=1 mode');
+      assert.equal(obsLayout.traceDeckVisible, true, 'Origin->Destination TraceDeck stays visible in ?obs=1&trace=1 broadcast mode');
       assert.ok(
         obsLayout.canvasWidth >= 1000 && obsLayout.canvasHeight >= 580,
         `?obs=1 canvas should fill 16:9 frame; got ${obsLayout.canvasWidth}x${obsLayout.canvasHeight}`

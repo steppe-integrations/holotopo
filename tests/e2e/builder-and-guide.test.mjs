@@ -530,7 +530,7 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
     }
   });
 
-  test('B&W Textbook (/handbook), /otel, /ontology, /field-guide, View ▾ Share View, Guided Briefing & raw llms.txt endpoints', async () => {
+  test('B&W Textbook (/handbook), /otel, /ontology, /field-guide, Utility Share View, Live Trace CTA & raw llms.txt endpoints', async () => {
     const context = await browser.newContext({
       viewport: { width: 1440, height: 900 },
       permissions: ['clipboard-read', 'clipboard-write'],
@@ -604,13 +604,13 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         'Deep link from /otel must land directly in Key 6 Trace Theatre'
       );
 
-      // 4c. Test 1-Click Share View inside unified View ▾ dropdown (0px TopBar overflow)
+      // 4c. Test 1-Click Share View inside quiet utility menu (0px TopBar overflow)
       const topbarOverflow = await page
         .locator('[data-testid="top-strip"]')
         .evaluate((el) => el.scrollWidth - el.clientWidth);
       assert.ok(topbarOverflow <= 1, `Expected TopBar zero horizontal overflow at 1440x900, got ${topbarOverflow}px`);
-      await page.locator('[data-testid="topbar-view-btn"]').click();
-      await page.waitForSelector('[data-testid="topbar-view-menu"]', { state: 'visible', timeout: 5000 });
+      await page.locator('[data-testid="topbar-utility-btn"]').click();
+      await page.waitForSelector('[data-testid="topbar-utility-menu"]', { state: 'visible', timeout: 5000 });
       await page.locator('[data-testid="share-view-btn"]').click();
       await page.waitForSelector('[data-testid="share-url-banner"]', { timeout: 5000 });
       const shareBannerText = await page.locator('[data-testid="share-url-banner"]').innerText();
@@ -635,34 +635,20 @@ describe('HoloTopo v2.1 Public Site — Overview, 4-Door Nav, 3D Story Clips, Se
         'Deep link from /ontology must land directly on Drape 3 (Factory Zones)'
       );
 
-      // 6. Test 4-step plain-English Live Tour (#/demo?briefing=1) on v3.0 docked 2-column cockpit
-      await page.goto(`${preview.url}/#/demo?briefing=1`, { waitUntil: 'networkidle' });
-      await page.waitForSelector('[data-testid="guided-briefing-overlay"]', { timeout: 15000 });
-      assert.equal(await page.locator('[data-testid^="briefing-dot-"]').count(), 4, 'Live tour must have exactly 4 steps');
-      const b1Title = await page.locator('[data-testid="briefing-step-title"]').innerText();
-      assert.match(b1Title, /Quiet repos stay flat|High volume rises/i);
-      // Step 2: Red = Alert tripped -> Right Rail drills into Plot Microscope on acme-qa-gate + Spotlight curve in River
-      await page.locator('[data-testid="briefing-dot-2"]').click();
-      await page.waitForSelector('[data-testid="back-to-radar-btn"]', { state: 'visible', timeout: 5000 });
-      await page.waitForSelector('[data-testid="pulse-spotlight-pill"]', { state: 'visible', timeout: 5000 });
-      // Step 3: Moving light = Collaboration -> Trace Theatre opens (Trace Playlist + TraceDeck)
-      await page.locator('[data-testid="briefing-dot-3"]').click();
-      await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 5000 });
+      // 6. Test Overview CTA ("Watch live 6 Trace replay ->") launches directly into v3.1 Key 6 Trace Theatre (zero modal tour)
+      await page.goto(`${preview.url}/`, { waitUntil: 'networkidle' });
+      await page.locator('[data-testid="cta-start-briefing"]').click();
+      await page.waitForSelector('[data-testid="trace-deck"]', { state: 'visible', timeout: 15000 });
       await page.waitForSelector('[data-testid="trace-playlist"]', { state: 'visible', timeout: 5000 });
-      // Step 4: Timeline = Review -> Snaps to Day 06 with Pulse + Health overlaid, finish cleanly
-      await page.locator('[data-testid="briefing-dot-4"]').click();
-      await page.waitForSelector('[data-testid="timeshift-anchor"]', { state: 'visible', timeout: 5000 });
+      await page.waitForSelector('[data-testid="source-health-strip"]', { state: 'visible', timeout: 5000 });
       assert.equal(
-        await page.locator('[data-testid="river-lens-health"]').getAttribute('aria-pressed'),
-        'true',
-        'Briefing Step 4 must overlay Health lens in Activity River'
+        await page.locator('[data-testid="guided-briefing-overlay"]').count(),
+        0,
+        'Modal guided briefing overlay must remain retired in v3.1'
       );
-      await page.locator('[data-testid="briefing-finish-btn"]').click();
-      await page.waitForTimeout(200);
-      assert.equal(await page.locator('[data-testid="guided-briefing-overlay"]').count(), 0);
 
       assert.deepEqual(collectors.apiRequests, [], 'Static textbook & deep links must make zero /api/* calls');
-      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology, 4-Step Tour & Self-Grill');
+      assertZeroErrors(collectors, 'B&W Textbook /otel /ontology, Live Trace Replay CTA & Self-Grill');
     } finally {
       await context.close();
     }

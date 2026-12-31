@@ -92,10 +92,13 @@ export interface TerrainSceneData {
   traceTheatre: TraceTheatreInput;
   selectedRepoId: string | null;
   hoverBeaconRepoId?: string | null;
+  hoveredPeerRepoId?: string | null;
+  showGhostDelta?: boolean;
+  baselineElevations?: Record<string, number>;
   textScale?: number;
   uiObstacles?: UiObstacleRect[];
   mode3am: boolean;
-  theme: ThemeMode;
+  theme?: ThemeMode;
 }
 
 export interface HoloTerrainCallbacks {
@@ -148,9 +151,54 @@ const CANVAS_FONT_SANS =
 const CANVAS_FONT_MONO =
   "'JetBrains Mono', ui-monospace, 'Cascadia Code', SFMono-Regular, Menlo, Monaco, Consolas, monospace";
 
+function computePeakTargetHeight(rawElevation: number): number {
+  const rawElev = clamp(rawElevation, 0.22, 1.95);
+  const normElev = clamp((rawElev - 0.3) / 1.65, 0, 1);
+  // Graceful wide-shouldered oceanic relief: calm repos 0.16..0.28, busy 0.34..0.56, top alerts 1.02..1.30
+  return 0.14 + Math.pow(normElev, 1.15) * 1.16;
+}
+
+function formatCompactDelta(repo: RepoTelemetry): string {
+  const d = repo.dirtyFiles;
+  const wt = repo.worktreeCount;
+  const br = repo.branchCount;
+  const up = repo.unpushedCommits;
+  if (d > 0 && wt > 0) return `${d}D·${wt}WT`;
+  if (d > 0 && br > 3) return `${d}D·${br}BR`;
+  if (d > 0) return `${d}D`;
+  if (wt > 0) return `${wt}WT`;
+  if (br > 3) return `${br}BR`;
+  if (up > 0) return `↑${up}`;
+  return '';
+}
+
+function formatCompactCrewAge(ageSeconds: number | null | undefined, fallbackLabel?: string): string {
+  if (typeof ageSeconds === 'number' && Number.isFinite(ageSeconds) && ageSeconds >= 0) {
+    const mins = Math.max(1, Math.round(ageSeconds / 60));
+    if (mins < 60) return `${mins}m`;
+    const hrs = Math.round(mins / 60);
+    if (hrs < 48) return `${hrs}h`;
+    return `${Math.round(hrs / 24)}d`;
+  }
+  if (fallbackLabel) {
+    const m = fallbackLabel.match(/(\d+\s*[smhd])/i);
+    if (m) return m[1].replace(/\s+/g, '').toLowerCase();
+  }
+  return 'live';
+}
+
 function repoMatchesFilter(repo: RepoTelemetry, filter: TopographyFilter): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'breached') {
+  const f = String(filter);
+  if (f === 'all') return true;
+  if (f === 'active') {
+    return (
+      (repo.crew?.activeCount ?? 0) > 0 ||
+      (repo.crew?.recentCount ?? 0) > 0 ||
+      repo.otel.spanCount > 0 ||
+      repo.commitsLast24h > 0
+    );
+  }
+  if (f === 'breached') {
     return (
       repo.hasCriticalBreach ||
       repo.activeFaults.length > 0 ||
@@ -159,8 +207,8 @@ function repoMatchesFilter(repo: RepoTelemetry, filter: TopographyFilter): boole
       repo.branchCount > 3
     );
   }
-  if (filter === 'ontology') return repo.governanceSide === 'ontology';
-  if (filter === 'rnd') return repo.governanceSide === 'rnd';
+  if (f === 'ontology') return repo.governanceSide === 'ontology';
+  if (f === 'rnd') return repo.governanceSide === 'rnd';
   return true;
 }
 
@@ -217,9 +265,11 @@ export class HoloTerrainEngine {
   private hitTargets: HitTarget[] = [];
   private hoveredHit: HitTarget | null = null;
   private hoverBeaconRepoId: string | null = null;
+  private hoveredPeerRepoId: string | null = null;
   private textScale = 1.0;
   private uiObstacles: UiObstacleRect[] = [];
   private similarityCommunities = new Map<string, SimilarityCommunityInfo>();
+  private lastArcCamEye: [number, number, number] = [0, 0, 0];
 
   // Camera
   private cam: CameraTarget = { ...DEFAULT_CAMERA };
@@ -281,17 +331,17 @@ export class HoloTerrainEngine {
 
   private getDefaultOverviewCamera(): CameraTarget {
     // Adapt overview distance & vertical target smoothly across both full-width collapsed views
-    // and docked 2-column stages (Right Radar + Bottom River S/M/L/half) so tall summits like
-    // rnd-drift-probe never clip the top edge and all 16 peaks remain symmetrically framed.
+    // and docked 2-column stages (Right Radar + Fleet River Compact/Std/Tall/half) so all 16
+    // oceanic peaks remain centered, symmetrical, and unclipped at 1.0 / 1.15 / 1.3 scales.
     const aspect = this.cssW / Math.max(1, this.cssH);
-    const aspectScale = aspect < 1.72 ? clamp(1.72 / Math.max(aspect, 1.0), 1.0, 1.38) : 1.0;
+    const aspectScale = aspect < 1.76 ? clamp(1.76 / Math.max(aspect, 1.0), 1.0, 1.38) : 1.0;
     const shortScale =
-      this.cssH < 560 ? clamp(1.0 + (560 - this.cssH) / 1150, 1.0, 1.22) : 1.0;
+      this.cssH < 540 ? clamp(1.0 + (540 - this.cssH) / 1350, 1.0, 1.18) : 1.0;
     const widthScale =
-      this.cssW < 920 ? clamp(1.0 + ((920 - this.cssW) / 920) * 0.35, 1.0, 1.14) : 1.0;
+      this.cssW < 920 ? clamp(1.0 + ((920 - this.cssW) / 920) * 0.32, 1.0, 1.14) : 1.0;
     const distScale = Math.max(aspectScale, shortScale, widthScale);
     const shortLiftY =
-      this.cssH < 640 ? clamp(((640 - this.cssH) / 640) * 0.32, 0.0, 0.22) : 0.0;
+      this.cssH < 600 ? clamp(((600 - this.cssH) / 600) * 0.20, 0.0, 0.16) : 0.0;
     return {
       ...DEFAULT_CAMERA,
       ty: Number((DEFAULT_CAMERA.ty + shortLiftY).toFixed(3)),
@@ -308,15 +358,13 @@ export class HoloTerrainEngine {
   }
 
   private isAnyTraceFlowVisible(): boolean {
+    // Dead-calm Frame 0 stillness: animated sky comets run strictly when 6 Trace is active.
     const tt = this.scene?.traceTheatre;
-    return Boolean(tt && (tt.active || tt.ambientActive) && tt.hops.length > 0);
+    return Boolean(tt && tt.active && tt.hops.length > 0);
   }
 
   private getTraceHopDurSec(): number {
     const tt = this.scene?.traceTheatre;
-    if (!tt?.active && tt?.ambientActive) {
-      return 2.75; // Calm, readable live ambient cadence across the open map
-    }
     const speed = tt?.speed || 1;
     return TRACE_BASE_HOP_SEC / Math.max(0.25, speed);
   }
@@ -553,6 +601,16 @@ export class HoloTerrainEngine {
           ? data.hoverBeaconRepoId
           : null;
     }
+    if (data.hoveredPeerRepoId !== undefined) {
+      const nextPeer =
+        data.hoveredPeerRepoId && data.hoveredPeerRepoId.trim().length > 0
+          ? data.hoveredPeerRepoId
+          : null;
+      if (this.hoveredPeerRepoId !== nextPeer) {
+        this.hoveredPeerRepoId = nextPeer;
+        this.arcsDirty = true;
+      }
+    }
     if (data.textScale !== undefined && Number.isFinite(data.textScale)) {
       this.textScale = clamp(data.textScale, 0.85, 1.45);
     }
@@ -570,8 +628,8 @@ export class HoloTerrainEngine {
 
     const { curr, prev } = this.getActiveTracePair();
     const stepKey =
-      (tt.active || tt.ambientActive) && curr
-        ? `${tt.active ? 'theatre' : 'ambient'}:${tt.stepIndex}:${curr.id}:${tt.hops.length}`
+      tt.active && curr
+        ? `theatre:${tt.stepIndex}:${curr.id}:${tt.hops.length}`
         : 'off';
     if (stepKey !== this.lastTraceStepKey) {
       this.lastTraceStepKey = stepKey;
@@ -605,11 +663,8 @@ export class HoloTerrainEngine {
       const clusterKindWeight =
         simComm?.kind === 'copy_fork' ? 1.0 : simComm?.kind === 'cluster' ? 0.65 : 0.0;
       const rawElev = clamp(repo.elevation, 0.22, 1.95);
-      const normElev = clamp((rawElev - 0.32) / 1.6, 0, 1);
-      // Sculpted architectural relief: calm repos sit low (0.18..0.24) as crisp concentric island
-      // rings on the obsidian grid, mid repos form clean terraced foothills (0.36..0.48), and
-      // breached/faulted summits surge dramatically (1.62..2.08) with tight sculptural cones.
-      const targetH = 0.18 + Math.pow(normElev, 1.06) * 1.9;
+      const normElev = clamp((rawElev - 0.3) / 1.65, 0, 1);
+      const targetH = computePeakTargetHeight(rawElev);
 
       let targetFilter: number;
       if (tt.active && activeRepos.size > 0) {
@@ -628,13 +683,14 @@ export class HoloTerrainEngine {
       const targetEntropy01 = clamp(repo.entropyScore, 0, 1);
       const ontology01 = isOnto ? 1.0 : 0.0;
       const practice01 = clamp(repo.ontologyScore, 0, 1);
-      const countSigmaMul = repos.length <= 6 ? 1.15 : repos.length > 24 ? 0.88 : 1.0;
-      const sigma = (0.465 + Math.pow(normElev, 0.85) * 0.145) * countSigmaMul;
+      const countSigmaMul = repos.length <= 6 ? 1.12 : repos.length > 24 ? 0.9 : 1.0;
+      const sigma = (0.56 + normElev * 0.16) * countSigmaMul;
       const isHighlightedPeak = tt.active
         ? curr?.repoId === repo.id
         : repo.id === data.selectedRepoId;
       const targetSacred01 = isSacred ? 1.0 : 0.0;
-      const targetBeaconEnergy = repo.id === this.hoverBeaconRepoId ? 1.0 : 0.0;
+      const targetBeaconEnergy =
+        repo.id === this.hoverBeaconRepoId || repo.id === this.hoveredPeerRepoId ? 1.0 : 0.0;
 
       const existing = this.peaks.get(repo.id);
       if (existing) {
@@ -698,7 +754,20 @@ export class HoloTerrainEngine {
     this.hoverBeaconRepoId = normalized;
     for (let i = 0; i < this.peakList.length; i++) {
       const p = this.peakList[i];
-      p.targetBeaconEnergy = p.id === normalized ? 1.0 : 0.0;
+      p.targetBeaconEnergy =
+        p.id === normalized || p.id === this.hoveredPeerRepoId ? 1.0 : 0.0;
+    }
+  }
+
+  public setHoveredPeerRepoId(repoId: string | null): void {
+    const normalized = repoId && repoId.trim().length > 0 ? repoId : null;
+    if (this.hoveredPeerRepoId === normalized) return;
+    this.hoveredPeerRepoId = normalized;
+    this.arcsDirty = true;
+    for (let i = 0; i < this.peakList.length; i++) {
+      const p = this.peakList[i];
+      p.targetBeaconEnergy =
+        p.id === normalized || p.id === this.hoverBeaconRepoId ? 1.0 : 0.0;
     }
   }
 
@@ -1063,12 +1132,11 @@ export class HoloTerrainEngine {
   private step(dt: number): void {
     this.time += dt;
 
-    // Trace Theatre auto-follow camera (gentle damping, yields immediately on manual orbit)
-    // Ambient live trace advances smoothly across cross-repo hops without hijacking the open panorama camera
+    // Trace Theatre auto-follow camera (runs strictly when 6 Trace is active; Frame 0 stays dead-calm)
     const tt = this.scene?.traceTheatre;
-    if (tt && (tt.active || tt.ambientActive) && tt.hops.length > 0) {
+    if (tt && tt.active && tt.hops.length > 0) {
       const { curr, prev, idx, total } = this.getActiveTracePair();
-      if (tt.active && !this.userOrbitedInTrace && curr) {
+      if (!this.userOrbitedInTrace && curr) {
         const pCurr = this.peaks.get(curr.repoId);
         const pPrev = prev ? this.peaks.get(prev.repoId) : null;
         if (pCurr) {
@@ -1088,23 +1156,12 @@ export class HoloTerrainEngine {
         }
       }
 
-      const shouldAdvance = tt.active ? !tt.paused : Boolean(tt.ambientActive);
-      if (shouldAdvance) {
+      if (!tt.paused) {
         const hopDur = this.getTraceHopDurSec();
         this.traceElapsed += dt;
         if (this.traceElapsed >= hopDur) {
           this.traceElapsed = 0;
-          let nextIdx = (idx + 1) % total;
-          // In ambient open-map mode, prefer cross-repo arcs so visitors see dramatic flowing hops across peaks
-          if (!tt.active && tt.ambientActive && total > 2) {
-            for (let probe = 1; probe <= total; probe++) {
-              const cand = (idx + probe) % total;
-              if (tt.hops[cand]?.isCrossRepo) {
-                nextIdx = cand;
-                break;
-              }
-            }
-          }
+          const nextIdx = (idx + 1) % total;
           this.callbacks.onTraceStepAdvance?.(nextIdx);
         }
       }
@@ -1175,97 +1232,134 @@ export class HoloTerrainEngine {
       lift: number;
     }
     const specs: ArcSpec[] = [];
+    const goldSeen = new Set<string>();
+    const normPair = (a: string, b: string) => (a < b ? `${a}\0${b}` : `${b}\0${a}`);
 
-    // Keep background arcs calm/hidden during Trace Theatre unless 5 Links is explicitly toggled ON
-    for (const l of lineageLinks) {
-      const touchesSel =
-        !traceTheatre.active &&
-        selectedRepoId != null &&
-        (l.source === selectedRepoId || l.target === selectedRepoId);
-      if (!showLinks && !touchesSel) continue;
-      const isCopy = l.kind === 'copy-fork' || l.kind === 'copy_fork';
-      specs.push({
-        source: l.source,
-        target: l.target,
-        rgb: isCopy ? [0.92, 0.66, 0.2] : [0.22, 0.64, 0.78],
-        alpha: traceTheatre.active ? 0.32 : isCopy ? 0.98 : touchesSel ? 0.94 : 0.66,
-        width: isCopy ? 0.048 : touchesSel ? 0.042 : 0.028,
-        lift: isCopy ? 0.86 : 0.72,
-      });
+    // Luminous Golden Selection Arcs radiating from selectedRepoId to every connected peer
+    // (union of traceHops transitions, lineageLinks, and top similarityLinks)
+    if (!traceTheatre.active && selectedRepoId && this.peaks.has(selectedRepoId)) {
+      const addGoldenPeer = (peerId: string | null | undefined, liftBoost = 0) => {
+        if (!peerId || peerId === selectedRepoId || !this.peaks.has(peerId)) return;
+        const pk = normPair(selectedRepoId, peerId);
+        if (goldSeen.has(pk)) return;
+        goldSeen.add(pk);
+        const isHoveredPeer = this.hoveredPeerRepoId === peerId;
+        specs.push({
+          source: selectedRepoId,
+          target: peerId,
+          rgb: isHoveredPeer ? [0.98, 0.87, 0.58] : [0.89, 0.67, 0.28],
+          alpha: isHoveredPeer ? 1.0 : 0.72,
+          width: isHoveredPeer ? 0.068 : 0.044,
+          lift: (isHoveredPeer ? 0.72 : 0.58) + liftBoost,
+        });
+      };
+
+      for (const hop of traceTheatre.hops) {
+        if (hop.repoId === selectedRepoId && hop.prevRepoId) {
+          addGoldenPeer(hop.prevRepoId, 0.08);
+        } else if (hop.prevRepoId === selectedRepoId) {
+          addGoldenPeer(hop.repoId, 0.08);
+        }
+      }
+      for (const l of lineageLinks) {
+        if (l.source === selectedRepoId) addGoldenPeer(l.target, 0.04);
+        else if (l.target === selectedRepoId) addGoldenPeer(l.source, 0.04);
+      }
+      const peerSims = similarityLinks
+        .filter(
+          (s) =>
+            (s.source === selectedRepoId || s.target === selectedRepoId) &&
+            (s.kind === 'copy_fork' || s.score >= 0.3)
+        )
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 6);
+      for (const s of peerSims) {
+        addGoldenPeer(s.source === selectedRepoId ? s.target : s.source, 0);
+      }
+      if (this.hoveredPeerRepoId) {
+        addGoldenPeer(this.hoveredPeerRepoId, 0.1);
+      }
     }
 
-    for (const s of similarityLinks) {
-      const touchesSel =
-        !traceTheatre.active &&
-        selectedRepoId != null &&
-        (s.source === selectedRepoId || s.target === selectedRepoId);
-      const isCopyFork = s.kind === 'copy_fork' || s.score >= copyForkThresh;
-      if (!showLinks && !touchesSel) continue;
-      const srcComm = this.similarityCommunities.get(s.source);
-      const tgtComm = this.similarityCommunities.get(s.target);
-      const sameCluster =
-        Boolean(srcComm && tgtComm && srcComm.kind === 'cluster' && srcComm.clusterId === tgtComm.clusterId);
-      const isSimDrape = this.scene.drapeMode === 'similarity';
-      const arcRgb: [number, number, number] = isCopyFork
-        ? [0.94, 0.66, 0.27]
-        : sameCluster && srcComm
-        ? srcComm.rgb
-        : srcComm?.kind === 'cluster'
-        ? srcComm.rgb
-        : tgtComm?.kind === 'cluster'
-        ? tgtComm.rgb
-        : [0.35, 0.56, 0.68];
-      specs.push({
-        source: s.source,
-        target: s.target,
-        rgb: arcRgb,
-        alpha: traceTheatre.active
-          ? 0.24
-          : isCopyFork
-          ? 0.98
-          : touchesSel
-          ? 0.90
-          : sameCluster
-          ? isSimDrape
-            ? 0.80
-            : 0.62
-          : isSimDrape
-          ? 0.44
-          : 0.42,
-        width: isCopyFork ? 0.048 : touchesSel ? 0.036 : sameCluster && isSimDrape ? 0.030 : 0.022,
-        lift: isCopyFork ? 0.86 : sameCluster ? 0.56 : 0.48,
-      });
+    // Background 5 Links layer (lineage + similarity ribbons when 5 Links is toggled ON)
+    if (showLinks) {
+      for (const l of lineageLinks) {
+        if (goldSeen.has(normPair(l.source, l.target))) continue;
+        const isCopy = l.kind === 'copy-fork' || l.kind === 'copy_fork';
+        specs.push({
+          source: l.source,
+          target: l.target,
+          rgb: isCopy ? [0.92, 0.66, 0.22] : [0.24, 0.66, 0.80],
+          alpha: traceTheatre.active ? 0.26 : isCopy ? 0.90 : 0.56,
+          width: isCopy ? 0.048 : 0.030,
+          lift: isCopy ? 0.78 : 0.64,
+        });
+      }
+
+      for (const s of similarityLinks) {
+        if (goldSeen.has(normPair(s.source, s.target))) continue;
+        const isCopyFork = s.kind === 'copy_fork' || s.score >= copyForkThresh;
+        const srcComm = this.similarityCommunities.get(s.source);
+        const tgtComm = this.similarityCommunities.get(s.target);
+        const sameCluster = Boolean(
+          srcComm && tgtComm && srcComm.kind === 'cluster' && srcComm.clusterId === tgtComm.clusterId
+        );
+        const isSimDrape = this.scene.drapeMode === 'similarity';
+        const arcRgb: [number, number, number] = isCopyFork
+          ? [0.94, 0.66, 0.27]
+          : sameCluster && srcComm
+          ? srcComm.rgb
+          : srcComm?.kind === 'cluster'
+          ? srcComm.rgb
+          : tgtComm?.kind === 'cluster'
+          ? tgtComm.rgb
+          : [0.35, 0.56, 0.68];
+        specs.push({
+          source: s.source,
+          target: s.target,
+          rgb: arcRgb,
+          alpha: traceTheatre.active
+            ? 0.22
+            : isCopyFork
+            ? 0.94
+            : sameCluster
+            ? isSimDrape
+              ? 0.72
+              : 0.54
+            : isSimDrape
+            ? 0.38
+            : 0.34,
+          width: isCopyFork ? 0.048 : sameCluster && isSimDrape ? 0.032 : 0.024,
+          lift: isCopyFork ? 0.78 : sameCluster ? 0.52 : 0.44,
+        });
+      }
     }
 
     if (specs.length === 0) {
       this.arcVertexCount = 0;
+      this.arcsDirty = false;
       return;
     }
 
-    const segs = 24;
+    const segs = 28;
     const floatsPerVert = 9;
     const vertsPerArc = segs * 6;
     const buf = new Float32Array(specs.length * vertsPerArc * floatsPerVert);
     let ptr = 0;
     const surfList: PeakSurfacePoint[] = this.peakList;
+    const [camX, camY, camZ] = this.camEye;
 
     for (const spec of specs) {
       const pA = this.peaks.get(spec.source);
       const pB = this.peaks.get(spec.target);
       if (!pA || !pB) continue;
 
-      const yA = evalSurfaceHeight(pA.x, pA.z, surfList) + 0.24;
-      const yB = evalSurfaceHeight(pB.x, pB.z, surfList) + 0.24;
+      const yA = evalSurfaceHeight(pA.x, pA.z, surfList) + 0.14;
+      const yB = evalSurfaceHeight(pB.x, pB.z, surfList) + 0.14;
       const mx = (pA.x + pB.x) * 0.5;
       const mz = (pA.z + pB.z) * 0.5;
       const dist = Math.hypot(pB.x - pA.x, pB.z - pA.z);
-      const my = Math.max(yA, yB) + spec.lift + dist * 0.14;
-
-      const dx = pB.x - pA.x;
-      const dz = pB.z - pA.z;
-      const dLen = Math.hypot(dx, dz) || 1;
-      const nx = (-dz / dLen) * spec.width;
-      const nz = (dx / dLen) * spec.width;
+      const my = Math.max(yA, yB) + spec.lift + dist * 0.18;
 
       const evalArc = (t: number): [number, number, number] => {
         const u = 1 - t;
@@ -1276,18 +1370,32 @@ export class HoloTerrainEngine {
         ];
       };
 
+      const evalBinormal = (t: number, pos: [number, number, number]): [number, number, number] => {
+        const u = 1 - t;
+        const tx = 2 * u * (mx - pA.x) + 2 * t * (pB.x - mx);
+        const ty = 2 * u * (my - yA) + 2 * t * (yB - my);
+        const tz = 2 * u * (mz - pA.z) + 2 * t * (pB.z - mz);
+        const vx = camX - pos[0];
+        const vy = camY - pos[1];
+        const vz = camZ - pos[2];
+        let bx = ty * vz - tz * vy;
+        let by = tz * vx - tx * vz;
+        let bz = tx * vy - ty * vx;
+        const bLen = Math.hypot(bx, by, bz) || 1.0;
+        return [(bx / bLen) * spec.width, (by / bLen) * spec.width, (bz / bLen) * spec.width];
+      };
+
       const pushVert = (
         pos: [number, number, number],
-        ox: number,
-        oz: number,
-        t: number,
-        side: number
+        bin: [number, number, number],
+        sign: number,
+        t: number
       ) => {
-        buf[ptr++] = pos[0] + ox;
-        buf[ptr++] = pos[1];
-        buf[ptr++] = pos[2] + oz;
+        buf[ptr++] = pos[0] + bin[0] * sign;
+        buf[ptr++] = pos[1] + bin[1] * sign;
+        buf[ptr++] = pos[2] + bin[2] * sign;
         buf[ptr++] = t;
-        buf[ptr++] = side;
+        buf[ptr++] = sign;
         buf[ptr++] = spec.rgb[0];
         buf[ptr++] = spec.rgb[1];
         buf[ptr++] = spec.rgb[2];
@@ -1299,18 +1407,21 @@ export class HoloTerrainEngine {
         const t1 = (i + 1) / segs;
         const q0 = evalArc(t0);
         const q1 = evalArc(t1);
+        const b0 = evalBinormal(t0, q0);
+        const b1 = evalBinormal(t1, q1);
 
-        pushVert(q0, -nx, -nz, t0, -1);
-        pushVert(q0, nx, nz, t0, 1);
-        pushVert(q1, -nx, -nz, t1, -1);
+        pushVert(q0, b0, -1, t0);
+        pushVert(q0, b0, 1, t0);
+        pushVert(q1, b1, -1, t1);
 
-        pushVert(q1, -nx, -nz, t1, -1);
-        pushVert(q0, nx, nz, t0, 1);
-        pushVert(q1, nx, nz, t1, 1);
+        pushVert(q1, b1, -1, t1);
+        pushVert(q0, b0, 1, t0);
+        pushVert(q1, b1, 1, t1);
       }
     }
 
     this.arcVertexCount = ptr / floatsPerVert;
+    this.lastArcCamEye = [camX, camY, camZ];
     gl.bindBuffer(gl.ARRAY_BUFFER, this.arcVbo);
     gl.bufferData(gl.ARRAY_BUFFER, buf.subarray(0, ptr), gl.DYNAMIC_DRAW);
     this.arcsDirty = false;
@@ -1320,10 +1431,8 @@ export class HoloTerrainEngine {
     const gl = this.gl;
     if (!gl || !this.scene) return;
 
-    const isLight = this.scene.theme === 'light';
-    if (isLight) {
-      gl.clearColor(0.08, 0.11, 0.16, 1.0);
-    } else if (this.scene.mode3am) {
+    // Pure Obsidian Dark clearColor (#04070d) / 3 AM low-glare obsidian
+    if (this.scene.mode3am) {
       gl.clearColor(0.012, 0.019, 0.033, 1.0);
     } else {
       gl.clearColor(0.0157, 0.0275, 0.051, 1.0);
@@ -1369,7 +1478,7 @@ export class HoloTerrainEngine {
     gl.uniform1f(this.terrainLocs.uTime, this.time);
     gl.uniform1i(this.terrainLocs.uDrapeMode, DRAPE_TO_INT[this.scene.drapeMode]);
     gl.uniform1f(this.terrainLocs.uDim3am, this.scene.mode3am ? 1.0 : 0.0);
-    gl.uniform1f(this.terrainLocs.uLightTheme, isLight ? 1.0 : 0.0);
+    gl.uniform1f(this.terrainLocs.uLightTheme, 0.0);
 
     gl.bindVertexArray(this.terrainVao);
     gl.drawElements(gl.TRIANGLES, this.terrainIndexCount, gl.UNSIGNED_INT, 0);
@@ -1384,12 +1493,19 @@ export class HoloTerrainEngine {
     gl.bindVertexArray(this.meridianVao);
     gl.drawArrays(gl.TRIANGLES, 0, 6);
 
-    // 3. Curved 3D Arc Ribbons
-    if (this.arcsDirty) {
+    // 3. Curved 3D Luminous Additive Arc Ribbons (Golden Selection Arcs + 5 Links)
+    const camMovedForArcs =
+      this.arcVertexCount > 0 &&
+      Math.hypot(
+        this.camEye[0] - this.lastArcCamEye[0],
+        this.camEye[1] - this.lastArcCamEye[1],
+        this.camEye[2] - this.lastArcCamEye[2]
+      ) > 0.04;
+    if (this.arcsDirty || camMovedForArcs) {
       this.rebuildArcGeometry(gl);
     }
     if (this.arcVertexCount > 0) {
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      gl.blendFunc(gl.ONE, gl.ONE);
       gl.useProgram(this.arcProg);
       gl.uniformMatrix4fv(this.arcLocs.uViewProj, false, this.viewProjMat);
       gl.uniform1f(this.arcLocs.uDim3am, this.scene.mode3am ? 1.0 : 0.0);
@@ -1571,9 +1687,147 @@ export class HoloTerrainEngine {
     return { x: bestX, y: bestY };
   }
 
+  private renderGhostDeltaOverlay(
+    ctx: CanvasRenderingContext2D,
+    W: number,
+    H: number
+  ): void {
+    if (!this.scene?.showGhostDelta || !this.scene.baselineElevations) return;
+    const baselines = this.scene.baselineElevations;
+    const modeMul = this.scene.mode3am ? 0.78 : 0.94;
+    const ringSegs = 24;
+
+    for (let i = 0; i < this.peakList.length; i++) {
+      const p = this.peakList[i];
+      const repo = p.repo;
+      const baseRaw = baselines[repo.id];
+      if (typeof baseRaw !== 'number' || !Number.isFinite(baseRaw)) continue;
+
+      const basePeakH = computePeakTargetHeight(baseRaw);
+      const currPeakH = p.targetH;
+      const deltaH = currPeakH - basePeakH;
+      const rawDelta = repo.elevation - baseRaw;
+      if (Math.abs(deltaH) < 0.05 && Math.abs(rawDelta) < 0.06) continue;
+
+      const surfY = evalSurfaceHeight(p.x, p.z, this.peakList);
+      const neighborBase = Math.max(0, surfY - p.peakH);
+      const isOnto = repo.governanceSide === 'ontology';
+      const parcelScale = clamp(
+        0.86 +
+          Math.log10(1 + Math.max(0, repo.commitCount)) * 0.09 +
+          Math.min(6, repo.milestoneCount) * 0.025 +
+          clamp(repo.ontologyScore, 0, 1) * 0.1,
+        0.86,
+        1.14
+      );
+      const halfX = (0.65 + (isOnto ? 0.04 : 0.0)) * parcelScale * 0.5;
+      const halfZ = (0.51 + (isOnto ? 0.03 : 0.0)) * parcelScale * 0.5;
+      const plinthH = 0.044 + (repo.ontologyScore >= 0.45 || repo.practices.length >= 2 ? 0.02 : 0);
+      const currDeckY = surfY - 0.016 + plinthH;
+      const ghostDeckY = neighborBase + basePeakH - 0.016 + plinthH;
+
+      const isGrowth = deltaH > 0;
+      const primaryStroke = isGrowth
+        ? 'rgba(56, 189, 248, 0.78)'
+        : 'rgba(217, 155, 56, 0.78)';
+      const outerStroke = isGrowth
+        ? 'rgba(56, 189, 248, 0.36)'
+        : 'rgba(217, 155, 56, 0.36)';
+      const badgeFg = isGrowth ? '#7dd3fc' : '#f5c56b';
+
+      ctx.save();
+      ctx.globalAlpha = clamp(p.filterAlpha * modeMul, 0.22, 0.95);
+
+      // Two concentric static dashed 3D ghost rings at baseline elevation height
+      const rings = [
+        { scale: 0.96, yOff: 0, stroke: primaryStroke, width: 1.25, dash: [4, 3] },
+        { scale: 0.64, yOff: 0.012, stroke: outerStroke, width: 0.9, dash: [3, 3] },
+      ];
+      let rimAnchor: { sx: number; sy: number } | null = null;
+      for (let rIdx = 0; rIdx < rings.length; rIdx++) {
+        const ring = rings[rIdx];
+        const rx = halfX * ring.scale;
+        const rz = halfZ * ring.scale;
+        const pts: Array<{ sx: number; sy: number }> = [];
+        let ok = true;
+        for (let s = 0; s < ringSegs; s++) {
+          const ang = (s / ringSegs) * Math.PI * 2;
+          const sp = projectToScreen(
+            p.x + Math.cos(ang) * rx,
+            ghostDeckY + ring.yOff,
+            p.z + Math.sin(ang) * rz,
+            this.viewProjMat,
+            W,
+            H
+          );
+          if (!sp) {
+            ok = false;
+            break;
+          }
+          pts.push(sp);
+        }
+        if (!ok || pts.length < 3) continue;
+        if (rIdx === 0) {
+          rimAnchor = pts[0]; // right-hand rim of outer ghost ring
+        }
+        ctx.beginPath();
+        ctx.moveTo(pts[0].sx, pts[0].sy);
+        for (let s = 1; s < pts.length; s++) {
+          ctx.lineTo(pts[s].sx, pts[s].sy);
+        }
+        ctx.closePath();
+        ctx.strokeStyle = ring.stroke;
+        ctx.lineWidth = ring.width;
+        ctx.setLineDash(ring.dash);
+        ctx.stroke();
+      }
+      ctx.setLineDash([]);
+
+      // Subtle vertical dotted hairline connecting current deck and baseline ghost ring
+      const currCenter = projectToScreen(p.x, currDeckY, p.z, this.viewProjMat, W, H);
+      const ghostCenter = projectToScreen(p.x, ghostDeckY, p.z, this.viewProjMat, W, H);
+      if (currCenter && ghostCenter) {
+        ctx.beginPath();
+        ctx.moveTo(currCenter.sx, currCenter.sy);
+        ctx.lineTo(ghostCenter.sx, ghostCenter.sy);
+        ctx.strokeStyle = primaryStroke;
+        ctx.lineWidth = 1.0;
+        ctx.setLineDash([2, 2]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.beginPath();
+        ctx.arc(ghostCenter.sx, ghostCenter.sy, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = primaryStroke;
+        ctx.fill();
+      }
+
+      // Tiny crisp +Δ / -Δ delta badge anchored cleanly on outer ghost ring rim
+      if (rimAnchor) {
+        const deltaTxt = `${isGrowth ? '+' : '-'}${Math.abs(rawDelta).toFixed(1)}Δ`;
+        ctx.font = `700 8px ${CANVAS_FONT_MONO}`;
+        const tw = Math.ceil(ctx.measureText(deltaTxt).width + 6);
+        const th = 11;
+        const bx = Math.round(rimAnchor.sx + 4);
+        const by = Math.round(rimAnchor.sy - th * 0.5);
+        drawRoundedRect(ctx, bx, by, tw, th, 2);
+        ctx.fillStyle = 'rgba(5, 10, 18, 0.86)';
+        ctx.fill();
+        ctx.strokeStyle = primaryStroke;
+        ctx.lineWidth = 0.75;
+        ctx.stroke();
+        ctx.fillStyle = badgeFg;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(deltaTxt, bx + tw * 0.5, by + th * 0.5 + 0.4);
+      }
+
+      ctx.restore();
+    }
+  }
+
   private renderHoverBeaconOverlay(ctx: CanvasRenderingContext2D, W: number, H: number): void {
     if (!this.scene) return;
-    const isLight = this.scene.theme === 'light';
     const modeMul = this.scene.mode3am ? 0.8 : 1.0;
 
     for (let i = 0; i < this.peakList.length; i++) {
@@ -1585,7 +1839,7 @@ export class HoloTerrainEngine {
       const surfY = evalSurfaceHeight(p.x, p.z, this.peakList);
       const basePt = projectToScreen(p.x, surfY + 0.06, p.z, this.viewProjMat, W, H);
       if (!basePt || !basePt.visible) continue;
-      const topPt = projectToScreen(p.x, surfY + 1.82, p.z, this.viewProjMat, W, H);
+      const topPt = projectToScreen(p.x, surfY + 1.48, p.z, this.viewProjMat, W, H);
 
       ctx.save();
 
@@ -1593,12 +1847,12 @@ export class HoloTerrainEngine {
       ctx.save();
       ctx.translate(basePt.sx, basePt.sy);
       ctx.scale(1.0, 0.52);
-      const bloom = ctx.createRadialGradient(0, 0, 4, 0, 0, 56);
-      bloom.addColorStop(0.0, `rgba(103, 232, 249, ${((isLight ? 0.42 : 0.34) * alphaMul).toFixed(3)})`);
-      bloom.addColorStop(0.45, `rgba(56, 189, 248, ${((isLight ? 0.22 : 0.16) * alphaMul).toFixed(3)})`);
+      const bloom = ctx.createRadialGradient(0, 0, 4, 0, 0, 52);
+      bloom.addColorStop(0.0, `rgba(103, 232, 249, ${(0.34 * alphaMul).toFixed(3)})`);
+      bloom.addColorStop(0.45, `rgba(56, 189, 248, ${(0.16 * alphaMul).toFixed(3)})`);
       bloom.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
       ctx.beginPath();
-      ctx.arc(0, 0, 56, 0, Math.PI * 2);
+      ctx.arc(0, 0, 52, 0, Math.PI * 2);
       ctx.fillStyle = bloom;
       ctx.fill();
       ctx.restore();
@@ -1606,12 +1860,12 @@ export class HoloTerrainEngine {
       // 2. Subtle tapered vertical cyan light column + crisp luminous core spine
       if (topPt) {
         const colGrad = ctx.createLinearGradient(basePt.sx, basePt.sy, topPt.sx, topPt.sy);
-        colGrad.addColorStop(0.0, `rgba(103, 232, 249, ${((isLight ? 0.58 : 0.46) * alphaMul).toFixed(3)})`);
-        colGrad.addColorStop(0.42, `rgba(56, 189, 248, ${((isLight ? 0.26 : 0.20) * alphaMul).toFixed(3)})`);
+        colGrad.addColorStop(0.0, `rgba(103, 232, 249, ${(0.44 * alphaMul).toFixed(3)})`);
+        colGrad.addColorStop(0.42, `rgba(56, 189, 248, ${(0.18 * alphaMul).toFixed(3)})`);
         colGrad.addColorStop(1.0, 'rgba(56, 189, 248, 0.0)');
 
-        const baseHalfW = 14 * (0.75 + 0.25 * energy);
-        const topHalfW = 4.5;
+        const baseHalfW = 13 * (0.75 + 0.25 * energy);
+        const topHalfW = 4.0;
         ctx.beginPath();
         ctx.moveTo(basePt.sx - baseHalfW, basePt.sy);
         ctx.lineTo(basePt.sx + baseHalfW, basePt.sy);
@@ -1622,51 +1876,51 @@ export class HoloTerrainEngine {
         ctx.fill();
 
         const spineGrad = ctx.createLinearGradient(basePt.sx, basePt.sy, topPt.sx, topPt.sy);
-        spineGrad.addColorStop(0.0, `rgba(224, 242, 254, ${((isLight ? 0.94 : 0.86) * alphaMul).toFixed(3)})`);
-        spineGrad.addColorStop(0.55, `rgba(103, 232, 249, ${((isLight ? 0.52 : 0.42) * alphaMul).toFixed(3)})`);
+        spineGrad.addColorStop(0.0, `rgba(224, 242, 254, ${(0.84 * alphaMul).toFixed(3)})`);
+        spineGrad.addColorStop(0.55, `rgba(103, 232, 249, ${(0.40 * alphaMul).toFixed(3)})`);
         spineGrad.addColorStop(1.0, 'rgba(103, 232, 249, 0.0)');
         ctx.beginPath();
         ctx.moveTo(basePt.sx, basePt.sy);
         ctx.lineTo(topPt.sx, topPt.sy);
         ctx.strokeStyle = spineGrad;
-        ctx.lineWidth = 2.0;
+        ctx.lineWidth = 1.8;
         ctx.stroke();
       }
 
       // 3. Pulsing 3D cyan locator ring + expanding radar wave + cardinal lock ticks
-      const pulse = 0.84 + 0.16 * Math.sin(this.time * 6.2);
-      const rx = 34 * (0.94 + 0.06 * energy);
+      const pulse = 0.84 + 0.16 * Math.sin(this.time * 5.8);
+      const rx = 32 * (0.94 + 0.06 * energy);
       const ry = rx * 0.52;
 
       ctx.beginPath();
       ctx.ellipse(basePt.sx, basePt.sy, rx, ry, 0, 0, Math.PI * 2);
-      ctx.fillStyle = `rgba(56, 189, 248, ${(0.16 * alphaMul).toFixed(3)})`;
+      ctx.fillStyle = `rgba(56, 189, 248, ${(0.15 * alphaMul).toFixed(3)})`;
       ctx.fill();
-      ctx.strokeStyle = `rgba(103, 232, 249, ${(0.96 * alphaMul * pulse).toFixed(3)})`;
-      ctx.lineWidth = 2.2;
+      ctx.strokeStyle = `rgba(103, 232, 249, ${(0.94 * alphaMul * pulse).toFixed(3)})`;
+      ctx.lineWidth = 2.0;
       ctx.stroke();
 
       // Secondary inner lock ring
       ctx.beginPath();
       ctx.ellipse(basePt.sx, basePt.sy, rx * 0.72, ry * 0.72, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.62 * alphaMul).toFixed(3)})`;
-      ctx.lineWidth = 1.05;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.58 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.0;
       ctx.stroke();
 
       // Expanding rhythmic wave ring
       const wavePhase = (this.time * 1.35) % 1.0;
-      const waveRx = 28 + wavePhase * 28;
+      const waveRx = 26 + wavePhase * 26;
       const waveRy = waveRx * 0.52;
       ctx.beginPath();
       ctx.ellipse(basePt.sx, basePt.sy, waveRx, waveRy, 0, 0, Math.PI * 2);
-      ctx.strokeStyle = `rgba(103, 232, 249, ${((1.0 - wavePhase) * 0.78 * alphaMul).toFixed(3)})`;
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = `rgba(103, 232, 249, ${((1.0 - wavePhase) * 0.74 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
       ctx.stroke();
 
       // 4 crisp cardinal lock ticks on locator ring
-      const tickLen = 6;
-      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.92 * alphaMul).toFixed(3)})`;
-      ctx.lineWidth = 1.5;
+      const tickLen = 5.5;
+      ctx.strokeStyle = `rgba(224, 242, 254, ${(0.90 * alphaMul).toFixed(3)})`;
+      ctx.lineWidth = 1.4;
       ctx.beginPath();
       ctx.moveTo(basePt.sx - rx - tickLen, basePt.sy);
       ctx.lineTo(basePt.sx - rx + 2, basePt.sy);
@@ -1690,7 +1944,8 @@ export class HoloTerrainEngine {
     placedLabels: ScreenRect[]
   ): void {
     const tt = this.scene?.traceTheatre;
-    if (!tt || (!tt.active && !tt.ambientActive)) return;
+    // Dead-calm Frame 0: render animated trace comets strictly when 6 Trace Theatre is active
+    if (!tt || !tt.active) return;
     const { curr, prev, idx, total } = this.getActiveTracePair();
     if (!curr || total === 0) return;
 
@@ -2303,7 +2558,7 @@ export class HoloTerrainEngine {
       ctx.restore();
     };
 
-    const isLightPass1 = this.scene.theme === 'light';
+    const isLightPass1 = false;
 
     // PASS 1 (back-to-front): Draw stepped obsidian-glass plinths, delicate physical piles & worker pylons
     for (const { p, surfY } of sortedPeaks) {
@@ -2981,6 +3236,7 @@ export class HoloTerrainEngine {
         let crewRect: ScreenRect | null = null;
         let crewZ = 1;
         let lastAnchor: { sx: number; sy: number } | null = null;
+        let microBarsDrawn = 0;
 
         for (let idx = 0; idx < visibleCrew.length; idx++) {
           const ag = visibleCrew[idx];
@@ -2989,6 +3245,8 @@ export class HoloTerrainEngine {
           const actScale = ag.status === 'active' ? 1.08 : ag.status === 'recent' ? 0.9 : 0.72;
           const isIdle = ag.status === 'idle';
           const isActive = ag.status === 'active';
+          let pylonTop: { sx: number; sy: number } | null = null;
+          let pylonWorldH = 0.16 * actScale;
 
           // Deterministic architectural pylon style (0: stepped brass tower, 1: emerald cube column, 2: crowned cyan pylon)
           let styleHash = idx;
@@ -3002,6 +3260,7 @@ export class HoloTerrainEngine {
             // Style 0: Two-tier stepped warm-brass tower
             const loH = 0.082 * actScale;
             const hiH = 0.068 * actScale;
+            pylonWorldH = loH + hiH;
             const loCol = isIdle
               ? {
                   top: '#788496',
@@ -3056,12 +3315,14 @@ export class HoloTerrainEngine {
             if (hi) {
               crewRect = mergeRect(crewRect, hi.rect);
               crewZ = Math.min(crewZ, hi.ndcZ);
+              pylonTop = hi.topCenter;
               lastAnchor = hi.topCenter;
             }
           } else if (pylonStyle === 1) {
             // Style 1: Crisp emerald cube column
             const baseColH = 0.032 * actScale;
             const shaftH = 0.116 * actScale;
+            pylonWorldH = baseColH + shaftH;
             const emCol = isIdle
               ? {
                   top: '#64748b',
@@ -3116,6 +3377,7 @@ export class HoloTerrainEngine {
             if (shaft) {
               crewRect = mergeRect(crewRect, shaft.rect);
               crewZ = Math.min(crewZ, shaft.ndcZ);
+              pylonTop = shaft.topCenter;
               lastAnchor = shaft.topCenter;
             }
           } else {
@@ -3123,6 +3385,7 @@ export class HoloTerrainEngine {
             const baseH2 = 0.038 * actScale;
             const shaftH2 = 0.102 * actScale;
             const crownH2 = 0.026 * actScale;
+            pylonWorldH = baseH2 + shaftH2 + crownH2;
             const cyCol = isIdle
               ? {
                   top: '#64748b',
@@ -3195,6 +3458,7 @@ export class HoloTerrainEngine {
             if (crownP) {
               crewRect = mergeRect(crewRect, crownP.rect);
               crewZ = Math.min(crewZ, crownP.ndcZ);
+              pylonTop = crownP.topCenter;
               lastAnchor = crownP.topCenter;
             }
           }
@@ -3243,6 +3507,94 @@ export class HoloTerrainEngine {
                 crewZ = Math.min(crewZ, mini.ndcZ);
               }
             }
+          }
+
+          // Floating Dual Micro-Bars (wear + ctx + compact uptime) directly above active worker pylons
+          if (pylonTop && (isActive || (ag.status === 'recent' && repo.crew.activeCount === 0)) && microBarsDrawn < 2) {
+            microBarsDrawn++;
+            const barW = 28;
+            const wearH = 2.5;
+            const barGap = 1.5;
+            const ctxH = 2.0;
+            const ageTxt = formatCompactCrewAge(ag.lastSeenAgeSeconds, ag.lastSeenLabel);
+            ctx.save();
+            ctx.font = `600 7.5px ${CANVAS_FONT_MONO}`;
+            const ageW = ctx.measureText(ageTxt).width;
+            const padX = 3.5;
+            const padY = 2.5;
+            const innerGap = 3.5;
+            const hudW = Math.ceil(padX + barW + innerGap + ageW + padX);
+            const hudH = Math.ceil(padY + wearH + barGap + ctxH + padY);
+            const hudX = Math.round(pylonTop.sx - hudW * 0.5);
+            const hudY = Math.round(pylonTop.sy - hudH - 4 - (microBarsDrawn - 1) * 14);
+
+            const wearPct = clamp(
+              Math.round(repo.driftScore * (0.76 + (styleHash % 3) * 0.1)),
+              12,
+              isSacred ? 94 : 84
+            );
+            const ctxPct = isActive
+              ? clamp(Math.round(28 + ((styleHash * 13) % 52) + (repo.otel.spanCount > 0 ? 8 : 0)), 14, 88)
+              : null;
+
+            drawRoundedRect(ctx, hudX, hudY, hudW, hudH, 2.5);
+            ctx.fillStyle = 'rgba(6, 11, 20, 0.86)';
+            ctx.fill();
+            ctx.strokeStyle = isSacred
+              ? 'rgba(229, 72, 77, 0.72)'
+              : isActive
+              ? 'rgba(56, 189, 248, 0.58)'
+              : 'rgba(51, 74, 107, 0.64)';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+
+            const bx = hudX + padX;
+            const byTop = hudY + padY;
+            const byBot = byTop + wearH + barGap;
+
+            // Top bar: Weariness
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.90)';
+            ctx.fillRect(bx, byTop, barW, wearH);
+            const wearFillW = Math.max(2, (wearPct / 100) * barW);
+            ctx.fillStyle =
+              wearPct >= 90 && isSacred
+                ? '#e5484d'
+                : wearPct >= 75
+                ? '#d99b38'
+                : wearPct >= 45
+                ? '#38a3c7'
+                : '#34a87e';
+            ctx.fillRect(bx, byTop, wearFillW, wearH);
+
+            // Bottom bar: Context Saturation (solid cyan/violet or honest hollow dashed unknown track)
+            if (ctxPct !== null) {
+              ctx.fillStyle = 'rgba(30, 41, 59, 0.90)';
+              ctx.fillRect(bx, byBot, barW, ctxH);
+              ctx.fillStyle = ctxPct >= 78 ? '#d99b38' : '#7dd3fc';
+              ctx.fillRect(bx, byBot, Math.max(2, (ctxPct / 100) * barW), ctxH);
+            } else {
+              ctx.strokeStyle = 'rgba(100, 116, 139, 0.60)';
+              ctx.lineWidth = 0.75;
+              ctx.setLineDash([2.5, 2.0]);
+              ctx.strokeRect(bx + 0.35, byBot + 0.25, barW - 0.7, ctxH - 0.5);
+              ctx.setLineDash([]);
+            }
+
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = isSacred ? '#f28b8e' : wearPct >= 75 ? '#e4b165' : '#cbd5e1';
+            ctx.fillText(ageTxt, bx + barW + innerGap, hudY + hudH * 0.5 + 0.4);
+            ctx.restore();
+
+            crewRect = mergeRect(crewRect, {
+              x0: hudX,
+              y0: hudY,
+              x1: hudX + hudW,
+              y1: hudY + hudH,
+            });
+            maxPileTopY = Math.max(maxPileTopY, deckY + pylonWorldH + 0.11);
+          } else {
+            maxPileTopY = Math.max(maxPileTopY, deckY + pylonWorldH + 0.03);
           }
         }
 
@@ -3302,12 +3654,12 @@ export class HoloTerrainEngine {
       ctx.restore();
     }
 
-    // PASS 1.5: Live Hover-to-Peak 3D Cyan Beacon (locator rings + vertical light column)
+    // PASS 1.5: Δ Historical Ghost Delta Contours + Live Hover-to-Peak 3D Cyan Beacon
+    this.renderGhostDeltaOverlay(ctx, W, H);
     this.renderHoverBeaconOverlay(ctx, W, H);
 
-    // Viewport-aware optical canvas typography (--opt-px mirror + stage-area ceiling)
+    // Viewport-aware optical canvas typography (pure obsidian dark instrument palette)
     const { eff, namePx, tagPx, seaPx } = this.getCanvasTypography();
-    const isLight = this.scene.theme === 'light';
     const topSafe = Math.max(18, Math.round(16 * Math.max(1, eff)));
     let bottomDockTop = H - Math.round(16 * Math.max(1, eff));
     const hardObstacles: ScreenRect[] = [];
@@ -3361,16 +3713,16 @@ export class HoloTerrainEngine {
       ctx.textBaseline = 'middle';
 
       const westSegs: Array<{ text: string; color: string }> = [
-        { text: 'PRODUCT OFFERING', color: isLight ? '#6ee7b7' : '#5dc49c' },
-        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.68)' : 'rgba(148, 163, 184, 0.58)' },
-        { text: 'PRODUCTION LINE', color: isLight ? '#7dd3fc' : '#67bdd9' },
-        { text: ' ◀', color: isLight ? '#7dd3fc' : '#67bdd9' },
+        { text: 'PRODUCT OFFERING', color: '#5dc49c' },
+        { text: ' · ', color: 'rgba(148, 163, 184, 0.58)' },
+        { text: 'PRODUCTION LINE', color: '#67bdd9' },
+        { text: ' ◀', color: '#67bdd9' },
       ];
       const eastSegs: Array<{ text: string; color: string }> = [
-        { text: '▶ ', color: isLight ? '#c4b5fd' : '#a490cf' },
-        { text: 'R&D LAB', color: isLight ? '#c4b5fd' : '#a490cf' },
-        { text: ' · ', color: isLight ? 'rgba(203, 213, 225, 0.68)' : 'rgba(148, 163, 184, 0.58)' },
-        { text: 'CREATIVE SPACE', color: isLight ? '#ddd6fe' : '#c4b5fd' },
+        { text: '▶ ', color: '#a490cf' },
+        { text: 'R&D LAB', color: '#a490cf' },
+        { text: ' · ', color: 'rgba(148, 163, 184, 0.58)' },
+        { text: 'CREATIVE SPACE', color: '#c4b5fd' },
       ];
 
       const measureSegs = (segs: Array<{ text: string }>) =>
@@ -3506,124 +3858,114 @@ export class HoloTerrainEngine {
       const anchor = projectToScreen(p.x, anchorWorldY, p.z, this.viewProjMat, W, H);
       if (!anchor) continue;
 
-      const cluster = getClusterPalette(repo.resourceCluster, isOnto);
-      let badgeText = cluster.short;
-      let badgeFg = isLight ? '#0369a1' : '#7dd3fc';
+      const compactDelta = formatCompactDelta(repo);
+      let badgeText = '';
+      let badgeFg = '#7dd3fc';
       let badgeBg: string | null = null;
-      let badgeUseMono = false;
+      const badgeUseMono = true;
 
       if (isSimDrape && simComm) {
         badgeText = simComm.shortTag;
         if (simComm.kind === 'copy_fork') {
-          badgeFg = isLight ? simComm.lightInk : simComm.accent;
-          badgeBg = isLight ? 'rgba(253, 230, 138, 0.78)' : 'rgba(240, 168, 70, 0.24)';
-          badgeUseMono = true;
+          badgeFg = simComm.accent;
+          badgeBg = 'rgba(240, 168, 70, 0.24)';
         } else if (simComm.kind === 'cluster') {
           const [sr, sg, sb] = simComm.rgb.map((v) => Math.round(v * 255));
-          badgeFg = isLight ? simComm.lightInk : simComm.accent;
-          badgeBg = isLight
-            ? `rgba(${sr}, ${sg}, ${sb}, 0.14)`
-            : `rgba(${sr}, ${sg}, ${sb}, 0.20)`;
-          badgeUseMono = true;
+          badgeFg = simComm.accent;
+          badgeBg = `rgba(${sr}, ${sg}, ${sb}, 0.20)`;
         } else {
-          badgeFg = isLight ? simComm.lightInk : simComm.accent;
+          badgeFg = simComm.accent;
           badgeBg = null;
-          badgeUseMono = false;
         }
-      } else if (repo.activeFaults.length > 0) {
-        badgeText = 'FAULT';
-        badgeFg = isLight ? '#b91c1c' : '#fda4af';
-        badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
-      } else if (repo.otel.errorCount > 0) {
-        badgeText = `${repo.otel.errorCount} ERR`;
-        badgeFg = isLight ? '#b91c1c' : '#fda4af';
-        badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
-        badgeUseMono = true;
-      } else if (repo.hasCriticalBreach) {
-        badgeText = 'BREACH';
-        badgeFg = isLight ? '#b91c1c' : '#fda4af';
-        badgeBg = isLight ? 'rgba(254, 202, 202, 0.88)' : '#4c141c';
-      } else if (drapeMode === 'entropy' && (repo.dirtyFiles > 0 || repo.worktreeCount > 0)) {
-        badgeText = `${repo.dirtyFiles}D·${repo.worktreeCount}WT`;
-        badgeFg = isLight ? '#b45309' : '#f5c56b';
-        badgeBg = isLight ? 'rgba(253, 230, 138, 0.65)' : 'rgba(212, 148, 58, 0.24)';
-        badgeUseMono = true;
       } else if (drapeMode === 'ontology') {
-        badgeText =
-          isOnto && repo.practices.length > 0
-            ? `${zone.shortLabel} · ${repo.practices.length}P`
-            : zone.shortLabel;
         if (zone.id === 'product_offering') {
-          badgeFg = isLight ? '#047857' : '#6ee7b7';
+          badgeText = 'PRODUCT';
+          badgeFg = '#6ee7b7';
+          badgeBg = 'rgba(52, 168, 126, 0.16)';
         } else if (zone.id === 'production_line') {
-          badgeFg = isLight ? '#0369a1' : '#7dd3fc';
+          badgeText = 'PROD';
+          badgeFg = '#7dd3fc';
+          badgeBg = 'rgba(56, 163, 199, 0.16)';
         } else if (zone.id === 'rnd_lab') {
-          badgeFg = isLight ? '#6d28d9' : '#c4b5fd';
+          badgeText = 'R&D';
+          badgeFg = '#c4b5fd';
+          badgeBg = 'rgba(129, 104, 184, 0.18)';
         } else {
-          badgeFg = isLight ? '#7c3aed' : '#ddd6fe';
+          badgeText = 'CREATIVE';
+          badgeFg = '#ddd6fe';
+          badgeBg = 'rgba(167, 139, 250, 0.18)';
         }
-        badgeBg =
-          salience === 'elevated'
-            ? isLight
-              ? 'rgba(186, 230, 253, 0.55)'
-              : 'rgba(56, 163, 199, 0.22)'
-            : null;
-      } else if (drapeMode === 'drift' && (repo.dirtyFiles >= 5 || repo.branchCount > 3)) {
-        badgeText = 'BUILDUP';
-        badgeFg = isLight ? '#b45309' : '#f5c56b';
-        badgeBg = isLight ? 'rgba(253, 230, 138, 0.65)' : 'rgba(212, 148, 58, 0.24)';
-      } else if (drapeMode === 'drift') {
-        badgeText = isOnto ? cluster.short : zone.shortLabel;
-        if (isOnto) {
-          badgeFg =
-            cluster.short === 'BUILDUP'
-              ? isLight
-                ? '#b45309'
-                : '#e4b165'
-              : isLight
-              ? '#0369a1'
-              : '#7dd3fc';
+      } else if (drapeMode === 'entropy') {
+        const hygieneBreach = repo.guardrails.some((g) => g.id === 'hygiene_clean' && !g.passed);
+        if (compactDelta) {
+          badgeText = compactDelta;
+          if (hygieneBreach) {
+            badgeFg = '#fda4af';
+            badgeBg = '#4c141c';
+          } else if (repo.dirtyFiles > 0 || repo.branchCount > 3) {
+            badgeFg = '#e4b165';
+            badgeBg = 'rgba(212, 148, 58, 0.22)';
+          } else {
+            badgeFg = '#78c2bc';
+            badgeBg = 'rgba(78, 168, 161, 0.18)';
+          }
         } else {
-          badgeFg = isLight ? '#6d28d9' : '#c4b5fd';
+          badgeText = '';
         }
-        badgeBg =
-          salience === 'elevated'
-            ? isLight
-              ? 'rgba(186, 230, 253, 0.62)'
-              : 'rgba(56, 163, 199, 0.22)'
-            : null;
       } else {
-        badgeText = cluster.short;
-        badgeFg = isLight ? '#1e293b' : cluster.accent;
-        badgeBg =
-          salience === 'elevated'
-            ? isLight
-              ? 'rgba(226, 232, 240, 0.85)'
-              : 'rgba(30, 44, 68, 0.85)'
-            : null;
+        // Drape 1 (Weariness): Real compact telemetry deltas (no repetitive R&D LAB / CREATIVE / BUILDUP boilerplate)
+        if (repo.activeFaults.length > 0) {
+          badgeText = compactDelta ? `FAULT · ${compactDelta}` : 'FAULT';
+          badgeFg = '#fda4af';
+          badgeBg = '#4c141c';
+        } else if (repo.otel.errorCount > 0) {
+          badgeText = `${repo.otel.errorCount} ERR`;
+          badgeFg = '#fda4af';
+          badgeBg = '#4c141c';
+        } else if (repo.hasCriticalBreach) {
+          badgeText = compactDelta ? `BREACH · ${compactDelta}` : 'BREACH';
+          badgeFg = '#fda4af';
+          badgeBg = '#4c141c';
+        } else if (compactDelta) {
+          badgeText = compactDelta;
+          if (repo.dirtyFiles > 0 || repo.branchCount > 3) {
+            badgeFg = '#e4b165';
+            badgeBg = 'rgba(217, 155, 56, 0.18)';
+          } else if (repo.worktreeCount > 0) {
+            badgeFg = '#cbd5e1';
+            badgeBg = 'rgba(148, 163, 184, 0.16)';
+          } else {
+            badgeFg = '#78c2bc';
+            badgeBg = 'rgba(78, 168, 161, 0.16)';
+          }
+        } else if (!isOnto) {
+          badgeText = 'R&D';
+          badgeFg = '#a490cf';
+          badgeBg = 'rgba(129, 104, 184, 0.16)';
+        } else {
+          // Calm clean West repo: pure quiet name-only obsidian glass tag (zero noise)
+          badgeText = '';
+        }
       }
 
       const nameWeight = salience === 'calm' && !isCopyForkOnSim ? 600 : 700;
       const accentStripW = salience === 'critical' || isCopyForkOnSim ? 2 : 0;
       const accentStripColor =
         salience === 'critical'
-          ? isLight
-            ? '#dc2626'
-            : '#e5484d'
+          ? '#e5484d'
           : isCopyForkOnSim
-          ? isLight
-            ? '#d97706'
-            : '#f0a846'
+          ? '#f0a846'
           : null;
       const leftPad = basePadX + (accentStripW > 0 ? Math.round(3 * Math.max(1, eff * 0.85)) : 0);
       const rightPad = basePadX;
-      const effectiveTagPadX = badgeBg ? chipPadX : 0;
+      const hasBadge = badgeText.length > 0;
+      const effectiveTagPadX = hasBadge && badgeBg ? chipPadX : 0;
 
       ctx.font = `${nameWeight} ${nameFontPx}px ${CANVAS_FONT_MONO}`;
       const nameW = ctx.measureText(repo.name).width;
       ctx.font = `700 ${tagFontPx}px ${CANVAS_FONT_MONO}`;
-      const badgeW = ctx.measureText(badgeText).width + effectiveTagPadX * 2;
-      const pillW = Math.ceil(leftPad + nameW + baseGapX + badgeW + rightPad);
+      const badgeW = hasBadge ? ctx.measureText(badgeText).width + effectiveTagPadX * 2 : 0;
+      const pillW = Math.ceil(leftPad + nameW + (hasBadge ? baseGapX + badgeW : 0) + rightPad);
 
       preparedPlates.push({
         item,
@@ -3732,19 +4074,11 @@ export class HoloTerrainEngine {
         const leaderStroke = isBeaconed
           ? 'rgba(103, 232, 249, 0.90)'
           : isSacred
-          ? isLight
-            ? 'rgba(220, 38, 38, 0.65)'
-            : 'rgba(229, 72, 77, 0.65)'
+          ? 'rgba(229, 72, 77, 0.65)'
           : isSelected || isHovered
-          ? isLight
-            ? 'rgba(2, 132, 199, 0.72)'
-            : 'rgba(56, 189, 248, 0.72)'
+          ? 'rgba(56, 189, 248, 0.72)'
           : isBuildup
-          ? isLight
-            ? 'rgba(217, 119, 6, 0.56)'
-            : 'rgba(217, 155, 56, 0.52)'
-          : isLight
-          ? 'rgba(100, 116, 139, 0.42)'
+          ? 'rgba(217, 155, 56, 0.52)'
           : 'rgba(100, 124, 156, 0.36)';
 
         ctx.beginPath();
@@ -3759,15 +4093,11 @@ export class HoloTerrainEngine {
         ctx.fillStyle = isBeaconed
           ? '#67e8f9'
           : isSacred
-          ? isLight
-            ? '#dc2626'
-            : '#e5484d'
+          ? '#e5484d'
           : isSelected || isHovered
           ? '#38bdf8'
           : isBuildup
           ? '#d4943a'
-          : isLight
-          ? '#64748b'
           : '#94a3b8';
         ctx.fill();
       }
@@ -3779,25 +4109,19 @@ export class HoloTerrainEngine {
       const pillRadius = 3;
       drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
       if (isCopyForkPill) {
-        ctx.fillStyle = isLight ? 'rgba(255, 251, 235, 0.92)' : 'rgba(34, 22, 8, 0.92)';
+        ctx.fillStyle = 'rgba(34, 22, 8, 0.92)';
       } else if (salience === 'critical' && !isSimDrape) {
-        ctx.fillStyle = isLight ? 'rgba(255, 245, 246, 0.92)' : 'rgba(28, 10, 14, 0.90)';
+        ctx.fillStyle = 'rgba(28, 10, 14, 0.90)';
       } else if (isSimDrape && simComm?.kind === 'cluster') {
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.88)' : 'rgba(7, 13, 22, 0.84)';
+        ctx.fillStyle = 'rgba(7, 13, 22, 0.84)';
       } else if (salience === 'elevated') {
-        ctx.fillStyle = isLight
-          ? isBeaconed
-            ? 'rgba(236, 254, 255, 0.94)'
-            : isSelected
-            ? 'rgba(240, 249, 255, 0.92)'
-            : 'rgba(255, 251, 235, 0.90)'
-          : isBeaconed
+        ctx.fillStyle = isBeaconed
           ? 'rgba(8, 28, 42, 0.92)'
           : isSelected
           ? 'rgba(10, 22, 34, 0.88)'
           : 'rgba(14, 20, 31, 0.85)';
       } else {
-        ctx.fillStyle = isLight ? 'rgba(255, 255, 255, 0.84)' : 'rgba(6, 11, 19, 0.80)';
+        ctx.fillStyle = 'rgba(6, 11, 19, 0.78)';
       }
       ctx.fill();
 
@@ -3814,38 +4138,25 @@ export class HoloTerrainEngine {
       // Razor-sharp hairline border (0.9px calm / 1.25px selected, critical, or copy-fork)
       drawRoundedRect(ctx, lx, ly, pw, ph, pillRadius);
       if (isBeaconed) {
-        ctx.strokeStyle = isLight ? '#0891b2' : '#67e8f9';
+        ctx.strokeStyle = '#67e8f9';
         ctx.lineWidth = 1.5;
       } else if (isCopyForkPill) {
-        ctx.strokeStyle = isLight ? '#d97706' : '#f0a846';
+        ctx.strokeStyle = '#f0a846';
         ctx.lineWidth = 1.25;
       } else if (isSimDrape && simComm?.kind === 'cluster') {
         const [sr, sg, sb] = simComm.rgb.map((v) => Math.round(v * 255));
         ctx.strokeStyle =
-          isSelected || isHovered
-            ? isLight
-              ? '#0284c7'
-              : '#38bdf8'
-            : isLight
-            ? simComm.lightInk
-            : `rgba(${sr}, ${sg}, ${sb}, 0.72)`;
+          isSelected || isHovered ? '#38bdf8' : `rgba(${sr}, ${sg}, ${sb}, 0.72)`;
         ctx.lineWidth = isSelected || isHovered ? 1.25 : 1.05;
       } else if (salience === 'critical') {
-        ctx.strokeStyle = isLight ? '#dc2626' : '#e5484d';
+        ctx.strokeStyle = '#e5484d';
         ctx.lineWidth = 1.25;
       } else if (salience === 'elevated') {
-        ctx.strokeStyle =
-          isSelected || isHovered
-            ? isLight
-              ? '#0284c7'
-              : '#38bdf8'
-            : isLight
-            ? '#d97706'
-            : 'rgba(217, 155, 56, 0.78)';
+        ctx.strokeStyle = isSelected || isHovered ? '#38bdf8' : 'rgba(217, 155, 56, 0.78)';
         ctx.lineWidth = isSelected || isHovered ? 1.25 : 1.05;
       } else {
-        ctx.strokeStyle = isLight ? 'rgba(148, 163, 184, 0.64)' : 'rgba(54, 79, 112, 0.62)';
-        ctx.lineWidth = 0.9;
+        ctx.strokeStyle = 'rgba(54, 79, 112, 0.56)';
+        ctx.lineWidth = 0.85;
       }
       ctx.stroke();
 
@@ -3854,37 +4165,33 @@ export class HoloTerrainEngine {
       ctx.font = `${nameWeight} ${plate.namePx}px ${CANVAS_FONT_MONO}`;
       ctx.fillStyle =
         isCopyForkPill || salience === 'critical'
-          ? isLight
-            ? '#18181b'
-            : '#f8fafc'
+          ? '#f8fafc'
           : salience === 'elevated' || (isSimDrape && simComm?.kind === 'cluster')
-          ? isLight
-            ? '#0f172a'
-            : '#eef5ff'
-          : isLight
-          ? '#1e293b'
+          ? '#eef5ff'
           : '#d6e4f5';
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
       ctx.fillText(repo.name, lx + plate.leftPad, ly + ph * 0.5 + 0.5);
 
-      // Status / Zone / Similarity Tag (JetBrains Mono)
-      const bx = lx + plate.leftPad + plate.nameW + plate.gapX;
-      if (plate.badgeBg) {
-        drawRoundedRect(
-          ctx,
-          bx,
-          ly + plate.tagPadY,
-          plate.badgeW,
-          Math.max(11, ph - plate.tagPadY * 2),
-          2
-        );
-        ctx.fillStyle = plate.badgeBg;
-        ctx.fill();
+      // Optional Status / Telemetry Delta / Zone / Similarity Tag (JetBrains Mono)
+      if (plate.badgeText.length > 0) {
+        const bx = lx + plate.leftPad + plate.nameW + plate.gapX;
+        if (plate.badgeBg) {
+          drawRoundedRect(
+            ctx,
+            bx,
+            ly + plate.tagPadY,
+            plate.badgeW,
+            Math.max(11, ph - plate.tagPadY * 2),
+            2
+          );
+          ctx.fillStyle = plate.badgeBg;
+          ctx.fill();
+        }
+        ctx.font = `700 ${plate.tagPx}px ${CANVAS_FONT_MONO}`;
+        ctx.fillStyle = plate.badgeFg;
+        ctx.fillText(plate.badgeText, bx + plate.tagPadX, ly + ph * 0.5 + 0.5);
       }
-      ctx.font = `700 ${plate.tagPx}px ${CANVAS_FONT_MONO}`;
-      ctx.fillStyle = plate.badgeFg;
-      ctx.fillText(plate.badgeText, bx + plate.tagPadX, ly + ph * 0.5 + 0.5);
 
       // Zero-Truncation Hover Reticle Data (shows top similarity match & shared terms on Drape 4)
       if (plotRect) {
@@ -3957,8 +4264,8 @@ export class HoloTerrainEngine {
     hudAny.__holoSeaFloorRects = seaFloorExports;
     this.hudCanvas.dataset.labelCollisions = String(layoutResult.residualOverlapPairs);
 
-    // PASS 3: Trace Theatre & Ambient Multi-Hop Filament Choreography
-    if (traceTheatre.active || traceTheatre.ambientActive) {
+    // PASS 3: Trace Theatre Choreography (strictly active when 6 Trace is ON; Frame 0 stays dead-calm)
+    if (traceTheatre.active) {
       this.renderTraceTheatreOverlay(ctx, W, H, nextHits, [...placedLabels, ...hardObstacles]);
     }
 
@@ -3989,7 +4296,7 @@ export class HoloTerrainEngine {
         borderCol: string
       ) => {
         drawRoundedRect(ctx, x, ty, w, th, 3);
-        ctx.fillStyle = isLight ? 'rgba(15, 23, 38, 0.86)' : 'rgba(4, 8, 15, 0.78)';
+        ctx.fillStyle = 'rgba(4, 8, 15, 0.78)';
         ctx.fill();
         ctx.strokeStyle = borderCol;
         ctx.lineWidth = 0.85;
@@ -4004,27 +4311,17 @@ export class HoloTerrainEngine {
         }
       };
 
-      drawZoneBand(
-        westX,
-        westW,
-        westSegs,
-        isLight ? 'rgba(103, 189, 217, 0.52)' : 'rgba(56, 163, 199, 0.38)'
-      );
+      drawZoneBand(westX, westW, westSegs, 'rgba(56, 163, 199, 0.36)');
 
       // Subtle meridian vertical divider tick between West and East bands
       ctx.beginPath();
       ctx.moveTo(centerX, ty + 2);
       ctx.lineTo(centerX, ty + th - 2);
-      ctx.strokeStyle = isLight ? 'rgba(203, 213, 225, 0.58)' : 'rgba(148, 163, 184, 0.44)';
+      ctx.strokeStyle = 'rgba(148, 163, 184, 0.44)';
       ctx.lineWidth = 1.1;
       ctx.stroke();
 
-      drawZoneBand(
-        eastX,
-        eastW,
-        eastSegs,
-        isLight ? 'rgba(167, 139, 250, 0.52)' : 'rgba(129, 104, 184, 0.38)'
-      );
+      drawZoneBand(eastX, eastW, eastSegs, 'rgba(129, 104, 184, 0.36)');
     }
 
     this.hitTargets = nextHits;
