@@ -10,6 +10,7 @@ from typing import Any
 
 REPO_ROOT: Path = Path(__file__).resolve().parent.parent
 DEFAULT_MANIFEST_PATH: Path = (REPO_ROOT / "holotopo.manifest.json").resolve()
+LOCAL_MANIFEST_PATH: Path = (REPO_ROOT / "holotopo.local.json").resolve()
 SANDBOX_ROOT: Path = (REPO_ROOT / "sandbox").resolve()
 SANDBOX_REPOS_ROOT: Path = (SANDBOX_ROOT / "repos").resolve()
 SANDBOX_STATE_ROOT: Path = (SANDBOX_ROOT / "state").resolve()
@@ -66,6 +67,7 @@ class ManifestConfig:
     read_only_external: bool
     raw: dict[str, Any]
     progress_url_override: str | None = None
+    auto_detected_local: bool = False
 
     @property
     def schema_version(self) -> str:
@@ -203,10 +205,23 @@ def load_manifest(
     workspace_override: str | Path | None = None,
     progress_url_override: str | None = None,
 ) -> ManifestConfig:
-    """Load and resolve holotopo.manifest.json with optional CLI / environment overrides."""
+    """Load and resolve HoloTopo manifest JSON with explicit precedence:
+
+    1. Explicit `manifest_path` argument (`--manifest`)
+    2. `HOLOTOPO_MANIFEST` environment variable
+    3. Repo-root `holotopo.local.json` (auto-detected when present; `auto_detected_local=True`)
+    4. Tracked default `holotopo.manifest.json`
+    """
+    auto_detected_local = False
     if manifest_path is None:
-        env_path = os.environ.get("HOLOTOPO_MANIFEST")
-        resolved_manifest = Path(env_path).resolve() if env_path else DEFAULT_MANIFEST_PATH
+        env_path = (os.environ.get("HOLOTOPO_MANIFEST") or "").strip()
+        if env_path:
+            resolved_manifest = Path(env_path).resolve()
+        elif LOCAL_MANIFEST_PATH.is_file():
+            resolved_manifest = LOCAL_MANIFEST_PATH.resolve()
+            auto_detected_local = True
+        else:
+            resolved_manifest = DEFAULT_MANIFEST_PATH
     else:
         resolved_manifest = Path(manifest_path).resolve()
 
@@ -256,4 +271,5 @@ def load_manifest(
         read_only_external=not sandbox_flag,
         raw=raw,
         progress_url_override=progress_url_override,
+        auto_detected_local=auto_detected_local,
     )

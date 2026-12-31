@@ -4213,3 +4213,235 @@ html[data-surface="site"][data-site-theme="dark"] body {
   background: var(--site-code-bg);
   color: var(--site-accent-ink);
 }
+
+/* ==========================================================================
+   v3.3 F4: 390px Mobile Overflow Prevention for Textbook & Spec Surfaces
+   Scoped strictly to <= 640px so 1440x900 desktop layout is 100% unchanged.
+   Higher specificity (.tb-page ...) overrides textbook.css loaded afterward.
+   ========================================================================== */
+@media (max-width: 640px) {
+  .tb-page .tb-shell {
+    padding: 12px 12px 32px;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .tb-page .tb-header,
+  .tb-page .tb-header-left,
+  .tb-page .tb-controls,
+  .tb-page .tb-workspace,
+  .tb-page .tb-tabpanel,
+  .tb-page .tb-stack,
+  .tb-page .tb-section,
+  .tb-page .tb-section-head,
+  .tb-page .tb-section-body,
+  .tb-page .tb-copy-box,
+  .tb-page .tb-copy-head,
+  .tb-page .tb-copy-head > span,
+  .tb-page .tb-card,
+  .tb-page .tb-card-head,
+  .tb-page .tb-json-box,
+  .tb-page .tb-json-head,
+  .tb-page .tb-url-row,
+  .tb-page .tb-two-col > *,
+  .tb-page .tb-three-col > * {
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .tb-page .tb-tabpanel {
+    padding: 10px;
+  }
+
+  .tb-page .tb-anchor-text {
+    min-width: 0;
+  }
+
+  .tb-page .tb-segmented {
+    display: flex;
+    flex-wrap: wrap;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  .tb-page .tb-segmented button,
+  .tb-page .tb-seg-btn {
+    flex: 1 1 100%;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    text-align: left;
+    border-right: none;
+    border-bottom: 1px solid var(--tb-ink);
+  }
+
+  .tb-page .tb-segmented button:last-child,
+  .tb-page .tb-seg-btn:last-child {
+    border-bottom: none;
+  }
+
+  .tb-page .tb-tag {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+    box-sizing: border-box;
+    line-height: 1.3;
+  }
+
+  .tb-page .tb-btn {
+    white-space: normal;
+    max-width: 100%;
+    text-align: left;
+  }
+
+  .tb-page .tb-copy-head .tb-mono,
+  .tb-page .tb-url-row .tb-mono,
+  .tb-page .tb-back-row .tb-mono {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+
+  .tb-page .tb-table-wrap,
+  .tb-page .tb-svg-stage {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+/* ==========================================================================
+   v3.3 F2: Print / PDF Full-Document Monochrome Polish
+   Hides web nav/footer/tab chrome and forces true #fff/#000 print contrast
+   even when the active on-screen site theme is Obsidian Dark.
+   ========================================================================== */
+@media print {
+  html[data-surface='site'],
+  [data-surface='site'][data-site-theme='dark'],
+  [data-surface='site'][data-site-theme='light'],
+  [data-surface='site'] body {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #000000 !important;
+  }
+
+  .site-nav,
+  .site-footer,
+  .tb-no-print,
+  .tb-tabs,
+  .tb-tablist,
+  .tb-segmented {
+    display: none !important;
+  }
+
+  html[data-surface='site'] .tb-page,
+  html[data-site-theme='dark'] .tb-page,
+  html[data-site-theme='light'] .tb-page,
+  html body .tb-page {
+    --tb-paper: #ffffff !important;
+    --tb-tint: #f5f5f5 !important;
+    --tb-band: #ececec !important;
+    --tb-rule-light: #cccccc !important;
+    --tb-rule: #777777 !important;
+    --tb-muted: #333333 !important;
+    --tb-ink: #000000 !important;
+    --tb-hl: #eeeeee !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    min-height: auto !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .tb-page .tb-back-row .tb-link-btn,
+  .tb-page .tb-back-row .tb-link-anchor {
+    display: none !important;
+  }
+
+  .tb-page code {
+    background: #f2f2f2 !important;
+    color: #000000 !important;
+    border-color: #999999 !important;
+  }
+
+  .tb-page .tb-shell {
+    max-width: none !important;
+    padding: 0 !important;
+    gap: 10px !important;
+  }
+
+  .tb-page.tb-print-all .tb-tabpanel,
+  .tb-print-all .tb-tabpanel,
+  .tb-page .tb-tabpanel {
+    display: block !important;
+    border: none !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .tb-page.tb-print-all .tb-tabpanel + .tb-tabpanel,
+  .tb-print-all .tb-tabpanel + .tb-tabpanel,
+  .tb-page .tb-tabpanel + .tb-tabpanel {
+    margin-top: 18px !important;
+    padding-top: 14px !important;
+    border-top: 2px solid #000000 !important;
+  }
+
+  .tb-page .tb-print-tab-heading,
+  .tb-page .tb-print-heading {
+    margin: 0 0 10px !important;
+    padding-bottom: 4px !important;
+    border-bottom: 1.5px solid #000000 !important;
+    font-size: 14px !important;
+    font-weight: 700 !important;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #000000 !important;
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .tb-page .tb-section-head,
+  .tb-page h1,
+  .tb-page h2,
+  .tb-page h3 {
+    break-after: avoid;
+    page-break-after: avoid;
+  }
+
+  .tb-page .tb-copy-box,
+  .tb-page .tb-callout,
+  .tb-page .tb-card,
+  .tb-page .tb-anchor-bar,
+  .tb-page .tb-svg-stage {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .tb-page .tb-table {
+    break-inside: auto;
+  }
+
+  .tb-page .tb-table tr,
+  .tb-page .tb-table thead {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .tb-page .tb-copy-pre,
+  .tb-page .tb-json-pre {
+    white-space: pre-wrap !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  .tb-page .tb-table-wrap,
+  .tb-page .tb-svg-stage {
+    overflow: visible !important;
+  }
+}

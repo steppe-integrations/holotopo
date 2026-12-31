@@ -389,3 +389,23 @@ All assets below were captured from the live built `frontend/dist/` running over
   - `npm run build`: **PASS** (`530ms`, `0` errors, rebuilt post-media sync)
   - `npm run test:backend`: **16 / 16 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS**
   - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `153` text files, `63` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist
+
+
+---
+
+## 19. HoloTopo v3.3 — Auto-Detect `holotopo.local.json`, Full-Document Monochrome `Print / PDF`, `390px` Mobile Zero-Overflow, Linkable `?tab=` Docs & Static `guide-offline.html` (`46 / 46` Automated + Zero Leaks)
+
+- **Manifest Auto-Detection & Startup Disclosure (`backend/manifest.py`, `backend/launch.py`, `backend/tests/test_backend.py`):**
+  - Updated `load_manifest()` precedence so bare `python3 holotopo.py` automatically prefers git-ignored `holotopo.local.json` when present (setting `auto_detected_local=True` and printing `Manifest  : holotopo.local.json (auto-detected)` in the startup banner), while explicit `--manifest` and `HOLOTOPO_MANIFEST` strictly override it and missing local config falls back to `holotopo.manifest.json`.
+  - Added `test_load_manifest_prefers_local_when_present` (`17 / 17` backend unit tests green).
+- **Full-Document `Print / PDF` & `390px` Mobile Zero-Overflow (`HandbookPage.tsx`, `OtelSpecPage.tsx`, `OntologySpecPage.tsx`, `site.css`):**
+  - Wired `printingAll` state across all 3 tabbed specs via `Print / PDF` click, `beforeprint`/`afterprint`, and `matchMedia('print')` so printing outputs all 4 sections cleanly on monochrome `#ffffff`/`#000000` paper with `.site-nav` and `.site-footer` suppressed in `@media print`.
+  - Fixed `390×844` horizontal overflow on `#/handbook` (`549 → 390px`) and `#/otel` (`404 → 390px`) by wrapping `.tb-segmented` and long `.tb-tag` chips cleanly at `<= 640px` (`0px` overflow across all 6 routes & 12 tabs).
+- **Human-First Manual Ordering, Linkable `?tab=` URLs, Heading IDs & Direct Offline Guide (`HandbookPage.tsx`, `OtelSpecPage.tsx`, `OntologySpecPage.tsx`, `LandingPage.tsx`, `GuidePage.tsx`, `frontend/public/guide-offline.html`, `frontend/vite.config.ts`, `scripts/audit_zero_leak.py`):**
+  - Promoted `1. Cold Start & Architecture` to `#/handbook` Tab 1 (with `2. Agent Self-Grill` beside it), wired bidirectional `?tab=` hash sync across all 3 specs, and added unique semantic `id` anchors on every `h1`/`h2`/`h3` across all 4 documentation pages.
+  - Updated Landing hero link (`Watch live trace replay →`), Quick Launch prerequisite clarity (`Python 3.10+ stdlib · Git · Zero pip · Read-only · Auto-loads holotopo.local.json`), and `#/guide` checklist step 3 (`--manifest holotopo.local.json`).
+  - Published `docs/GUIDE.html` directly as `./guide-offline.html` (allowlisted in `scripts/audit_zero_leak.py` and isolated from Vite's `^/guide-offline$` dev proxy via `preview.proxy: {}`).
+- **Unfiltered Verification (`0` failed, `0` skipped):**
+  - `npm run build`: **PASS** (`0` errors, `frontend/dist/guide-offline.html` synced)
+  - `npm run test:backend`: **17 / 17 PASS** · `npm run test:cli`: **7 / 7 PASS** · `npm run test:e2e`: **22 / 22 PASS** (including full 4-panel Print/PDF, `390×844` 7-state zero-overflow sweep, `?tab=` deep-link reload, heading IDs, and `/guide-offline.html` 200 OK)
+  - `scripts/audit_zero_leak.py` (+ local workspace & external private denylist gate): **PASS (`0` leaks)** across `155` text files, `63` media files (`ffmpeg`), git history, `229` sibling dirs, and external private denylist

@@ -29,7 +29,13 @@ const CHECKLIST_ITEMS: ChecklistItem[] = [
   },
   {
     id: 'launch',
-    title: <>Start <code>python3 holotopo.py</code> and confirm <code>/api/health</code> returns <code>200</code></>,
+    title: (
+      <>
+        Start <code>python3 holotopo.py --manifest holotopo.local.json</code> (or bare{' '}
+        <code>python3 holotopo.py</code>, which auto-loads <code>holotopo.local.json</code>) and
+        confirm <code>/api/health</code> returns <code>200</code>
+      </>
+    ),
     detail: <>Open <code>http://127.0.0.1:8896/</code> and verify live WebGL2 rendering.</>,
   },
   {
@@ -80,7 +86,7 @@ rm -rf sandbox/state sandbox/quarantine
 # 3. Unset optional OpenTelemetry exporter env var:
 unset OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`;
 
-export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
+export function GuidePage({ runtimeMode: _runtimeMode, onNavigate }: GuidePageProps) {
   const [checks, setChecks] = useState<Record<string, boolean>>(() => {
     try {
       const raw = window.localStorage.getItem(CHECKLIST_STORAGE_KEY);
@@ -118,7 +124,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
       <section className="site-page-header">
         <div className="site-container site-guide-narrow">
           <span className="site-eyebrow">Illustrated Setup &amp; OBS Reference</span>
-          <h1>Cutover Checklist, Visual Reference &amp; Broadcast URLs</h1>
+          <h1 id="guide-title">Cutover Checklist, Visual Reference &amp; Broadcast URLs</h1>
           <p className="site-lead">
             Local setup checklist, hotkeys, OTLP verification, 16:9 <code>?obs=1</code> URLs, and
             instant rollback. Checklist state persists automatically in <code>localStorage</code>.
@@ -178,19 +184,14 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
             >
               6. Safety &amp; Rollback
             </button>
-            {runtimeMode === 'live' ? (
-              <a href="/guide-offline" target="_blank" rel="noreferrer">
-                Offline GUIDE.html ↗
-              </a>
-            ) : (
-              <a
-                href="https://github.com/steppe-integrations/holotopo/blob/main/docs/GUIDE.html"
-                target="_blank"
-                rel="noreferrer"
-              >
-                Offline GUIDE.html ↗
-              </a>
-            )}
+            <a
+              href="./guide-offline.html"
+              target="_blank"
+              rel="noreferrer"
+              data-testid="guide-offline-link"
+            >
+              Offline GUIDE.html ↗
+            </a>
           </div>
         </div>
       </section>
@@ -209,7 +210,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
             </div>
             <figcaption className="guide-plate-body">
               <span className="guide-plate-kicker">VERIFY · OTLP &amp; TIMELINE</span>
-              <h3 className="guide-plate-title">Fleet River &amp; Source Strip</h3>
+              <h3 id="guide-plate-fleet-river" className="guide-plate-title">Fleet River &amp; Source Strip</h3>
               <p className="guide-plate-caption">
                 Confirm live spans update <code className="guide-inline-code">● OTel</code> and the{' '}
                 <code className="guide-inline-code">22px</code> Source Health Strip.
@@ -228,7 +229,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
             </div>
             <figcaption className="guide-plate-body">
               <span className="guide-plate-kicker">CAPTURE · 16:9 BROADCAST</span>
-              <h3 className="guide-plate-title">Pure ?obs=1 Overlay</h3>
+              <h3 id="guide-plate-obs-overlay" className="guide-plate-title">Pure ?obs=1 Overlay</h3>
               <p className="guide-plate-caption">
                 Append <code className="guide-inline-code">?obs=1</code> to strip all chrome for
                 OBS Browser Sources.
@@ -247,7 +248,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
             </div>
             <figcaption className="guide-plate-body">
               <span className="guide-plate-kicker">SAFETY · HTTP 423 &amp; TIER-B</span>
-              <h3 className="guide-plate-title">3 AM Lock &amp; Quarantine</h3>
+              <h3 id="guide-plate-safety-quarantine" className="guide-plate-title">3 AM Lock &amp; Quarantine</h3>
               <p className="guide-plate-caption">
                 Lock all writes (<code className="guide-inline-code">HTTP 423</code>) or export
                 clean diffs from isolated clones.
@@ -260,7 +261,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
         <section className="guide-checklist-card" id="guide-checklist" data-testid="guide-checklist">
           <div className="site-card-head-row">
             <div>
-              <h2>1. Cutover Checklist</h2>
+              <h2 id="guide-checklist-heading">1. Cutover Checklist</h2>
               <p className="site-muted-prose">
                 Saved locally under <code>{CHECKLIST_STORAGE_KEY}</code>.
               </p>
@@ -312,7 +313,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
 
         {/* 2. MULTI-AGENT ONBOARDING PROMPTS & OTLP VERIFICATION */}
         <section className="site-card" id="guide-agents" data-testid="guide-agents">
-          <h2>2. Agent Rollout Prompts &amp; Fleet River OTLP Check</h2>
+          <h2 id="guide-agents-heading">2. Agent Rollout Prompts &amp; Fleet River OTLP Check</h2>
           <p className="site-muted-prose">
             Pick your agent or open the{' '}
             <button
@@ -349,7 +350,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
           />
 
           <div className="site-sub-block">
-            <h3>OTLP/HTTP JSON Smoke Test</h3>
+            <h3 id="guide-otlp-smoke-heading">OTLP/HTTP JSON Smoke Test</h3>
             <CopyBlock
               variant="block"
               label="curl OTLP/HTTP JSON smoke test (POST /v1/traces)"
@@ -363,7 +364,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
 
         {/* 3. HOTKEYS CHEAT SHEET */}
         <section className="site-card" id="guide-hotkeys">
-          <h2>3. Fifteen-Second Hotkeys Cheat Sheet</h2>
+          <h2 id="guide-hotkeys-heading">3. Fifteen-Second Hotkeys Cheat Sheet</h2>
           <p className="site-muted-prose">
             Strictly read-only; ignored whenever focus is inside an input or textarea.
           </p>
@@ -460,7 +461,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
 
         {/* 4. BROADCAST / OBS OVERLAY RECIPES */}
         <section className="site-card" id="guide-obs">
-          <h2>4. 16:9 Broadcast &amp; OBS Overlay URLs</h2>
+          <h2 id="guide-obs-heading">4. 16:9 Broadcast &amp; OBS Overlay URLs</h2>
           <p className="site-muted-prose">
             Append <code className="guide-inline-code">?obs=1</code> to strip all chrome into a pure
             16:9 obsidian canvas.
@@ -496,17 +497,17 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
 
         {/* 5. SELF-HOSTING OPTIONS */}
         <section className="site-card" id="guide-hosting">
-          <h2>5. Self-Hosting Modes</h2>
+          <h2 id="guide-hosting-heading">5. Self-Hosting Modes</h2>
           <div className="site-hosting-grid">
             <div>
-              <h3>Local Workstation</h3>
+              <h3 id="guide-hosting-local">Local Workstation</h3>
               <p>
                 Bind strictly to <code>127.0.0.1:8896</code> via <code>python3 holotopo.py</code>.
                 Zero network exposure, instant local Git scans.
               </p>
             </div>
             <div>
-              <h3>Read-Only LAN View</h3>
+              <h3 id="guide-hosting-lan">Read-Only LAN View</h3>
               <p>
                 Front with an authenticated TLS reverse proxy (Caddy/Nginx) and keep{' '}
                 <code>3 AM</code> enabled (or allow only <code>GET</code> +{' '}
@@ -514,7 +515,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
               </p>
             </div>
             <div>
-              <h3>GitHub Pages Static</h3>
+              <h3 id="guide-hosting-pages">GitHub Pages Static</h3>
               <p>
                 Ship <code>frontend/dist/</code> via <code>.github/workflows/pages.yml</code>. The{' '}
                 <code>holotopo-runtime=static</code> meta tag loads the 14-day replay with zero{' '}
@@ -526,7 +527,7 @@ export function GuidePage({ runtimeMode, onNavigate }: GuidePageProps) {
 
         {/* 6. SAFETY & ROLLBACK */}
         <section className="site-card" id="guide-rollback">
-          <h2>6. 3 AM Lock, Isolated Quarantine &amp; &lt; 10 s Rollback</h2>
+          <h2 id="guide-rollback-heading">6. 3 AM Lock, Isolated Quarantine &amp; &lt; 10 s Rollback</h2>
           <p className="site-muted-prose">
             External workspaces mount read-only (<code className="guide-inline-code">GIT_OPTIONAL_LOCKS=0</code>,{' '}
             <code className="guide-inline-code">HTTP 403</code> on direct writes) and local config

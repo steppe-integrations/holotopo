@@ -1,0 +1,822 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>HoloTopo — Offline Cutover &amp; Onboarding Guide</title>
+  <link
+    rel="icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230f172a'/%3E%3Cpath d='M4 23 L12 10 L17 17 L21 12 L28 23 Z' fill='none' stroke='%232dd4bf' stroke-width='2.4' stroke-linejoin='round'/%3E%3Ccircle cx='12' cy='10' r='2.3' fill='%232dd4bf'/%3E%3C/svg%3E"
+  />
+  <style>
+    :root,
+    [data-theme="light"] {
+      --bg: #f7f9fc;
+      --surface: #ffffff;
+      --surface-alt: #f1f5f9;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #dbe3ee;
+      --border-strong: #c0cddf;
+      --accent: #0f766e;
+      --accent-hover: #0d625c;
+      --accent-soft: #e6f5f3;
+      --accent-ink: #0b5d57;
+      --accent-on: #ffffff;
+      --code-bg: #f1f5f9;
+      --code-ink: #172033;
+      --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 12px rgba(15, 23, 42, 0.03);
+    }
+
+    [data-theme="dark"] {
+      --bg: #0e131b;
+      --surface: #151c27;
+      --surface-alt: #1b2432;
+      --ink: #e8eef7;
+      --muted: #9aa8bc;
+      --border: #273345;
+      --border-strong: #394a63;
+      --accent: #2dd4bf;
+      --accent-hover: #5eead4;
+      --accent-soft: rgba(45, 212, 191, 0.14);
+      --accent-ink: #5eead4;
+      --accent-on: #091716;
+      --code-bg: #0f151f;
+      --code-ink: #dce6f4;
+      --shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    code, pre, kbd {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    code {
+      font-size: 0.88em;
+      background: var(--code-bg);
+      color: var(--code-ink);
+      padding: 2px 5px;
+      border-radius: 5px;
+    }
+
+    pre code { background: transparent; padding: 0; }
+
+    kbd {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 12px;
+      font-weight: 700;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface-alt);
+      color: var(--ink);
+    }
+
+    a { color: var(--accent-ink); }
+
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar-inner {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13.5px;
+    }
+
+    .nav-links a {
+      color: var(--muted);
+      text-decoration: none;
+      font-weight: 600;
+    }
+
+    .nav-links a:hover { color: var(--accent-ink); }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--ink);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn:hover { border-color: var(--accent); color: var(--accent-ink); }
+
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-on);
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+      color: var(--accent-on);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      border-color: var(--border);
+      color: var(--muted);
+    }
+
+    .page {
+      max-width: 920px;
+      margin: 0 auto;
+      padding: 28px 20px 64px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 24px 26px;
+      box-shadow: var(--shadow);
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 11.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--accent-ink);
+      background: var(--accent-soft);
+      padding: 3px 9px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+
+    h1 { margin: 0 0 10px 0; font-size: 28px; line-height: 1.2; letter-spacing: -0.02em; }
+    h2 { margin: 0 0 8px 0; font-size: 20px; line-height: 1.3; letter-spacing: -0.015em; }
+    h3 { margin: 0 0 6px 0; font-size: 15.5px; line-height: 1.35; }
+
+    .lead, .section-sub {
+      margin: 0 0 16px 0;
+      color: var(--muted);
+      max-width: 68ch;
+      font-size: 15px;
+    }
+
+    .safety-strip {
+      padding: 11px 14px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(15, 118, 110, 0.25);
+      color: var(--accent-ink);
+      font-size: 13.5px;
+      font-weight: 600;
+    }
+
+    .head-row {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .checklist-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--accent-ink);
+    }
+
+    .progress-track {
+      height: 7px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      overflow: hidden;
+      margin: 10px 0 16px 0;
+    }
+
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 180ms ease;
+    }
+
+    .checklist {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .check-item {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--bg);
+      padding: 12px 14px;
+    }
+
+    .check-item.is-done { opacity: 0.78; }
+    .check-item.is-done strong { text-decoration: line-through; }
+
+    .check-item label {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      cursor: pointer;
+    }
+
+    .check-item input[type="checkbox"] {
+      width: 18px;
+      height: 18px;
+      margin-top: 2px;
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .check-item strong { display: block; font-size: 14.5px; }
+    .check-item small { display: block; font-size: 13px; color: var(--muted); margin-top: 2px; }
+
+    .cmd-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .cmd-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+    }
+
+    .cmd-box code {
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      white-space: nowrap;
+      background: transparent;
+      padding: 0;
+      font-size: 13px;
+    }
+
+    .prompt-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 7px;
+      margin-bottom: 14px;
+    }
+
+    .tab-btn {
+      padding: 6px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--surface);
+      color: var(--muted);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .tab-btn.is-active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .prompt-panel { display: none; }
+    .prompt-panel.is-active { display: block; }
+
+    .prompt-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+
+    pre.code-block {
+      margin: 0;
+      padding: 14px 16px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--code-bg);
+      color: var(--code-ink);
+      font-size: 12.5px;
+      line-height: 1.52;
+      white-space: pre-wrap;
+      word-break: break-word;
+      overflow-x: auto;
+    }
+
+    .copy-feedback {
+      min-height: 18px;
+      margin-top: 5px;
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--accent-ink);
+    }
+
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+
+    th {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+    }
+
+    .hosting-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 18px;
+    }
+
+    .hosting-grid p { margin: 0; font-size: 14px; color: var(--muted); }
+
+    .footer {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      padding-top: 8px;
+    }
+
+    @media (max-width: 780px) {
+      .hosting-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot" aria-hidden="true"></span>
+        <span>HoloTopo · Offline Cutover Guide</span>
+      </div>
+      <nav class="nav-links" aria-label="Guide sections">
+        <a href="#quickstart">Quickstart</a>
+        <a href="#checklist">Checklist</a>
+        <a href="#agents">Agent Prompts</a>
+        <a href="#hotkeys">Hotkeys</a>
+        <a href="#obs">OBS URLs</a>
+        <a href="#rollback">Rollback</a>
+      </nav>
+      <button type="button" class="btn" id="themeToggle">Dark Theme</button>
+    </div>
+  </header>
+
+  <main class="page">
+    <section class="card">
+      <span class="eyebrow">Standalone Offline Edition · Works over file://</span>
+      <h1>HoloTopo Cutover &amp; Onboarding Guide</h1>
+      <p class="lead">
+        Zero-pip Python 3.10+ backend, prebuilt WebGL2 3D cockpit, native OTLP/HTTP JSON Trace
+        Theatre, and 3-tier quarantine safety. This single HTML file has zero external
+        dependencies and saves your checklist locally in <code>localStorage</code>.
+      </p>
+      <div class="safety-strip">
+        Observe by default · Tier-A Read-Only external workspaces (HTTP 403) ·
+        GIT_OPTIONAL_LOCKS=0 · Backend 3 AM Lock (HTTP 423) · &lt; 30 s Rollback
+      </div>
+    </section>
+
+    <section class="card" id="quickstart">
+      <h2>1. Under-60-Second Self-Tap Quickstart</h2>
+      <p class="section-sub">
+        Prebuilt <code>frontend/dist/</code> is included in the repository — Node.js is only
+        needed if you customize the frontend source.
+      </p>
+      <div class="cmd-stack">
+        <div>
+          <div class="cmd-box">
+            <code id="qs-1">git clone https://github.com/steppe-integrations/holotopo.git &amp;&amp; cd holotopo</code>
+            <button type="button" class="btn btn-primary" data-copy-target="qs-1" data-copy-msg="Copied — paste into your terminal to clone HoloTopo.">Copy</button>
+          </div>
+          <div class="copy-feedback" aria-live="polite"></div>
+        </div>
+        <div>
+          <div class="cmd-box">
+            <code id="qs-2">python3 holotopo.py setup</code>
+            <button type="button" class="btn btn-primary" data-copy-target="qs-2" data-copy-msg="Copied — paste into your terminal to generate git-ignored holotopo.local.json.">Copy</button>
+          </div>
+          <div class="copy-feedback" aria-live="polite"></div>
+        </div>
+        <div>
+          <div class="cmd-box">
+            <code id="qs-3">python3 holotopo.py</code>
+            <button type="button" class="btn btn-primary" data-copy-target="qs-3" data-copy-msg="Copied — paste into your terminal, then open http://127.0.0.1:8896/.">Copy</button>
+          </div>
+          <div class="copy-feedback" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="checklist">
+      <div class="head-row">
+        <div>
+          <h2>2. Interactive Cutover Checklist</h2>
+          <p class="section-sub">
+            Progress is saved locally under <code>holotopo-guide-checklist-v1</code>.
+          </p>
+        </div>
+        <div class="checklist-meta">
+          <span id="checklistProgress">0 / 7 completed</span>
+          <button type="button" class="btn btn-ghost" id="resetChecklist">Reset</button>
+        </div>
+      </div>
+      <div class="progress-track"><div class="progress-bar" id="checklistBar"></div></div>
+      <ul class="checklist">
+        <li class="check-item"><label><input type="checkbox" data-check-id="clone" /><span><strong>Clone HoloTopo and confirm Python 3.10+ &amp; git</strong><small>Zero pip packages and zero Node.js required for local operation.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="setup" /><span><strong>Run <code>python3 holotopo.py setup</code> for git-ignored config</strong><small>Writes <code>holotopo.local.json</code> without editing tracked <code>holotopo.manifest.json</code>.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="launch" /><span><strong>Launch <code>python3 holotopo.py</code> and confirm HTTP 200 on <code>/api/health</code></strong><small>Open <code>http://127.0.0.1:8896/</code> and confirm WebGL2 terrain renders cleanly.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="drapes" /><span><strong>Verify hotkeys 1–4 (Drapes), 5 (Links), and 6 (Trace Theatre)</strong><small>Confirm Weariness, Build-Up, Factory Zones, Similarity, and Links switch cleanly.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="safety" /><span><strong>Confirm Observe posture, 3 AM Lock (HTTP 423), and Tier-B Quarantine</strong><small>External repos stay Tier-A Read-Only (HTTP 403) while 3 AM blocks all mutations.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="otel" /><span><strong>(Optional) Send one smoke-test OTLP/HTTP JSON trace to <code>POST /v1/traces</code></strong><small>Verify the flat OTEL readout increments and Key 6 replays the hop.</small></span></label></li>
+        <li class="check-item"><label><input type="checkbox" data-check-id="obs-or-feed" /><span><strong>(Optional) Wire <code>progressFeed.url</code> or <code>?obs=1</code> 16:9 overlay</strong><small>Connect a read-only crew JSON feed or copy an OBS Browser Source URL.</small></span></label></li>
+      </ul>
+    </section>
+
+    <section class="card" id="agents">
+      <h2>3. Multi-Agent Copy-Paste Onboarding Prompts</h2>
+      <p class="section-sub">
+        Select your coding agent, review the prompt, and copy it. Want only a subset of modules?
+        Run <code>python3 holotopo.py builder --interactive</code> or open the live À La Carte
+        Builder at <code>https://steppe-integrations.github.io/holotopo/#/builder</code>.
+      </p>
+
+      <div class="prompt-tabs" role="tablist">
+        <button type="button" class="tab-btn is-active" data-agent-tab="claude-code">Claude Code</button>
+        <button type="button" class="tab-btn" data-agent-tab="codex">Codex</button>
+        <button type="button" class="tab-btn" data-agent-tab="cursor">Cursor</button>
+        <button type="button" class="tab-btn" data-agent-tab="hermes">Hermes</button>
+        <button type="button" class="tab-btn" data-agent-tab="antigravity">Antigravity</button>
+      </div>
+
+      <div class="prompt-panel is-active" data-agent-panel="claude-code">
+        <div class="prompt-head">
+          <h3>Claude Code Prompt</h3>
+          <button type="button" class="btn btn-primary" data-copy-target="prompt-claude" data-copy-msg="Copied — paste into Claude Code inside your holotopo checkout.">Copy Prompt</button>
+        </div>
+        <pre class="code-block" id="prompt-claude"># HoloTopo Onboarding (Claude Code)
+Read COLD-START.md and docs/CONTRACTS.md first.
+1. Run `python3 holotopo.py setup --yes --workspace &lt;PATH_TO_MY_REPOS&gt; --out holotopo.local.json` (never edit tracked holotopo.manifest.json).
+2. Start `python3 holotopo.py --manifest ./holotopo.local.json` and confirm GET http://127.0.0.1:8896/api/health returns 200 OK.
+3. Run `python3 -m unittest discover -s backend/tests -p "test_*.py" -v` and `python3 -m unittest discover -s cli -p "test_*.py" -v`.
+4. Confirm external repos enforce Tier-A Read-Only (HTTP 403), 3 AM Lock returns HTTP 423, and `git status` stays clean.</pre>
+        <div class="copy-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="prompt-panel" data-agent-panel="codex">
+        <div class="prompt-head">
+          <h3>Codex Prompt</h3>
+          <button type="button" class="btn btn-primary" data-copy-target="prompt-codex" data-copy-msg="Copied — paste into OpenAI Codex CLI or desktop task prompt.">Copy Prompt</button>
+        </div>
+        <pre class="code-block" id="prompt-codex"># HoloTopo Onboarding (Codex)
+Inspect COLD-START.md and docs/CONTRACTS.md.
+1. Generate git-ignored `holotopo.local.json` via `python3 holotopo.py setup --yes --workspace &lt;PATH_TO_MY_REPOS&gt; --out holotopo.local.json`.
+2. Launch `python3 holotopo.py --manifest ./holotopo.local.json` and verify `/api/health` and `/api/state` return HTTP 200.
+3. Run backend and CLI unit tests and report exact unfiltered pass/total counts plus `git status`.</pre>
+        <div class="copy-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="prompt-panel" data-agent-panel="cursor">
+        <div class="prompt-head">
+          <h3>Cursor Prompt</h3>
+          <button type="button" class="btn btn-primary" data-copy-target="prompt-cursor" data-copy-msg="Copied — paste into Cursor Agent / Composer chat.">Copy Prompt</button>
+        </div>
+        <pre class="code-block" id="prompt-cursor"># HoloTopo Onboarding (Cursor)
+Open COLD-START.md and docs/EXTENDING.md.
+1. Create git-ignored `holotopo.local.json` pointed at `&lt;PATH_TO_MY_REPOS&gt;` (Tier-A Read-Only Observe mode).
+2. Run `python3 holotopo.py --manifest ./holotopo.local.json` in the integrated terminal and verify `http://127.0.0.1:8896/api/health`.
+3. Verify keys 1-4 (Drapes), 5 (Links), and 6 (Trace Theatre), and confirm `git status` shows zero tracked changes.</pre>
+        <div class="copy-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="prompt-panel" data-agent-panel="hermes">
+        <div class="prompt-head">
+          <h3>Hermes Prompt</h3>
+          <button type="button" class="btn btn-primary" data-copy-target="prompt-hermes" data-copy-msg="Copied — paste into your Hermes agent session.">Copy Prompt</button>
+        </div>
+        <pre class="code-block" id="prompt-hermes"># HoloTopo Onboarding (Hermes)
+Execute deterministically with zero tracked-file edits:
+1. `python3 holotopo.py setup --yes --workspace &lt;PATH_TO_MY_REPOS&gt; --out holotopo.local.json`
+2. `python3 holotopo.py builder --preset agent-observability --agent hermes --format all --out ./holotopo-pack`
+3. Start `python3 holotopo.py --manifest ./holotopo.local.json`, validate `/api/health`, `/api/state`, and `POST /v1/traces`, and report exact JSON check results.</pre>
+        <div class="copy-feedback" aria-live="polite"></div>
+      </div>
+
+      <div class="prompt-panel" data-agent-panel="antigravity">
+        <div class="prompt-head">
+          <h3>Antigravity Prompt</h3>
+          <button type="button" class="btn btn-primary" data-copy-target="prompt-antigravity" data-copy-msg="Copied — paste into an Antigravity agent conversation.">Copy Prompt</button>
+        </div>
+        <pre class="code-block" id="prompt-antigravity"># HoloTopo Onboarding (Antigravity)
+Read COLD-START.md and docs/CONTRACTS.md first.
+1. Generate git-ignored `holotopo.local.json` via `python3 holotopo.py setup --yes --workspace &lt;PATH_TO_MY_REPOS&gt; --out holotopo.local.json`.
+2. Start `python3 holotopo.py --manifest ./holotopo.local.json`, verify HTTP 200 on `/api/health` and live `&lt;meta name="holotopo-runtime" content="live" /&gt;` injection.
+3. Run `npm run test:backend &amp;&amp; npm run test:cli &amp;&amp; npm run audit` and report unfiltered pass/total counts separated by Form / Setup / Substance.</pre>
+        <div class="copy-feedback" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <section class="card" id="hotkeys">
+      <h2>4. Fifteen-Second Hotkeys Cheat Sheet</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Key / Control</th><th>Action in 3D Cockpit</th></tr></thead>
+          <tbody>
+            <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd></td><td>Switch 3D drapes: <strong>1 Weariness</strong> · <strong>2 Build-Up</strong> · <strong>3 Factory Zones</strong> · <strong>4 Similarity</strong></td></tr>
+            <tr><td><kbd>5</kbd></td><td>Toggle 3D curved structural similarity, lineage, and copy-fork arcs</td></tr>
+            <tr><td><kbd>6</kbd> / Click Arc</td><td>Click any ambient arc or <code>Live Trace [Recap]</code> for the Tier 1 Floating Trace Ribbon; Key <kbd>6</kbd> or <kbd>↗</kbd> opens full Tier 2 <strong>Trace Theatre</strong></td></tr>
+            <tr><td><strong>Click Peak</strong> · <kbd>↗</kbd> / <kbd>↙</kbd></td><td>Single-click opens the Tier 1 <strong>Floating Peak Glance Card</strong> (~85% map open); Family-C <kbd>↗</kbd> promotes to Tier 2 Microscope, <kbd>↙</kbd> steps back</td></tr>
+            <tr><td><strong>Time Scrub · Pulse</strong></td><td>Hover waveform bins or Days 01–14 for a live 3D cyan peak beacon; click-and-drag the time fader to morph terrain across days</td></tr>
+            <tr><td><kbd>Space</kbd> · <kbd>←</kbd> <kbd>→</kbd></td><td>Play/Pause Trace Ribbon or Trace Theatre and step hops (<code>0.5×–4×</code> speed)</td></tr>
+            <tr><td><kbd>F</kbd> or double-click</td><td>Focus Close-Up camera on the selected repository peak (opens Tier 2 Microscope)</td></tr>
+            <tr><td><kbd>0</kbd> / <kbd>Esc</kbd> · <strong>Menu ▾ / More ▾</strong></td><td>Reset camera (<kbd>0</kbd>) or step back (<kbd>Esc</kbd>); site views live in <strong>Menu ▾</strong> and filters/theme/briefing live in <strong>More ▾</strong></td></tr>
+            <tr><td><strong>3 AM Lock</strong></td><td>Dims glare and enforces <code>HTTP 423 Locked</code> on every mutating backend route</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="card" id="obs">
+      <h2>5. 16:9 Broadcast &amp; OBS Overlay URLs</h2>
+      <p class="section-sub">
+        Append <code>?obs=1</code> to strip cockpit chrome into a clean 16:9 browser source.
+      </p>
+      <div class="cmd-stack">
+        <div>
+          <div class="cmd-box">
+            <code id="obs-1">http://127.0.0.1:8896/?obs=1&amp;drape=1</code>
+            <button type="button" class="btn" data-copy-target="obs-1" data-copy-msg="Copied — paste into an OBS Browser Source (1920x1080 or 1280x720).">Copy URL</button>
+          </div>
+          <div class="copy-feedback" aria-live="polite"></div>
+        </div>
+        <div>
+          <div class="cmd-box">
+            <code id="obs-2">http://127.0.0.1:8896/?obs=1&amp;trace=1&amp;speed=2</code>
+            <button type="button" class="btn" data-copy-target="obs-2" data-copy-msg="Copied — opens chrome-stripped Trace Theatre at 2x speed.">Copy URL</button>
+          </div>
+          <div class="copy-feedback" aria-live="polite"></div>
+        </div>
+        <div>
+          <div class="cmd-box">
+            <code id="obs-3">https://steppe-integrations.github.io/holotopo/?obs=1&amp;links=1&amp;trace=1</code>
+            <button type="button" class="btn" data-copy-target="obs-3" data-copy-msg="Copied — opens the public 14-day replay directly in 16:9 overlay mode.">Copy URL</button>
+          </div>
+          <div class="copy-feedback" aria-live="polite"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="hosting">
+      <h2>6. Self-Hosting Modes</h2>
+      <div class="hosting-grid">
+        <div>
+          <h3>Local Workstation</h3>
+          <p>Run <code>python3 holotopo.py</code> bound to <code>127.0.0.1:8896</code>. Zero network exposure and instant local Git probes.</p>
+        </div>
+        <div>
+          <h3>Read-Only LAN View</h3>
+          <p>Place an authenticated TLS reverse proxy in front of HoloTopo with <code>3 AM Lock</code> enabled (or proxy only <code>GET</code> + <code>POST /v1/traces</code>).</p>
+        </div>
+        <div>
+          <h3>GitHub Pages Static</h3>
+          <p>Deploy <code>frontend/dist/</code> via <code>.github/workflows/pages.yml</code>. Static hosts detect <code>content="static"</code> and serve the 14-day replay with zero 404 probes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="card" id="rollback">
+      <div class="prompt-head">
+        <div>
+          <h2>7. Instant &lt; 30 s Rollback</h2>
+          <p class="section-sub">External repositories are never touched in default Observe / Tier-A mode.</p>
+        </div>
+        <button type="button" class="btn" data-copy-target="rollback-cmd" data-copy-msg="Copied — run any command below to clear local state cleanly.">Copy Rollback</button>
+      </div>
+      <pre class="code-block" id="rollback-cmd"># 1. Stop HoloTopo server (Ctrl+C)
+# 2. Remove local git-ignored config, SQLite state, and quarantine clones:
+rm -f holotopo.local.json
+rm -rf sandbox/state sandbox/quarantine
+# 3. Unset optional OpenTelemetry exporter env var:
+unset OTEL_EXPORTER_OTLP_TRACES_ENDPOINT</pre>
+      <div class="copy-feedback" aria-live="polite"></div>
+    </section>
+
+    <footer class="footer">
+      HoloTopo (Apache-2.0) ·
+      <a href="https://github.com/steppe-integrations/holotopo" target="_blank" rel="noreferrer">GitHub Repo</a> ·
+      <a href="https://steppe-integrations.github.io/holotopo/" target="_blank" rel="noreferrer">Live Demo &amp; Builder</a> ·
+      Published by <a href="https://steppeintegrations.com" target="_blank" rel="noreferrer">Steppe Integrations</a> /
+      <a href="https://steppeintegrations.com/about/" target="_blank" rel="noreferrer">Derek Ciula</a>
+    </footer>
+  </main>
+
+  <script>
+    (function () {
+      var THEME_KEY = 'holotopo-site-theme-v1';
+      var CHECK_KEY = 'holotopo-guide-checklist-v1';
+      var root = document.documentElement;
+      var themeBtn = document.getElementById('themeToggle');
+
+      function safeGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+      function safeSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+
+      function applyTheme(mode) {
+        var next = mode === 'dark' ? 'dark' : 'light';
+        root.setAttribute('data-theme', next);
+        if (themeBtn) themeBtn.textContent = next === 'dark' ? 'Light Theme' : 'Dark Theme';
+        safeSet(THEME_KEY, next);
+      }
+
+      applyTheme(safeGet(THEME_KEY) || 'light');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', function () {
+          applyTheme(root.getAttribute('data-theme') === 'dark' ? 'light' : 'dark');
+        });
+      }
+
+      var boxes = Array.prototype.slice.call(document.querySelectorAll('input[data-check-id]'));
+      var progressEl = document.getElementById('checklistProgress');
+      var barEl = document.getElementById('checklistBar');
+      var resetBtn = document.getElementById('resetChecklist');
+
+      function loadChecks() {
+        var raw = safeGet(CHECK_KEY);
+        if (!raw) return {};
+        try { var parsed = JSON.parse(raw); return parsed && typeof parsed === 'object' ? parsed : {}; } catch (e) { return {}; }
+      }
+
+      function syncChecklist() {
+        var done = 0;
+        for (var i = 0; i < boxes.length; i++) {
+          var row = boxes[i].closest('.check-item');
+          if (boxes[i].checked) { done++; if (row) row.classList.add('is-done'); }
+          else { if (row) row.classList.remove('is-done'); }
+        }
+        if (progressEl) progressEl.textContent = done + ' / ' + boxes.length + ' completed';
+        if (barEl) barEl.style.width = (boxes.length ? Math.round((done / boxes.length) * 100) : 0) + '%';
+      }
+
+      var saved = loadChecks();
+      for (var i = 0; i < boxes.length; i++) {
+        var id = boxes[i].getAttribute('data-check-id');
+        boxes[i].checked = Boolean(saved[id]);
+        boxes[i].addEventListener('change', function () {
+          var cur = loadChecks();
+          cur[this.getAttribute('data-check-id')] = this.checked;
+          safeSet(CHECK_KEY, JSON.stringify(cur));
+          syncChecklist();
+        });
+      }
+      syncChecklist();
+
+      if (resetBtn) {
+        resetBtn.addEventListener('click', function () {
+          for (var j = 0; j < boxes.length; j++) boxes[j].checked = false;
+          safeSet(CHECK_KEY, '{}');
+          syncChecklist();
+        });
+      }
+
+      var tabs = Array.prototype.slice.call(document.querySelectorAll('[data-agent-tab]'));
+      var panels = Array.prototype.slice.call(document.querySelectorAll('[data-agent-panel]'));
+      for (var t = 0; t < tabs.length; t++) {
+        tabs[t].addEventListener('click', function () {
+          var target = this.getAttribute('data-agent-tab');
+          for (var a = 0; a < tabs.length; a++) {
+            tabs[a].classList.toggle('is-active', tabs[a].getAttribute('data-agent-tab') === target);
+          }
+          for (var p = 0; p < panels.length; p++) {
+            panels[p].classList.toggle('is-active', panels[p].getAttribute('data-agent-panel') === target);
+          }
+        });
+      }
+
+      function copyText(text, done) {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(text).then(function () { done(true); }).catch(function () { fallbackCopy(text, done); });
+        } else {
+          fallbackCopy(text, done);
+        }
+      }
+
+      function fallbackCopy(text, done) {
+        try {
+          var ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          done(true);
+        } catch (e) { done(false); }
+      }
+
+      var copyButtons = Array.prototype.slice.call(document.querySelectorAll('[data-copy-target]'));
+      for (var c = 0; c < copyButtons.length; c++) {
+        copyButtons[c].addEventListener('click', function () {
+          var btn = this;
+          var targetEl = document.getElementById(btn.getAttribute('data-copy-target'));
+          if (!targetEl) return;
+          var msg = btn.getAttribute('data-copy-msg') || 'Copied to clipboard.';
+          var container = btn.closest('.prompt-panel, .card');
+          var fb = null;
+          if (btn.parentElement && btn.parentElement.nextElementSibling && btn.parentElement.nextElementSibling.classList.contains('copy-feedback')) {
+            fb = btn.parentElement.nextElementSibling;
+          } else if (container) {
+            fb = container.querySelector('.copy-feedback');
+          }
+          var orig = btn.getAttribute('data-orig') || btn.textContent;
+          btn.setAttribute('data-orig', orig);
+          copyText(targetEl.textContent || '', function (ok) {
+            btn.textContent = ok ? 'Copied' : 'Select & Copy';
+            if (fb) fb.textContent = ok ? msg : 'Clipboard blocked — select the block above and press Ctrl+C.';
+            window.setTimeout(function () { btn.textContent = orig; }, 2200);
+          });
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

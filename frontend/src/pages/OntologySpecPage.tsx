@@ -1,11 +1,42 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppView } from '../types';
 
 export interface OntologySpecPageProps {
   onNavigate: (view: AppView, query?: string) => void;
 }
 
-type OntologyTab = 'glossary' | 'stepper' | 'practice' | 'templates';
+const ONTOLOGY_TABS = ['glossary', 'stepper', 'practice', 'templates'] as const;
+type OntologyTab = (typeof ONTOLOGY_TABS)[number];
+
+function readOntologyTabFromLocation(): OntologyTab {
+  const hash = window.location.hash || '';
+  const hashQuery = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  const hashTab = new URLSearchParams(hashQuery).get('tab');
+  if (hashTab && (ONTOLOGY_TABS as readonly string[]).includes(hashTab)) {
+    return hashTab as OntologyTab;
+  }
+  const searchTab = new URLSearchParams(window.location.search).get('tab');
+  if (searchTab && (ONTOLOGY_TABS as readonly string[]).includes(searchTab)) {
+    return searchTab as OntologyTab;
+  }
+  return 'glossary';
+}
+
+function syncOntologyTabToUrl(nextTab: OntologyTab): void {
+  const hash = window.location.hash || '#/ontology';
+  const [rawPath, rawQuery = ''] = hash.split('?');
+  const basePath = rawPath && rawPath.startsWith('#/') ? rawPath : '#/ontology';
+  const params = new URLSearchParams(rawQuery);
+  params.set('tab', nextTab);
+  const nextHash = `${basePath}?${params.toString()}`;
+  if (window.location.hash !== nextHash) {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}${nextHash}`
+    );
+  }
+}
 
 interface UnfoldStep {
   step: number;
@@ -126,13 +157,51 @@ function highlightJsonLines(
 }
 
 export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
-  const [tab, setTab] = useState<OntologyTab>('glossary');
+  const [tab, setTab] = useState<OntologyTab>(() => readOntologyTabFromLocation());
   const [stepIdx, setStepIdx] = useState<number>(1);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [printingAll, setPrintingAll] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('print')?.matches)
+  );
 
   const currentStep = UNFOLD_STEPS[stepIdx];
   const collapsedLines = highlightJsonLines(currentStep.collapsedJson, currentStep.highlightedKeys);
   const unfoldedLines = highlightJsonLines(currentStep.unfoldedJson, currentStep.highlightedKeys);
+
+  useEffect(() => {
+    const syncFromHash = () => setTab(readOntologyTabFromLocation());
+    const handleBeforePrint = () => setPrintingAll(true);
+    const handleAfterPrint = () => setPrintingAll(false);
+    const printMql = window.matchMedia?.('print');
+    const handlePrintMedia = (e: MediaQueryListEvent) => setPrintingAll(e.matches);
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+    printMql?.addEventListener?.('change', handlePrintMedia);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+      printMql?.removeEventListener?.('change', handlePrintMedia);
+    };
+  }, []);
+
+  const selectTab = (nextTab: OntologyTab) => {
+    setTab(nextTab);
+    syncOntologyTabToUrl(nextTab);
+  };
+
+  const handlePrintAll = () => {
+    setPrintingAll(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+        window.setTimeout(() => setPrintingAll(false), 1200);
+      });
+    });
+  };
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -152,7 +221,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
   };
 
   return (
-    <main className="tb-page" data-testid="ontology-spec-page">
+    <main className={`tb-page${printingAll ? ' tb-print-all' : ''}`} data-testid="ontology-spec-page">
       <div className="tb-shell">
         <header className="tb-header">
           <div className="tb-header-left">
@@ -172,7 +241,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
             </div>
 
             <div className="tb-title-row">
-              <h1>Applied Systems Ontology — Show &amp; Tell</h1>
+              <h1 id="ontology-title">Applied Systems Ontology — Show &amp; Tell</h1>
               <span className="tb-tag">W3C PROV-O · DDD · OTEL SEMCONV</span>
               <span className="tb-tag tb-tag-dashed">B&amp;W · ZERO CHROMA</span>
             </div>
@@ -196,7 +265,12 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
             >
               Open 3D Factory Zones Drape →
             </button>
-            <button type="button" className="tb-btn" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="tb-btn"
+              data-testid="ontology-print-btn"
+              onClick={handlePrintAll}
+            >
               Print / PDF
             </button>
           </div>
@@ -220,7 +294,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
               aria-selected={tab === 'glossary'}
               data-testid="ontology-tab-glossary"
               className={`tb-tab${tab === 'glossary' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('glossary')}
+              onClick={() => selectTab('glossary')}
             >
               1. Glossary &amp; Standards
             </button>
@@ -230,7 +304,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
               aria-selected={tab === 'stepper'}
               data-testid="ontology-tab-stepper"
               className={`tb-tab${tab === 'stepper' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('stepper')}
+              onClick={() => selectTab('stepper')}
             >
               2. Collapse → Unfold Stepper
             </button>
@@ -240,7 +314,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
               aria-selected={tab === 'practice'}
               data-testid="ontology-tab-practice"
               className={`tb-tab${tab === 'practice' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('practice')}
+              onClick={() => selectTab('practice')}
             >
               3. Practice → Ontology &amp; State Machines
             </button>
@@ -250,18 +324,21 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
               aria-selected={tab === 'templates'}
               data-testid="ontology-tab-templates"
               className={`tb-tab${tab === 'templates' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('templates')}
+              onClick={() => selectTab('templates')}
             >
               4. Custom Rules &amp; Markers
             </button>
           </div>
 
-          <div className="tb-tabpanel" role="tabpanel">
-            {tab === 'glossary' ? (
+          {tab === 'glossary' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="glossary">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">1. Glossary &amp; Standards</div>
+              ) : null}
               <section className="tb-section">
                 <div className="tb-section-head">
                   <div>
-                    <h2 className="tb-section-title">
+                    <h2 id="ontology-glossary" className="tb-section-title">
                       1-Page Reference Glossary — Plain English First, Standards Inline
                     </h2>
                     <span className="tb-section-sub">
@@ -336,13 +413,18 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                   </table>
                 </div>
               </section>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'stepper' ? (
+          {tab === 'stepper' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="stepper">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">2. Collapse → Unfold Stepper</div>
+              ) : null}
               <section className="tb-section">
                 <div className="tb-section-head">
                   <div>
-                    <h2 className="tb-section-title">
+                    <h2 id="ontology-stepper" className="tb-section-title">
                       Collapse → Unfold Progression (Step {currentStep.step} of {UNFOLD_STEPS.length - 1})
                     </h2>
                     <span className="tb-section-sub">
@@ -388,7 +470,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
 
                 <div className="tb-step-summary" data-testid="ontology-step-summary">
                   <div className="tb-step-headline">
-                    <h3>
+                    <h3 id="ontology-stepper-current">
                       Step {currentStep.step}: {currentStep.title}
                     </h3>
                     <span className="tb-tag tb-tag-solid">{currentStep.disjointRule}</span>
@@ -451,13 +533,20 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                   </div>
                 </div>
               </section>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'practice' ? (
+          {tab === 'practice' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="practice">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">3. Practice → Ontology &amp; State Machines</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">1. Practice → Ontology Lookup Table (Acme Software Factory)</h2>
+                    <h2 id="ontology-practice-lookup" className="tb-section-title">
+                      1. Practice → Ontology Lookup Table (Acme Software Factory)
+                    </h2>
                     <span className="tb-section-sub">
                       Every habit resolves to file:line evidence in the Activity River &amp; Microscope Rail
                     </span>
@@ -507,7 +596,7 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                           <td className="tb-mono">capability_boundary</td>
                           <td><strong>Orthogonal Identity</strong></td>
                           <td className="tb-mono">acme-orchestrator, acme-public-sdk</td>
-                          <td>Path-traversal escapes (`HTTP 403`) and blurred actor/disk boundaries</td>
+                          <td>Path-traversal escapes (<code>HTTP 403</code>) and blurred actor/disk boundaries</td>
                         </tr>
                         <tr>
                           <td>Appending verdicts citing <code>supersedes_id</code></td>
@@ -530,7 +619,9 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
 
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">2. Five Independent State Machines</h2>
+                    <h2 id="ontology-state-machines" className="tb-section-title">
+                      2. Five Independent State Machines
+                    </h2>
                     <span className="tb-section-sub">
                       Never collapse orthogonal lifecycles into one green badge
                     </span>
@@ -548,59 +639,74 @@ export function OntologySpecPage({ onNavigate }: OntologySpecPageProps) {
                         <tr><td><strong>Repo Lifecycle Tier</strong></td><td className="tb-mono">T0 | T1 | T2 | T3 | Superseded</td><td>A temporary fault never silently demotes a T2 core service.</td></tr>
                         <tr><td><strong>Fault / Lease State</strong></td><td className="tb-mono">clean → active → resolved (worker_stopped=true)</td><td>Lease takeover requires proving worker termination, not editing repo metadata.</td></tr>
                         <tr><td><strong>Operator Posture</strong></td><td className="tb-mono">observe ↔ 3am (HTTP 423)</td><td>Late-night fatigue locks protect writes without mutating telemetry.</td></tr>
-                        <tr><td><strong>Pre-Write Intent</strong></td><td className="tb-mono">pending → accepted | refused | uncertain</td><td>Blocked (`423`/`403`) mutations still leave durable audit records.</td></tr>
+                        <tr><td><strong>Pre-Write Intent</strong></td><td className="tb-mono">pending → accepted | refused | uncertain</td><td>Blocked (<code>423</code>/<code>403</code>) mutations still leave durable audit records.</td></tr>
                         <tr><td><strong>Quarantine Clone</strong></td><td className="tb-mono">tier-a source → cloned → patched → discarded</td><td>Isolated sandbox experiments never alter the real repository tree.</td></tr>
                       </tbody>
                     </table>
                   </div>
                 </section>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'templates' ? (
-              <div className="tb-two-col" style={{ padding: 0 }}>
-                <div className="tb-copy-box">
-                  <div className="tb-copy-head">
-                    <span className="tb-mono">CUSTOM PRACTICE RULE (holotopo.local.json)</span>
-                    <button
-                      type="button"
-                      className="tb-btn tb-no-print"
-                      data-testid="ontology-copy-rule"
-                      onClick={() => copyText('rule', CUSTOM_RULE_SNIPPET)}
-                    >
-                      {copiedKey === 'rule' ? 'Copied' : 'Copy JSON'}
-                    </button>
-                  </div>
-                  <pre className="tb-copy-pre">{CUSTOM_RULE_SNIPPET}</pre>
-                  {copiedKey === 'rule' ? (
-                    <div className="tb-copy-feedback">
-                      Copied — append to practiceOntologyRules[] in your git-ignored holotopo.local.json.
-                    </div>
-                  ) : null}
+          {tab === 'templates' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="templates">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">4. Custom Rules &amp; Markers</div>
+              ) : null}
+              <section className="tb-section">
+                <div className="tb-section-head">
+                  <h2 id="ontology-custom-templates" className="tb-section-title">
+                    Custom Practice Rules &amp; Certified Repository Markers
+                  </h2>
+                  <span className="tb-section-sub">
+                    Drop into git-ignored holotopo.local.json or .holotopo/certified.json
+                  </span>
                 </div>
+                <div className="tb-two-col">
+                  <div className="tb-copy-box">
+                    <div className="tb-copy-head">
+                      <span className="tb-mono">CUSTOM PRACTICE RULE (holotopo.local.json)</span>
+                      <button
+                        type="button"
+                        className="tb-btn tb-no-print"
+                        data-testid="ontology-copy-rule"
+                        onClick={() => copyText('rule', CUSTOM_RULE_SNIPPET)}
+                      >
+                        {copiedKey === 'rule' ? 'Copied' : 'Copy JSON'}
+                      </button>
+                    </div>
+                    <pre className="tb-copy-pre">{CUSTOM_RULE_SNIPPET}</pre>
+                    {copiedKey === 'rule' ? (
+                      <div className="tb-copy-feedback">
+                        Copied — append to practiceOntologyRules[] in your git-ignored holotopo.local.json.
+                      </div>
+                    ) : null}
+                  </div>
 
-                <div className="tb-copy-box">
-                  <div className="tb-copy-head">
-                    <span className="tb-mono">OPTIONAL MARKER (.holotopo/certified.json)</span>
-                    <button
-                      type="button"
-                      className="tb-btn tb-no-print"
-                      data-testid="ontology-copy-marker"
-                      onClick={() => copyText('marker', CERTIFIED_MARKER_SNIPPET)}
-                    >
-                      {copiedKey === 'marker' ? 'Copied' : 'Copy JSON'}
-                    </button>
-                  </div>
-                  <pre className="tb-copy-pre">{CERTIFIED_MARKER_SNIPPET}</pre>
-                  {copiedKey === 'marker' ? (
-                    <div className="tb-copy-feedback">
-                      Copied — place inside a repo to anchor it on the West Production &amp; Product ridge in Drape 3 (Factory Zones).
+                  <div className="tb-copy-box">
+                    <div className="tb-copy-head">
+                      <span className="tb-mono">OPTIONAL MARKER (.holotopo/certified.json)</span>
+                      <button
+                        type="button"
+                        className="tb-btn tb-no-print"
+                        data-testid="ontology-copy-marker"
+                        onClick={() => copyText('marker', CERTIFIED_MARKER_SNIPPET)}
+                      >
+                        {copiedKey === 'marker' ? 'Copied' : 'Copy JSON'}
+                      </button>
                     </div>
-                  ) : null}
+                    <pre className="tb-copy-pre">{CERTIFIED_MARKER_SNIPPET}</pre>
+                    {copiedKey === 'marker' ? (
+                      <div className="tb-copy-feedback">
+                        Copied — place inside a repo to anchor it on the West Production &amp; Product ridge in Drape 3 (Factory Zones).
+                      </div>
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            ) : null}
-          </div>
+              </section>
+            </div>
+          ) : null}
         </div>
       </div>
     </main>

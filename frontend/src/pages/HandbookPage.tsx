@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AppView } from '../types';
 import { trackClarityEvent } from '../utils/analytics';
 
@@ -7,8 +7,39 @@ export interface HandbookPageProps {
   onNavigate: (view: AppView, query?: string) => void;
 }
 
-type HandbookTab = 'grill' | 'architecture' | 'hotkeys' | 'safety';
+const HANDBOOK_TABS = ['architecture', 'grill', 'hotkeys', 'safety'] as const;
+type HandbookTab = (typeof HANDBOOK_TABS)[number];
 type GrillMode = 'recon' | 'coach';
+
+function readHandbookTabFromLocation(): HandbookTab {
+  const hash = window.location.hash || '';
+  const hashQuery = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  const hashTab = new URLSearchParams(hashQuery).get('tab');
+  if (hashTab && (HANDBOOK_TABS as readonly string[]).includes(hashTab)) {
+    return hashTab as HandbookTab;
+  }
+  const searchTab = new URLSearchParams(window.location.search).get('tab');
+  if (searchTab && (HANDBOOK_TABS as readonly string[]).includes(searchTab)) {
+    return searchTab as HandbookTab;
+  }
+  return 'architecture';
+}
+
+function syncHandbookTabToUrl(nextTab: HandbookTab): void {
+  const hash = window.location.hash || '#/handbook';
+  const [rawPath, rawQuery = ''] = hash.split('?');
+  const basePath = rawPath && rawPath.startsWith('#/') ? rawPath : '#/handbook';
+  const params = new URLSearchParams(rawQuery);
+  params.set('tab', nextTab);
+  const nextHash = `${basePath}?${params.toString()}`;
+  if (window.location.hash !== nextHash) {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}${nextHash}`
+    );
+  }
+}
 
 const LLMS_TXT_URL = 'https://steppe-integrations.github.io/holotopo/llms.txt';
 const AGENT_GRILL_URL = 'https://steppe-integrations.github.io/holotopo/agent-grill.md';
@@ -24,7 +55,7 @@ Then output: (1) the exact \`python3 holotopo.py builder ...\` CLI command, (2) 
 
 const COLD_START_CMD = `git clone https://github.com/steppe-integrations/holotopo.git && cd holotopo
 python3 holotopo.py setup                      # writes git-ignored holotopo.local.json
-python3 holotopo.py --manifest holotopo.local.json`;
+python3 holotopo.py                            # auto-loads holotopo.local.json`;
 
 const ROLLBACK_CMD = `# 1. Disable optional OTLP export immediately (< 5 s)
 unset OTEL_EXPORTER_OTLP_ENDPOINT
@@ -114,9 +145,47 @@ function MonochromeCopyBox({
 }
 
 export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
-  const [tab, setTab] = useState<HandbookTab>('grill');
+  const [tab, setTab] = useState<HandbookTab>(() => readHandbookTabFromLocation());
   const [grillMode, setGrillMode] = useState<GrillMode>('recon');
   const [copiedUrl, setCopiedUrl] = useState<string | null>(null);
+  const [printingAll, setPrintingAll] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('print')?.matches)
+  );
+
+  useEffect(() => {
+    const syncFromHash = () => setTab(readHandbookTabFromLocation());
+    const handleBeforePrint = () => setPrintingAll(true);
+    const handleAfterPrint = () => setPrintingAll(false);
+    const printMql = window.matchMedia?.('print');
+    const handlePrintMedia = (e: MediaQueryListEvent) => setPrintingAll(e.matches);
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+    printMql?.addEventListener?.('change', handlePrintMedia);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+      printMql?.removeEventListener?.('change', handlePrintMedia);
+    };
+  }, []);
+
+  const selectTab = (nextTab: HandbookTab) => {
+    setTab(nextTab);
+    syncHandbookTabToUrl(nextTab);
+  };
+
+  const handlePrintAll = () => {
+    setPrintingAll(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+        window.setTimeout(() => setPrintingAll(false), 1200);
+      });
+    });
+  };
 
   const copyQuickUrl = async (url: string, label: string) => {
     try {
@@ -129,7 +198,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
   };
 
   return (
-    <main className="tb-page" data-testid="handbook-page">
+    <main className={`tb-page${printingAll ? ' tb-print-all' : ''}`} data-testid="handbook-page">
       <div className="tb-shell">
         <header className="tb-header">
           <div className="tb-header-left">
@@ -161,7 +230,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
             </div>
 
             <div className="tb-title-row">
-              <h1>HoloTopo Technical Textbook &amp; Agent Self-Grill</h1>
+              <h1 id="handbook-title">HoloTopo Technical Textbook &amp; Agent Self-Grill</h1>
               <span className="tb-tag">ZERO-PIP PYTHON 3 + WEBGL2</span>
               <span className="tb-tag tb-tag-dashed">B&amp;W · ZERO CHROMA</span>
             </div>
@@ -192,7 +261,12 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
             >
               {runtimeMode === 'live' ? 'Open 3D Cockpit →' : 'Open 3D Demo →'}
             </button>
-            <button type="button" className="tb-btn" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="tb-btn"
+              data-testid="handbook-print-btn"
+              onClick={handlePrintAll}
+            >
               Print / PDF
             </button>
           </div>
@@ -213,22 +287,22 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
             <button
               type="button"
               role="tab"
-              aria-selected={tab === 'grill'}
-              data-testid="handbook-tab-grill"
-              className={`tb-tab${tab === 'grill' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('grill')}
+              aria-selected={tab === 'architecture'}
+              data-testid="handbook-tab-architecture"
+              className={`tb-tab${tab === 'architecture' ? ' tb-tab-active' : ''}`}
+              onClick={() => selectTab('architecture')}
             >
-              1. Agent Self-Grill (Mode A &amp; B)
+              1. Cold Start &amp; Architecture
             </button>
             <button
               type="button"
               role="tab"
-              aria-selected={tab === 'architecture'}
-              data-testid="handbook-tab-architecture"
-              className={`tb-tab${tab === 'architecture' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('architecture')}
+              aria-selected={tab === 'grill'}
+              data-testid="handbook-tab-grill"
+              className={`tb-tab${tab === 'grill' ? ' tb-tab-active' : ''}`}
+              onClick={() => selectTab('grill')}
             >
-              2. Cold Start &amp; Architecture
+              2. Agent Self-Grill (Mode A &amp; B)
             </button>
             <button
               type="button"
@@ -236,9 +310,9 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
               aria-selected={tab === 'hotkeys'}
               data-testid="handbook-tab-hotkeys"
               className={`tb-tab${tab === 'hotkeys' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('hotkeys')}
+              onClick={() => selectTab('hotkeys')}
             >
-              3. Hotkeys &amp; ?obs=1 Broadcast
+              3. Hotkeys &amp; Visual Grammar
             </button>
             <button
               type="button"
@@ -246,162 +320,23 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
               aria-selected={tab === 'safety'}
               data-testid="handbook-tab-safety"
               className={`tb-tab${tab === 'safety' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('safety')}
+              onClick={() => selectTab('safety')}
             >
-              4. Safety &amp; &lt; 30 s Rollback
+              4. Safety Tiers &amp; Rollback
             </button>
           </div>
 
-          <div className="tb-tabpanel" role="tabpanel">
-            {tab === 'grill' ? (
+          {tab === 'architecture' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="architecture">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">1. Cold Start &amp; Architecture</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <div>
-                      <h2 className="tb-section-title">
-                        1. Point Any AI Agent at One URL (Zero JS Needed)
-                      </h2>
-                      <span className="tb-section-sub">
-                        External agents can fetch plain-text endpoints directly via curl or WebFetch
-                      </span>
-                    </div>
-                    <div className="tb-segmented tb-no-print" role="group" aria-label="Agent grill mode">
-                      <button
-                        type="button"
-                        data-testid="grill-mode-recon"
-                        className={`tb-seg-btn${grillMode === 'recon' ? ' tb-seg-btn-active' : ''}`}
-                        onClick={() => setGrillMode('recon')}
-                      >
-                        Mode A · Recon + Auto-Tap (Coding Agent)
-                      </button>
-                      <button
-                        type="button"
-                        data-testid="grill-mode-coach"
-                        className={`tb-seg-btn${grillMode === 'coach' ? ' tb-seg-btn-active' : ''}`}
-                        onClick={() => setGrillMode('coach')}
-                      >
-                        Mode B · Prompt Coach (Chat Model)
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="tb-section-body tb-stack">
-                    <div className="tb-two-col" style={{ padding: 0 }}>
-                      <div className="tb-url-row">
-                        <div>
-                          <div className="tb-fact-label tb-mono">AGENT ENTRY INDEX</div>
-                          <a
-                            href="./llms.txt"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="tb-link-anchor tb-mono"
-                          >
-                            {LLMS_TXT_URL}
-                          </a>
-                        </div>
-                        <button
-                          type="button"
-                          className="tb-btn tb-no-print"
-                          onClick={() => copyQuickUrl(LLMS_TXT_URL, 'llms.txt URL')}
-                        >
-                          {copiedUrl === 'llms.txt URL' ? 'Copied' : 'Copy URL'}
-                        </button>
-                      </div>
-
-                      <div className="tb-url-row">
-                        <div>
-                          <div className="tb-fact-label tb-mono">SELF-GRILL PROTOCOL</div>
-                          <a
-                            href="./agent-grill.md"
-                            target="_blank"
-                            rel="noreferrer"
-                            className="tb-link-anchor tb-mono"
-                          >
-                            {AGENT_GRILL_URL}
-                          </a>
-                        </div>
-                        <button
-                          type="button"
-                          className="tb-btn tb-no-print"
-                          onClick={() => copyQuickUrl(AGENT_GRILL_URL, 'agent-grill.md URL')}
-                        >
-                          {copiedUrl === 'agent-grill.md URL' ? 'Copied' : 'Copy URL'}
-                        </button>
-                      </div>
-                    </div>
-
-                    {grillMode === 'recon' ? (
-                      <MonochromeCopyBox
-                        label="MODE A · RECON + AUTO-TAP TRIGGER"
-                        badge="CLAUDE CODE / CODEX / CURSOR / HERMES / ANTIGRAVITY"
-                        text={MODE_A_GRILL_PROMPT}
-                        copyLabel="Copy Mode A Prompt"
-                        nextStep="Copied — paste into your coding agent inside your repos workspace. It inspects read-only first, then asks 3-5 focused questions."
-                        testId="handbook-copy-mode-a"
-                      />
-                    ) : (
-                      <MonochromeCopyBox
-                        label="MODE B · PROMPT COACH TRIGGER"
-                        badge="CLAUDE.AI / CHATGPT / GEMINI WEB"
-                        text={MODE_B_COACH_PROMPT}
-                        copyLabel="Copy Mode B Prompt"
-                        nextStep="Copied — paste into any chat model. It will interview you 1 question at a time and produce a tailored manifest + coding prompt."
-                        testId="handbook-copy-mode-b"
-                      />
-                    )}
-                  </div>
-                </section>
-
-                <section className="tb-section">
-                  <div className="tb-section-head">
-                    <h2 className="tb-section-title">
-                      How the Agent Self-Grill Eliminates Generic Boilerplate
+                    <h2 id="handbook-cold-start" className="tb-section-title">
+                      1. Three-Step Cold Start (Zero Pip, Zero Node.js)
                     </h2>
-                    <span className="tb-section-sub">
-                      Inspect everything discoverable silently; grill the human only on intent
-                    </span>
-                  </div>
-                  <div className="tb-table-wrap">
-                    <table className="tb-table">
-                      <thead>
-                        <tr>
-                          <th>Phase</th>
-                          <th>Mode A (Coding Agent)</th>
-                          <th>Mode B (Chat Model)</th>
-                          <th>Guarantee</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td className="tb-mono"><strong>1. Recon</strong></td>
-                          <td>Checks Python 3.10+, Git, repo count, OTel SDKs, governance markers (<code>DECISIONS.md</code>, <code>SPEC.md</code>), and port <code>8896</code> silently (<code>GIT_OPTIONAL_LOCKS=0</code>).</td>
-                          <td>Asks Q1 (repo count &amp; top blind spot) in 1 crisp question with defaults.</td>
-                          <td>Zero redundant questions; zero writes to user repos.</td>
-                        </tr>
-                        <tr>
-                          <td className="tb-mono"><strong>2. Self-Grill</strong></td>
-                          <td>Asks ONLY 3–5 unresolved choices: workspace tier, OTLP timing (<code>/otel</code>), Ontology rules (<code>/ontology</code>), optional modules, and done bar.</td>
-                          <td>Walks Q2–Q5 one question at a time (safety tier, OTel/Ontology scope, extras, target tool).</td>
-                          <td>Human keeps full agency over scope and safety posture.</td>
-                        </tr>
-                        <tr>
-                          <td className="tb-mono"><strong>3. Self-Tap</strong></td>
-                          <td>Runs <code>python3 holotopo.py builder</code> &rarr; writes git-ignored <code>holotopo.local.json</code>, launches local server, verifies <code>/api/health</code> + <code>/api/state</code>.</td>
-                          <td>Outputs exact <code>holotopo.py builder</code> command, tailored <code>holotopo.local.json</code>, and 1 full-send coding prompt.</td>
-                          <td>Form / Setup / Substance verification table + <code>&lt; 30 s</code> rollback.</td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
-                </section>
-              </div>
-            ) : null}
-
-            {tab === 'architecture' ? (
-              <div className="tb-stack">
-                <section className="tb-section">
-                  <div className="tb-section-head">
-                    <h2 className="tb-section-title">1. Three-Step Cold Start (Zero Pip, Zero Node.js)</h2>
                     <span className="tb-section-sub">
                       Prebuilt frontend/dist/ is checked in — Python 3.10+ stdlib serves everything
                     </span>
@@ -420,7 +355,9 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
 
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">2. Conceptual Architecture — Dual-Lane Read-Only Topography</h2>
+                    <h2 id="handbook-architecture" className="tb-section-title">
+                      2. Conceptual Architecture — Dual-Lane Read-Only Topography
+                    </h2>
                     <span className="tb-section-sub">
                       Symbiotic industry standards: OpenTelemetry (/otel) + Applied Ontology (/ontology)
                     </span>
@@ -513,7 +450,9 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
 
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">3. Four Drapes + Two Symbiotic Industry Extensions</h2>
+                    <h2 id="handbook-drapes-extensions" className="tb-section-title">
+                      3. Four Drapes + Two Symbiotic Industry Extensions
+                    </h2>
                     <span className="tb-section-sub">
                       Jump directly to a standard spec or live 3D lens
                     </span>
@@ -533,7 +472,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         <tr>
                           <td className="tb-mono"><strong>1</strong></td>
                           <td>Weariness</td>
-                          <td>Guardrail health, weariness &amp; drift; Sacred Red (`#e5484d`) strictly restrained to upper summit caps of real faults/breaches/errors</td>
+                          <td>Guardrail health, weariness &amp; drift; Sacred Red (<code>#e5484d</code>) strictly restrained to upper summit caps of real faults/breaches/errors</td>
                           <td>Core Git + OTel</td>
                           <td className="tb-no-print">
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('demo', 'drape=1')}>
@@ -555,7 +494,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         <tr>
                           <td className="tb-mono"><strong>3</strong></td>
                           <td>Zones / R&amp;D</td>
-                          <td>4-zone spectrum across `X = 0` meridian: `PRODUCT OFFERING · PRODUCTION LINE` (West) vs. `R&amp;D LAB · CREATIVE SPACE` (East)</td>
+                          <td>4-zone spectrum across <code>X = 0</code> meridian: <code>PRODUCT OFFERING · PRODUCTION LINE</code> (West) vs. <code>R&amp;D LAB · CREATIVE SPACE</code> (East)</td>
                           <td>
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('ontology')}>
                               /ontology (W3C PROV-O · DDD)
@@ -570,7 +509,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         <tr>
                           <td className="tb-mono"><strong>4 · 5</strong></td>
                           <td>Similarity &amp; Links</td>
-                          <td>Pure-stdlib TF-IDF + Jaccard clusters, 3D lineage arcs &amp; golden `FORK 78%` copy-fork warnings (`&gt;= 0.72`)</td>
+                          <td>Pure-stdlib TF-IDF + Jaccard clusters, 3D lineage arcs &amp; golden <code>FORK 78%</code> copy-fork warnings (<code>&gt;= 0.72</code>)</td>
                           <td>Zero-Pip Stdlib</td>
                           <td className="tb-no-print">
                             <button type="button" className="tb-link-btn" onClick={() => onNavigate('demo', 'drape=4&links=1')}>
@@ -598,13 +537,171 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                   </div>
                 </section>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'hotkeys' ? (
+          {tab === 'grill' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="grill">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">2. Agent Self-Grill (Mode A &amp; B)</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">15-Second Cockpit Hotkeys &amp; Broadcast URLs</h2>
+                    <div>
+                      <h2 id="handbook-agent-self-grill" className="tb-section-title">
+                        1. Point Any AI Agent at One URL (Zero JS Needed)
+                      </h2>
+                      <span className="tb-section-sub">
+                        External agents can fetch plain-text endpoints directly via curl or WebFetch
+                      </span>
+                    </div>
+                    <div className="tb-segmented tb-no-print" role="group" aria-label="Agent grill mode">
+                      <button
+                        type="button"
+                        data-testid="grill-mode-recon"
+                        className={`tb-seg-btn${grillMode === 'recon' ? ' tb-seg-btn-active' : ''}`}
+                        onClick={() => setGrillMode('recon')}
+                      >
+                        Mode A · Recon + Auto-Tap (Coding Agent)
+                      </button>
+                      <button
+                        type="button"
+                        data-testid="grill-mode-coach"
+                        className={`tb-seg-btn${grillMode === 'coach' ? ' tb-seg-btn-active' : ''}`}
+                        onClick={() => setGrillMode('coach')}
+                      >
+                        Mode B · Prompt Coach (Chat Model)
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="tb-section-body tb-stack">
+                    <div className="tb-two-col" style={{ padding: 0 }}>
+                      <div className="tb-url-row">
+                        <div>
+                          <div className="tb-fact-label tb-mono">AGENT ENTRY INDEX</div>
+                          <a
+                            href="./llms.txt"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="tb-link-anchor tb-mono"
+                          >
+                            {LLMS_TXT_URL}
+                          </a>
+                        </div>
+                        <button
+                          type="button"
+                          className="tb-btn tb-no-print"
+                          onClick={() => copyQuickUrl(LLMS_TXT_URL, 'llms.txt URL')}
+                        >
+                          {copiedUrl === 'llms.txt URL' ? 'Copied' : 'Copy URL'}
+                        </button>
+                      </div>
+
+                      <div className="tb-url-row">
+                        <div>
+                          <div className="tb-fact-label tb-mono">SELF-GRILL PROTOCOL</div>
+                          <a
+                            href="./agent-grill.md"
+                            target="_blank"
+                            rel="noreferrer"
+                            className="tb-link-anchor tb-mono"
+                          >
+                            {AGENT_GRILL_URL}
+                          </a>
+                        </div>
+                        <button
+                          type="button"
+                          className="tb-btn tb-no-print"
+                          onClick={() => copyQuickUrl(AGENT_GRILL_URL, 'agent-grill.md URL')}
+                        >
+                          {copiedUrl === 'agent-grill.md URL' ? 'Copied' : 'Copy URL'}
+                        </button>
+                      </div>
+                    </div>
+
+                    {grillMode === 'recon' || printingAll ? (
+                      <MonochromeCopyBox
+                        label="MODE A · RECON + AUTO-TAP TRIGGER"
+                        badge="CLAUDE CODE / CODEX / CURSOR / HERMES / ANTIGRAVITY"
+                        text={MODE_A_GRILL_PROMPT}
+                        copyLabel="Copy Mode A Prompt"
+                        nextStep="Copied — paste into your coding agent inside your repos workspace. It inspects read-only first, then asks 3-5 focused questions."
+                        testId="handbook-copy-mode-a"
+                      />
+                    ) : null}
+
+                    {grillMode === 'coach' || printingAll ? (
+                      <MonochromeCopyBox
+                        label="MODE B · PROMPT COACH TRIGGER"
+                        badge="CLAUDE.AI / CHATGPT / GEMINI WEB"
+                        text={MODE_B_COACH_PROMPT}
+                        copyLabel="Copy Mode B Prompt"
+                        nextStep="Copied — paste into any chat model. It will interview you 1 question at a time and produce a tailored manifest + coding prompt."
+                        testId="handbook-copy-mode-b"
+                      />
+                    ) : null}
+                  </div>
+                </section>
+
+                <section className="tb-section">
+                  <div className="tb-section-head">
+                    <h2 id="handbook-self-grill-phases" className="tb-section-title">
+                      How the Agent Self-Grill Eliminates Generic Boilerplate
+                    </h2>
+                    <span className="tb-section-sub">
+                      Inspect everything discoverable silently; grill the human only on intent
+                    </span>
+                  </div>
+                  <div className="tb-table-wrap">
+                    <table className="tb-table">
+                      <thead>
+                        <tr>
+                          <th>Phase</th>
+                          <th>Mode A (Coding Agent)</th>
+                          <th>Mode B (Chat Model)</th>
+                          <th>Guarantee</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr>
+                          <td className="tb-mono"><strong>1. Recon</strong></td>
+                          <td>Checks Python 3.10+, Git, repo count, OTel SDKs, governance markers (<code>DECISIONS.md</code>, <code>SPEC.md</code>), and port <code>8896</code> silently (<code>GIT_OPTIONAL_LOCKS=0</code>).</td>
+                          <td>Asks Q1 (repo count &amp; top blind spot) in 1 crisp question with defaults.</td>
+                          <td>Zero redundant questions; zero writes to user repos.</td>
+                        </tr>
+                        <tr>
+                          <td className="tb-mono"><strong>2. Self-Grill</strong></td>
+                          <td>Asks ONLY 3–5 unresolved choices: workspace tier, OTLP timing (<code>/otel</code>), Ontology rules (<code>/ontology</code>), optional modules, and done bar.</td>
+                          <td>Walks Q2–Q5 one question at a time (safety tier, OTel/Ontology scope, extras, target tool).</td>
+                          <td>Human keeps full agency over scope and safety posture.</td>
+                        </tr>
+                        <tr>
+                          <td className="tb-mono"><strong>3. Self-Tap</strong></td>
+                          <td>Runs <code>python3 holotopo.py builder</code> &rarr; writes git-ignored <code>holotopo.local.json</code>, launches local server, verifies <code>/api/health</code> + <code>/api/state</code>.</td>
+                          <td>Outputs exact <code>holotopo.py builder</code> command, tailored <code>holotopo.local.json</code>, and 1 full-send coding prompt.</td>
+                          <td>Form / Setup / Substance verification table + <code>&lt; 30 s</code> rollback.</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              </div>
+            </div>
+          ) : null}
+
+          {tab === 'hotkeys' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="hotkeys">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">3. Hotkeys &amp; Visual Grammar</div>
+              ) : null}
+              <div className="tb-stack">
+                <section className="tb-section">
+                  <div className="tb-section-head">
+                    <h2 id="handbook-hotkeys" className="tb-section-title">
+                      15-Second Cockpit Hotkeys &amp; Broadcast URLs
+                    </h2>
                     <span className="tb-section-sub">
                       Identical controls in Live Local Mode and Static GitHub Pages Replay Mode
                     </span>
@@ -618,29 +715,36 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                         </tr>
                       </thead>
                       <tbody>
-                        <tr><td className="tb-mono"><strong>1 · 2 · 3 · 4</strong></td><td>Switch 3D drapes: `1 Weariness`, `2 Build-Up`, `3 Zones / R&amp;D`, `4 Similarity`</td></tr>
+                        <tr><td className="tb-mono"><strong>1 · 2 · 3 · 4</strong></td><td>Switch 3D drapes: <code>1 Weariness</code>, <code>2 Build-Up</code>, <code>3 Zones / R&amp;D</code>, <code>4 Similarity</code></td></tr>
                         <tr><td className="tb-mono"><strong>5</strong></td><td>Toggle 3D curved Lineage, TF-IDF Similarity &amp; Copy-Fork arcs</td></tr>
-                        <tr><td className="tb-mono"><strong>6</strong></td><td>Enter or exit Trace Theatre (docked right Trace Playlist + bottom Origin → Destination Trace Deck; `Space`, `←`/`→`, `0.5×–4×`; 2-line hover reticles stay live mid-trace)</td></tr>
-                        <tr><td className="tb-mono"><strong>Peak Click / Radar</strong></td><td>Clicking a peak casts golden connection arcs to peers and drills the right rail from `Flow &amp; Anomaly Radar` (`Crew · Build-Up · Flow`) into `Peak Microscope` (`Live · Code · Runs`) with drill breadcrumb &amp; white dashed River Spotlight; `← Radar` or `Esc` returns</td></tr>
-                        <tr><td className="tb-mono"><strong>ALL · ACTIVE · DRIFT / DIRTY · Δ</strong></td><td>Flush top-left stage filter strip + `Δ` historical ghost delta summit rings (`+Δ` / `-Δ` vs baseline)</td></tr>
-                        <tr><td className="tb-mono"><strong>Fleet River</strong></td><td>Always-open dot-toggle 4-lens river (`● Pulse · ● Crew · ● Zones / R&amp;D · ● OTel` — click to stack, double-click to solo), integrated `D01..D14` X-axis + `▶ 14d` play, hover cyan peak beacon, `Compact · Std · Tall · ½` detents &amp; bottom `22px` Source Health Strip</td></tr>
-                        <tr><td className="tb-mono"><strong>F / Double-click · Right-drag</strong></td><td>Toggle architectural Close-Up framing on selected repository peak; left-drag orbits, right-drag or `Shift`+drag pans</td></tr>
-                        <tr><td className="tb-mono"><strong>0 / Esc · Utility Icon</strong></td><td>Direct `0` button resets camera · `Esc` returns to Radar · `HOLOTOPO` returns to Overview · single far-right utility icon holds Text Scale (`100% / 115% / 130%`), Share View &amp; Quick Guide (`?`)</td></tr>
-                        <tr><td className="tb-mono"><strong>3 AM</strong></td><td>Direct hairline TopBar lock — low-glare dimming + backend `HTTP 423 Locked` on every mutating endpoint</td></tr>
+                        <tr><td className="tb-mono"><strong>6</strong></td><td>Enter or exit Trace Theatre (docked right Trace Playlist + bottom Origin → Destination Trace Deck; <code>Space</code>, <code>←</code>/<code>→</code>, <code>0.5×–4×</code>; 2-line hover reticles stay live mid-trace)</td></tr>
+                        <tr><td className="tb-mono"><strong>Peak Click / Radar</strong></td><td>Clicking a peak casts golden connection arcs to peers and drills the right rail from <code>Flow &amp; Anomaly Radar</code> (<code>Crew · Build-Up · Flow</code>) into <code>Peak Microscope</code> (<code>Live · Code · Runs</code>) with drill breadcrumb &amp; white dashed River Spotlight; <code>← Radar</code> or <code>Esc</code> returns</td></tr>
+                        <tr><td className="tb-mono"><strong>ALL · ACTIVE · DRIFT / DIRTY · Δ</strong></td><td>Flush top-left stage filter strip + <code>Δ</code> historical ghost delta summit rings (<code>+Δ</code> / <code>-Δ</code> vs baseline)</td></tr>
+                        <tr><td className="tb-mono"><strong>Fleet River</strong></td><td>Always-open dot-toggle 4-lens river (<code>● Pulse · ● Crew · ● Zones / R&amp;D · ● OTel</code> — click to stack, double-click to solo), integrated <code>D01..D14</code> X-axis + <code>▶ 14d</code> play, hover cyan peak beacon, <code>Compact · Std · Tall · ½</code> detents &amp; bottom <code>22px</code> Source Health Strip</td></tr>
+                        <tr><td className="tb-mono"><strong>F / Double-click · Right-drag</strong></td><td>Toggle architectural Close-Up framing on selected repository peak; left-drag orbits, right-drag or <code>Shift</code>+drag pans</td></tr>
+                        <tr><td className="tb-mono"><strong>0 / Esc · Utility Icon</strong></td><td>Direct <code>0</code> button resets camera · <code>Esc</code> returns to Radar · <code>HOLOTOPO</code> returns to Overview · single far-right utility icon holds Text Scale (<code>100% / 115% / 130%</code>), Share View &amp; Quick Guide (<code>?</code>)</td></tr>
+                        <tr><td className="tb-mono"><strong>3 AM</strong></td><td>Direct hairline TopBar lock — low-glare dimming + backend <code>HTTP 423 Locked</code> on every mutating endpoint</td></tr>
                         <tr><td className="tb-mono"><strong>?obs=1&amp;trace=1&amp;speed=2</strong></td><td>Chrome-stripped 16:9 broadcast overlay for OBS Browser Sources and release captures</td></tr>
-                        <tr><td className="tb-mono"><strong>?simulateOffline=1</strong></td><td>Honest degraded mode verification (`OFFLINE` banner + `ctx ?`, zero fake `0`)</td></tr>
+                        <tr><td className="tb-mono"><strong>?simulateOffline=1</strong></td><td>Honest degraded mode verification (<code>OFFLINE</code> banner + <code>ctx ?</code>, zero fake <code>0</code>)</td></tr>
                       </tbody>
                     </table>
                   </div>
                 </section>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'safety' ? (
+          {tab === 'safety' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="safety">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">4. Safety Tiers &amp; Rollback</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">Three-Tier Safety Boundary &amp; &lt; 30 s Instant Rollback</h2>
+                    <h2 id="handbook-safety-tiers" className="tb-section-title">
+                      Three-Tier Safety Boundary &amp; &lt; 30 s Instant Rollback
+                    </h2>
                     <span className="tb-section-sub">
                       Zero source bytes mutated on external workspaces
                     </span>
@@ -648,7 +752,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                   <div className="tb-three-col">
                     <article className="tb-card">
                       <div className="tb-card-head">
-                        <h3 className="tb-card-title">Tier A · Read-Only Observe</h3>
+                        <h3 id="handbook-tier-a" className="tb-card-title">Tier A · Read-Only Observe</h3>
                         <span className="tb-tag">HTTP 403 GUARD</span>
                       </div>
                       <p style={{ margin: 0 }}>
@@ -658,7 +762,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
 
                     <article className="tb-card">
                       <div className="tb-card-head">
-                        <h3 className="tb-card-title">Tier B · Isolated Quarantine</h3>
+                        <h3 id="handbook-tier-b" className="tb-card-title">Tier B · Isolated Quarantine</h3>
                         <span className="tb-tag">--NO-HARDLINKS</span>
                       </div>
                       <p style={{ margin: 0 }}>
@@ -668,7 +772,7 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
 
                     <article className="tb-card">
                       <div className="tb-card-head">
-                        <h3 className="tb-card-title">Tier C · Reviewable Patch</h3>
+                        <h3 id="handbook-tier-c" className="tb-card-title">Tier C · Reviewable Patch</h3>
                         <span className="tb-tag tb-tag-solid">GIT DIFF EXPORT</span>
                       </div>
                       <p style={{ margin: 0 }}>
@@ -689,8 +793,8 @@ export function HandbookPage({ runtimeMode, onNavigate }: HandbookPageProps) {
                   </div>
                 </section>
               </div>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </main>

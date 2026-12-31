@@ -23,6 +23,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from backend import launch as launch_mod
+from backend import manifest as manifest_mod
 from backend import server as server_mod
 from backend.collector import collect_portfolio
 from backend.manifest import (
@@ -1044,6 +1045,78 @@ class HoloTopoBackendTestSuite(unittest.TestCase):
         self.assertEqual(len(state["snapshots"]), 1)
         self.assertEqual(state["verdicts"], [])
         self.assertEqual(state["faults"], [])
+
+    def test_load_manifest_prefers_local_when_present(self) -> None:
+        base_raw = json.loads(DEFAULT_MANIFEST_PATH.read_text(encoding="utf-8"))
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp_root = Path(tmp)
+            ext_ws = tmp_root / "custom-ws"
+            ext_ws.mkdir()
+
+            local_raw = json.loads(json.dumps(base_raw))
+            local_raw["workspaceRoot"] = str(ext_ws)
+            local_raw["api"]["defaultPort"] = 8923
+            local_raw["modules"]["broadcast-obs"] = False
+            local_manifest = tmp_root / "holotopo.local.json"
+            local_manifest.write_text(json.dumps(local_raw, indent=2), encoding="utf-8")
+
+            custom_raw = json.loads(json.dumps(base_raw))
+            custom_raw["api"]["defaultPort"] = 8930
+            custom_manifest = tmp_root / "explicit-custom.json"
+            custom_manifest.write_text(json.dumps(custom_raw, indent=2), encoding="utf-8")
+
+            clean_env = {"HOLOTOPO_MANIFEST": "", "HOLOTOPO_WORKSPACE_ROOT": ""}
+
+            # (a) Auto-detect prefers holotopo.local.json when present and sets auto_detected_local=True
+            with (
+                mock.patch.object(manifest_mod, "LOCAL_MANIFEST_PATH", local_manifest),
+                mock.patch.dict(os.environ, clean_env, clear=False),
+            ):
+                cfg_auto = load_manifest()
+                self.assertTrue(cfg_auto.auto_detected_local)
+                self.assertEqual(cfg_auto.manifest_path, local_manifest.resolve())
+                self.assertEqual(cfg_auto.api_default_port, 8923)
+                self.assertEqual(cfg_auto.workspace_root, ext_ws.resolve())
+                self.assertTrue(cfg_auto.read_only_external)
+                self.assertFalse(cfg_auto.modules["broadcast-obs"])
+                banner_auto = launch_mod.format_startup_banner("127.0.0.1", 8923, cfg_auto)
+                self.assertIn("Manifest  : holotopo.local.json (auto-detected)", banner_auto)
+
+                # (b) Explicit manifest_path overrides holotopo.local.json cleanly
+                cfg_default = load_manifest(DEFAULT_MANIFEST_PATH)
+                self.assertFalse(cfg_default.auto_detected_local)
+                self.assertEqual(cfg_default.manifest_path, DEFAULT_MANIFEST_PATH)
+                self.assertTrue(cfg_default.is_sandbox_workspace)
+                banner_default = launch_mod.format_startup_banner("127.0.0.1", 8896, cfg_default)
+                self.assertIn("Manifest  : holotopo.manifest.json (Acme sample)", banner_default)
+
+                cfg_custom = load_manifest(custom_manifest)
+                self.assertFalse(cfg_custom.auto_detected_local)
+                self.assertEqual(cfg_custom.manifest_path, custom_manifest.resolve())
+                self.assertEqual(cfg_custom.api_default_port, 8930)
+                banner_custom = launch_mod.format_startup_banner("127.0.0.1", 8930, cfg_custom)
+                self.assertIn(f"Manifest  : {custom_manifest.resolve()}", banner_custom)
+
+                # HOLOTOPO_MANIFEST env var also takes strict precedence over holotopo.local.json
+                with mock.patch.dict(
+                    os.environ, {"HOLOTOPO_MANIFEST": str(DEFAULT_MANIFEST_PATH)}, clear=False
+                ):
+                    cfg_env = load_manifest()
+                    self.assertFalse(cfg_env.auto_detected_local)
+                    self.assertEqual(cfg_env.manifest_path, DEFAULT_MANIFEST_PATH)
+
+            # (c) Falls back cleanly to DEFAULT_MANIFEST_PATH when holotopo.local.json is absent
+            missing_local = tmp_root / "absent.local.json"
+            with (
+                mock.patch.object(manifest_mod, "LOCAL_MANIFEST_PATH", missing_local),
+                mock.patch.dict(os.environ, clean_env, clear=False),
+            ):
+                cfg_fallback = load_manifest()
+                self.assertFalse(cfg_fallback.auto_detected_local)
+                self.assertEqual(cfg_fallback.manifest_path, DEFAULT_MANIFEST_PATH)
+                self.assertTrue(cfg_fallback.is_sandbox_workspace)
+                banner_fallback = launch_mod.format_startup_banner("127.0.0.1", 8896, cfg_fallback)
+                self.assertIn("Manifest  : holotopo.manifest.json (Acme sample)", banner_fallback)
 
 
 if __name__ == "__main__":

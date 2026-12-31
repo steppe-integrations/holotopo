@@ -312,7 +312,7 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
                 onClick={() => onNavigate('demo', 'trace=1')}
                 data-testid="cta-start-briefing"
               >
-                Watch 6 Trace replay →
+                Watch live trace replay →
               </button>
             </div>
           </div>
@@ -672,8 +672,8 @@ export function LandingPage({ runtimeMode, onNavigate }: LandingPageProps) {
               <div>
                 <h2 className="fm-spread-title">Run locally in 30 seconds</h2>
                 <p className="fm-spread-sub">
-                  Python 3.10+ stdlib · Zero <code>pip</code> · Read-only · 16-repo{' '}
-                  <strong>Acme Software Factory</strong> replay
+                  Python 3.10+ stdlib · Git · Zero <code>pip</code> · Read-only · Auto-loads{' '}
+                  <code>holotopo.local.json</code>
                 </p>
               </div>
             </div>

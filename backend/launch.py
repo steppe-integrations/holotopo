@@ -19,7 +19,7 @@ from typing import Any
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from backend.manifest import REPO_ROOT, ManifestConfig, load_manifest
+from backend.manifest import DEFAULT_MANIFEST_PATH, REPO_ROOT, ManifestConfig, load_manifest
 from backend.seed_sandbox import seed_sandbox
 from backend.server import STATIC_DIST_DIR, create_server
 
@@ -86,16 +86,31 @@ def prepare_launch(
     return config, {"seeded": seeded, "distReady": True}
 
 
+def _format_manifest_label(config: ManifestConfig) -> str:
+    if config.auto_detected_local:
+        return f"{config.manifest_path.name} (auto-detected)"
+    resolved = config.manifest_path.resolve()
+    if resolved == DEFAULT_MANIFEST_PATH:
+        return f"{config.manifest_path.name} (Acme sample)"
+    try:
+        rel = resolved.relative_to(config.repo_root.resolve()).as_posix()
+        return f"./{rel}"
+    except ValueError:
+        return str(resolved)
+
+
 def format_startup_banner(host: str, port: int, config: ManifestConfig) -> str:
     ws = config.workspace_summary()
     enabled_count = sum(1 for v in config.modules.values() if v)
     total_count = len(config.modules)
+    manifest_label = _format_manifest_label(config)
     return "\n".join(
         [
             f"HoloTopo 3D Cockpit (single-process, zero-Node) : http://{host}:{port}/",
             f"À La Carte Feature Builder                      : http://{host}:{port}/builder",
             f"Interactive Guide (offline: /guide-offline)     : http://{host}:{port}/guide",
             f"Native OTLP/HTTP JSON Receiver                  : http://{host}:{port}{config.otel['otlpHttpPath']}",
+            f"Manifest  : {manifest_label}",
             f"Workspace: {ws['workspaceLabel']} ({ws['safetyTier']}) · Modules: {enabled_count}/{total_count} · Press Ctrl+C to stop",
         ]
     )
@@ -106,7 +121,9 @@ def main(argv: list[str] | None = None) -> int:
         description="Single-process turnkey launcher for HoloTopo (serves API + OTLP + static 3D UI)."
     )
     parser.add_argument(
-        "--manifest", default=None, help="Path to holotopo.manifest.json or local manifest."
+        "--manifest",
+        default=None,
+        help="Path to manifest JSON (auto-detects ./holotopo.local.json if present, else holotopo.manifest.json).",
     )
     parser.add_argument(
         "--workspace",

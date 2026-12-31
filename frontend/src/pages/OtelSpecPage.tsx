@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { AppView } from '../types';
 import { trackClarityEvent } from '../utils/analytics';
 
@@ -6,8 +6,39 @@ export interface OtelSpecPageProps {
   onNavigate: (view: AppView, query?: string) => void;
 }
 
-type OtelTab = 'conceptual' | 'contract' | 'smoke' | 'validator';
+const OTEL_TABS = ['conceptual', 'contract', 'smoke', 'validator'] as const;
+type OtelTab = (typeof OTEL_TABS)[number];
 type SdkLang = 'curl' | 'python' | 'node';
+
+function readOtelTabFromLocation(): OtelTab {
+  const hash = window.location.hash || '';
+  const hashQuery = hash.includes('?') ? hash.slice(hash.indexOf('?') + 1) : '';
+  const hashTab = new URLSearchParams(hashQuery).get('tab');
+  if (hashTab && (OTEL_TABS as readonly string[]).includes(hashTab)) {
+    return hashTab as OtelTab;
+  }
+  const searchTab = new URLSearchParams(window.location.search).get('tab');
+  if (searchTab && (OTEL_TABS as readonly string[]).includes(searchTab)) {
+    return searchTab as OtelTab;
+  }
+  return 'conceptual';
+}
+
+function syncOtelTabToUrl(nextTab: OtelTab): void {
+  const hash = window.location.hash || '#/otel';
+  const [rawPath, rawQuery = ''] = hash.split('?');
+  const basePath = rawPath && rawPath.startsWith('#/') ? rawPath : '#/otel';
+  const params = new URLSearchParams(rawQuery);
+  params.set('tab', nextTab);
+  const nextHash = `${basePath}?${params.toString()}`;
+  if (window.location.hash !== nextHash) {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}${nextHash}`
+    );
+  }
+}
 
 const VALIDATOR_CLEAN_SAMPLE = JSON.stringify(
   {
@@ -378,12 +409,50 @@ const OTEL_MERMAID = `flowchart LR
   Audit -.->|"Non-blocking even in 3 AM HTTP 423"| Rx`;
 
 export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
-  const [tab, setTab] = useState<OtelTab>('conceptual');
+  const [tab, setTab] = useState<OtelTab>(() => readOtelTabFromLocation());
   const [sdkLang, setSdkLang] = useState<SdkLang>('curl');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [validatorInput, setValidatorInput] = useState<string>(VALIDATOR_CLEAN_SAMPLE);
+  const [printingAll, setPrintingAll] = useState(
+    () => typeof window !== 'undefined' && Boolean(window.matchMedia?.('print')?.matches)
+  );
 
   const validation = useMemo(() => validateOtlpPayload(validatorInput), [validatorInput]);
+
+  useEffect(() => {
+    const syncFromHash = () => setTab(readOtelTabFromLocation());
+    const handleBeforePrint = () => setPrintingAll(true);
+    const handleAfterPrint = () => setPrintingAll(false);
+    const printMql = window.matchMedia?.('print');
+    const handlePrintMedia = (e: MediaQueryListEvent) => setPrintingAll(e.matches);
+    window.addEventListener('hashchange', syncFromHash);
+    window.addEventListener('popstate', syncFromHash);
+    window.addEventListener('beforeprint', handleBeforePrint);
+    window.addEventListener('afterprint', handleAfterPrint);
+    printMql?.addEventListener?.('change', handlePrintMedia);
+    return () => {
+      window.removeEventListener('hashchange', syncFromHash);
+      window.removeEventListener('popstate', syncFromHash);
+      window.removeEventListener('beforeprint', handleBeforePrint);
+      window.removeEventListener('afterprint', handleAfterPrint);
+      printMql?.removeEventListener?.('change', handlePrintMedia);
+    };
+  }, []);
+
+  const selectTab = (nextTab: OtelTab) => {
+    setTab(nextTab);
+    syncOtelTabToUrl(nextTab);
+  };
+
+  const handlePrintAll = () => {
+    setPrintingAll(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        window.print();
+        window.setTimeout(() => setPrintingAll(false), 1200);
+      });
+    });
+  };
 
   const copyText = async (key: string, text: string) => {
     try {
@@ -406,7 +475,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
     sdkLang === 'curl' ? CURL_SMOKE : sdkLang === 'python' ? PYTHON_SMOKE : NODE_SMOKE;
 
   return (
-    <main className="tb-page" data-testid="otel-spec-page">
+    <main className={`tb-page${printingAll ? ' tb-print-all' : ''}`} data-testid="otel-spec-page">
       <div className="tb-shell">
         <header className="tb-header">
           <div className="tb-header-left">
@@ -426,7 +495,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
             </div>
 
             <div className="tb-title-row">
-              <h1>OpenTelemetry Trace Architecture Walkthrough</h1>
+              <h1 id="otel-title">OpenTelemetry Trace Architecture Walkthrough</h1>
               <span className="tb-tag">NATIVE OTLP/HTTP JSON</span>
               <span className="tb-tag tb-tag-dashed">B&amp;W · ZERO CHROMA</span>
             </div>
@@ -450,7 +519,12 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
             >
               Open 3D Trace Theatre →
             </button>
-            <button type="button" className="tb-btn" onClick={() => window.print()}>
+            <button
+              type="button"
+              className="tb-btn"
+              data-testid="otel-print-btn"
+              onClick={handlePrintAll}
+            >
               Print / PDF
             </button>
           </div>
@@ -475,7 +549,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
               aria-selected={tab === 'conceptual'}
               data-testid="otel-tab-conceptual"
               className={`tb-tab${tab === 'conceptual' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('conceptual')}
+              onClick={() => selectTab('conceptual')}
             >
               1. Conceptual Dual-Lane (SVG)
             </button>
@@ -485,7 +559,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
               aria-selected={tab === 'contract'}
               data-testid="otel-tab-contract"
               className={`tb-tab${tab === 'contract' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('contract')}
+              onClick={() => selectTab('contract')}
             >
               2. Wire Contract &amp; Pin-to-Peak
             </button>
@@ -495,7 +569,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
               aria-selected={tab === 'smoke'}
               data-testid="otel-tab-smoke"
               className={`tb-tab${tab === 'smoke' ? ' tb-tab-active' : ''}`}
-              onClick={() => setTab('smoke')}
+              onClick={() => selectTab('smoke')}
             >
               3. Smoke Tests &amp; Specimens
             </button>
@@ -506,7 +580,7 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
               data-testid="otel-tab-validator"
               className={`tb-tab${tab === 'validator' ? ' tb-tab-active' : ''}`}
               onClick={() => {
-                setTab('validator');
+                selectTab('validator');
                 trackClarityEvent('otel:open-live-validator');
               }}
             >
@@ -514,13 +588,16 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
             </button>
           </div>
 
-          <div className="tb-tabpanel" role="tabpanel">
-            {tab === 'conceptual' ? (
+          {tab === 'conceptual' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="conceptual">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">1. Conceptual Dual-Lane (SVG)</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
                     <div>
-                      <h2 className="tb-section-title">
+                      <h2 id="otel-conceptual-architecture" className="tb-section-title">
                         1. Conceptual Architecture — Bounded Contexts &amp; Dual-Lane Telemetry
                       </h2>
                       <span className="tb-section-sub">
@@ -612,13 +689,20 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                   </details>
                 </section>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'contract' ? (
+          {tab === 'contract' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="contract">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">2. Wire Contract &amp; Pin-to-Peak</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">1. Three-Env-Var Drop-In Wiring (Any OTel SDK)</h2>
+                    <h2 id="otel-env-wiring" className="tb-section-title">
+                      1. Three-Env-Var Drop-In Wiring (Any OTel SDK)
+                    </h2>
                     <button
                       type="button"
                       className="tb-btn tb-no-print"
@@ -637,7 +721,9 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
 
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">2. Pin-to-Peak Resolution Order &amp; HTTP Routes</h2>
+                    <h2 id="otel-pin-to-peak" className="tb-section-title">
+                      2. Pin-to-Peak Resolution Order &amp; HTTP Routes
+                    </h2>
                     <span className="tb-section-sub">
                       Zero guessed peaks — unmatched services stay explicit with repoId: null
                     </span>
@@ -682,14 +768,21 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                   </div>
                 </section>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'smoke' ? (
+          {tab === 'smoke' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="smoke">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">3. Smoke Tests &amp; Specimens</div>
+              ) : null}
               <div className="tb-stack">
                 <section className="tb-section">
                   <div className="tb-section-head">
                     <div>
-                      <h2 className="tb-section-title">1. Zero-Dependency OTLP Smoke Test</h2>
+                      <h2 id="otel-smoke-test" className="tb-section-title">
+                        1. Zero-Dependency OTLP Smoke Test
+                      </h2>
                       <span className="tb-section-sub">
                         Sends a real OTLP/HTTP JSON span directly to http://127.0.0.1:8896/v1/traces
                       </span>
@@ -731,14 +824,16 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                   <pre className="tb-copy-pre">{activeSnippet}</pre>
                   {copiedKey === 'smoke' ? (
                     <div className="tb-copy-feedback">
-                      Copied — run while `python3 holotopo.py` is active, then press Key 6 in the cockpit to watch the comet hop.
+                      Copied — run while <code>python3 holotopo.py</code> is active, then press Key 6 in the cockpit to watch the comet hop.
                     </div>
                   ) : null}
                 </section>
 
                 <section className="tb-section">
                   <div className="tb-section-head">
-                    <h2 className="tb-section-title">2. Executable Specimens &amp; Negative Controls</h2>
+                    <h2 id="otel-specimens" className="tb-section-title">
+                      2. Executable Specimens &amp; Negative Controls
+                    </h2>
                     <span className="tb-section-sub">
                       Pass criteria enforced by backend/tests/test_backend.py
                     </span>
@@ -746,7 +841,9 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                   <div className="tb-three-col">
                     <article className="tb-card">
                       <div className="tb-card-head">
-                        <h3 className="tb-card-title">Specimen 01 · Cross-Repo Chain</h3>
+                        <h3 id="otel-specimen-cross-repo" className="tb-card-title">
+                          Specimen 01 · Cross-Repo Chain
+                        </h3>
                         <span className="tb-tag tb-tag-solid">PASS</span>
                       </div>
                       <p style={{ margin: 0 }}>
@@ -756,7 +853,9 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
 
                     <article className="tb-card">
                       <div className="tb-card-head">
-                        <h3 className="tb-card-title">Specimen 02 · Earned Sacred Red</h3>
+                        <h3 id="otel-specimen-sacred-red" className="tb-card-title">
+                          Specimen 02 · Earned Sacred Red
+                        </h3>
                         <span className="tb-tag tb-tag-solid">PASS</span>
                       </div>
                       <p style={{ margin: 0 }}>
@@ -766,7 +865,9 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
 
                     <article className="tb-card tb-card-dashed">
                       <div className="tb-card-head">
-                        <h3 className="tb-card-title">Specimen 03 · 3 AM Passive Safety</h3>
+                        <h3 id="otel-specimen-3am-safety" className="tb-card-title">
+                          Specimen 03 · 3 AM Passive Safety
+                        </h3>
                         <span className="tb-tag">NEGATIVE CONTROL</span>
                       </div>
                       <p style={{ margin: 0 }}>
@@ -776,14 +877,19 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                   </div>
                 </section>
               </div>
-            ) : null}
+            </div>
+          ) : null}
 
-            {tab === 'validator' ? (
+          {tab === 'validator' || printingAll ? (
+            <div className="tb-tabpanel" role="tabpanel" data-tab-panel="validator">
+              {printingAll ? (
+                <div className="tb-print-tab-heading">4. Live OTLP Validator (In-Browser)</div>
+              ) : null}
               <div className="tb-stack" data-testid="otel-validator-panel">
                 <section className="tb-section">
                   <div className="tb-section-head">
                     <div>
-                      <h2 className="tb-section-title">
+                      <h2 id="otel-live-validator" className="tb-section-title">
                         Paste Any OTLP/HTTP JSON Trace — Live In-Browser Pin-to-Peak &amp; Secret Check
                       </h2>
                       <span className="tb-section-sub">
@@ -928,8 +1034,8 @@ export function OtelSpecPage({ onNavigate }: OtelSpecPageProps) {
                   </div>
                 </section>
               </div>
-            ) : null}
-          </div>
+            </div>
+          ) : null}
         </div>
       </div>
     </main>

@@ -23,7 +23,7 @@ export default defineConfig({
         target: `http://127.0.0.1:${apiPort}`,
         changeOrigin: true,
       },
-      '/guide-offline': {
+      '^/guide-offline$': {
         target: `http://127.0.0.1:${apiPort}`,
         changeOrigin: true,
       },
@@ -33,6 +33,7 @@ export default defineConfig({
     host: '127.0.0.1',
     port: 4176,
     strictPort: true,
+    proxy: {},
   },
   build: {
     outDir: 'dist',

@@ -238,8 +238,20 @@ describe('HoloTopo v3.2 Obsidian Field Manual — Overview Fold-Out, Visual Load
       await page.locator('[data-testid="plate-golden-arcs"]').waitFor({ state: 'visible' });
       await page.locator('[data-testid="plate-fleet-river"]').waitFor({ state: 'visible' });
 
-      // 5. Slim Quick Launch Strip (3 CLI commands + 1-click Copy Agent Setup Prompt with instant feedback)
+      // 5. Slim Quick Launch Strip (3 CLI commands + Git + auto-load holotopo.local.json + 1-click Copy Agent Setup Prompt)
+      assert.match(
+        (await page.locator('[data-testid="cta-start-briefing"]').innerText()).trim(),
+        /^Watch live trace replay\s*→$/i,
+        'Hero quiet link must read "Watch live trace replay →" with no bare hotkey numeral'
+      );
       await page.locator('[data-testid="fm-launch-strip"]').waitFor({ state: 'visible' });
+      const launchStripText = await page.locator('[data-testid="fm-launch-strip"]').innerText();
+      assert.match(launchStripText, /\bGit\b/, 'Quick Launch strip must mention Git prerequisite');
+      assert.match(
+        launchStripText,
+        /Auto-loads\s+holotopo\.local\.json/i,
+        'Quick Launch strip must note holotopo.local.json auto-loading'
+      );
       assert.equal(
         await page.locator('[data-testid="fm-launch-strip"] .fm-launch-cmd').count(),
         3,
@@ -473,6 +485,32 @@ describe('HoloTopo v3.2 Obsidian Field Manual — Overview Fold-Out, Visual Load
       );
       assertNoLegacyBrand(bodyText, 'Guide Page');
 
+      // Verify F1 checklist step 3 mentions --manifest holotopo.local.json & every heading has an id
+      assert.match(
+        bodyText,
+        /--manifest\s+holotopo\.local\.json/i,
+        'Guide checklist item 3 must mention --manifest holotopo.local.json'
+      );
+      const guideMissingHeadingIds = await page.evaluate(() =>
+        Array.from(document.querySelectorAll('main h1, main h2, main h3'))
+          .filter((h) => !(h.getAttribute('id') || '').trim())
+          .map((h) => h.textContent?.trim())
+      );
+      assert.deepEqual(guideMissingHeadingIds, [], 'Every h1/h2/h3 on #/guide must have a semantic id');
+
+      // Verify ./guide-offline.html serves HTTP 200 and loads cleanly with zero errors
+      const offlineRes = await fetch(`${preview.url}/guide-offline.html`);
+      assert.equal(offlineRes.status, 200, 'Expected HTTP 200 for /guide-offline.html');
+      const offlinePage = await context.newPage();
+      const offlineCollectors = attachPageCollectors(offlinePage);
+      try {
+        await offlinePage.goto(`${preview.url}/guide-offline.html`, { waitUntil: 'networkidle' });
+        assert.match(await offlinePage.locator('body').innerText(), /HoloTopo/i);
+        assertZeroErrors(offlineCollectors, '/guide-offline.html');
+      } finally {
+        await offlinePage.close();
+      }
+
       // Verify all 3 illustrated visual plates load cleanly (naturalWidth > 0)
       await page.locator('[data-testid="guide-visual-plates"]').waitFor({ state: 'visible' });
       assert.equal(
@@ -606,7 +644,7 @@ describe('HoloTopo v3.2 Obsidian Field Manual — Overview Fold-Out, Visual Load
         assertNoLegacyBrand(text, rel);
       }
 
-      // 2. Overview 1-click Copy Agent Setup Prompt & navigation to B&W /handbook
+      // 2. Overview 1-click Copy Agent Setup Prompt & F5 Human-First /handbook (Cold Start first + ?tab= deep link + reload + heading IDs)
       await page.goto(`${preview.url}/`, { waitUntil: 'networkidle' });
       await page.locator('[data-testid="landing-copy-agent-prompt"]').click();
       await page.waitForSelector('[data-testid="fm-launch-feedback"]', { state: 'visible', timeout: 5000 });
@@ -614,10 +652,121 @@ describe('HoloTopo v3.2 Obsidian Field Manual — Overview Fold-Out, Visual Load
 
       await page.locator('[data-testid="landing-open-handbook"]').click();
       await page.waitForSelector('[data-testid="handbook-page"]', { timeout: 10000 });
-      await page.locator('[data-testid="handbook-tab-architecture"]').click();
-      await page.waitForTimeout(150);
+      assert.equal(
+        await page.locator('[data-testid="handbook-tab-architecture"]').getAttribute('aria-selected'),
+        'true',
+        'F5: #/handbook must default to Tab 1 (Cold Start & Architecture)'
+      );
+      assert.match(
+        await page.locator('[data-testid="handbook-page"]').innerText(),
+        /THREE-STEP COLD START|Cold Start/i
+      );
       assert.ok((await page.locator('[data-testid="handbook-page"] svg').count()) >= 1);
       assertNoLegacyBrand(await page.locator('[data-testid="handbook-page"]').innerText(), 'Handbook Page');
+
+      // Direct deep-link #/handbook?tab=safety opens Tab 4 immediately and survives reload
+      await page.goto(`${preview.url}/#/handbook?tab=safety`, { waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="handbook-page"]', { timeout: 10000 });
+      assert.equal(
+        await page.locator('[data-testid="handbook-tab-safety"]').getAttribute('aria-selected'),
+        'true',
+        'F5: #/handbook?tab=safety must activate Safety Tiers tab immediately'
+      );
+      assert.match(await page.locator('[data-testid="handbook-page"]').innerText(), /THREE-TIER SAFETY|Safety Tiers/i);
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.waitForSelector('[data-testid="handbook-page"]', { timeout: 10000 });
+      assert.equal(
+        await page.locator('[data-testid="handbook-tab-safety"]').getAttribute('aria-selected'),
+        'true',
+        'F5: #/handbook?tab=safety must survive reload'
+      );
+
+      // Clicking Tab 2 (Agent Self-Grill) syncs ?tab=grill into URL
+      await page.locator('[data-testid="handbook-tab-grill"]').click();
+      await page.waitForTimeout(150);
+      assert.match(page.url(), /tab=grill/i, 'F5: Switching to Grill tab must sync ?tab=grill in URL');
+
+      // F2 Full-Document Print/PDF + Semantic Heading IDs across /handbook, /otel, and /ontology
+      const verifyTextbookPrintAndHeadings = async (routeHash, pageTestId, printBtnTestId) => {
+        await page.goto(`${preview.url}/${routeHash}`, { waitUntil: 'networkidle' });
+        await page.waitForSelector(`[data-testid="${pageTestId}"]`, { timeout: 10000 });
+
+        // 2a. Emulate print media: all 4 .tb-tabpanel mounted + nav/footer display:none + all headings have unique ids
+        await page.emulateMedia({ media: 'print' });
+        await page.waitForTimeout(250);
+        const printAudit = await page.evaluate(() => {
+          const panels = Array.from(document.querySelectorAll('.tb-tabpanel'));
+          const nav = document.querySelector('.site-nav');
+          const footer = document.querySelector('.site-footer');
+          const headings = Array.from(document.querySelectorAll('main h1, main h2, main h3'));
+          const missingIds = headings.filter((h) => !(h.getAttribute('id') || '').trim()).map((h) => h.textContent?.trim());
+          const allIds = headings.map((h) => (h.getAttribute('id') || '').trim()).filter(Boolean);
+          const dupIds = allIds.filter((id, i) => allIds.indexOf(id) !== i);
+          return {
+            hasPrintAllClass: document.querySelector('.tb-page')?.classList.contains('tb-print-all') ?? false,
+            panelCount: panels.length,
+            panelHeadings: panels.map((p) => p.querySelector('h2, h3')?.textContent?.trim() || ''),
+            navDisplay: nav ? window.getComputedStyle(nav).display : 'none',
+            footerDisplay: footer ? window.getComputedStyle(footer).display : 'none',
+            headingCount: headings.length,
+            missingIds,
+            dupIds,
+          };
+        });
+        assert.equal(printAudit.hasPrintAllClass, true, `F2 (${routeHash}): .tb-page must get .tb-print-all under print media`);
+        assert.equal(printAudit.panelCount, 4, `F2 (${routeHash}): all 4 .tb-tabpanel sections must mount under print media`);
+        assert.equal(printAudit.navDisplay, 'none', `F2 (${routeHash}): .site-nav must hide under print media`);
+        assert.equal(printAudit.footerDisplay, 'none', `F2 (${routeHash}): .site-footer must hide under print media`);
+        assert.ok(printAudit.headingCount >= 6, `F5 (${routeHash}): expected >=6 headings across full document`);
+        assert.deepEqual(printAudit.missingIds, [], `F5 (${routeHash}): missing heading ids`);
+        assert.deepEqual(printAudit.dupIds, [], `F5 (${routeHash}): duplicate heading ids`);
+        assert.ok(
+          printAudit.panelHeadings.every((h) => h.length > 3),
+          `F2 (${routeHash}): each printed panel must render its heading: ${JSON.stringify(printAudit.panelHeadings)}`
+        );
+
+        await page.emulateMedia({ media: 'screen' });
+        await page.waitForTimeout(150);
+
+        // 2b. Stub window.print & click Print / PDF button -> verify 4 .tb-tabpanel mounted when print fires
+        await page.evaluate(() => {
+          window.__printPanelCount = -1;
+          window.print = () => {
+            window.__printPanelCount = document.querySelectorAll('.tb-tabpanel').length;
+            window.dispatchEvent(new Event('afterprint'));
+          };
+        });
+        await page.locator(`[data-testid="${printBtnTestId}"]`).click();
+        await page.waitForFunction(() => window.__printPanelCount >= 0, null, { timeout: 5000 });
+        const btnPrintCount = await page.evaluate(() => window.__printPanelCount);
+        assert.equal(btnPrintCount, 4, `F2 (${routeHash}): Print / PDF button must mount all 4 panels before window.print()`);
+      };
+
+      await verifyTextbookPrintAndHeadings('#/handbook', 'handbook-page', 'handbook-print-btn');
+      await verifyTextbookPrintAndHeadings('#/otel', 'otel-spec-page', 'otel-print-btn');
+      await verifyTextbookPrintAndHeadings('#/ontology', 'ontology-spec-page', 'ontology-print-btn');
+
+      // F4: 390x844 Phone Zero-Overflow Gate across ALL 6 routes (+ #/handbook?tab=grill)
+      await page.setViewportSize({ width: 390, height: 844 });
+      for (const routeHash of [
+        '#/',
+        '#/builder',
+        '#/guide',
+        '#/handbook',
+        '#/handbook?tab=grill',
+        '#/otel',
+        '#/ontology',
+      ]) {
+        await page.goto(`${preview.url}/${routeHash}`, { waitUntil: 'networkidle' });
+        await page.waitForTimeout(220);
+        const sw = await page.evaluate(() => document.documentElement.scrollWidth);
+        assert.ok(
+          sw <= 390,
+          `F4 390x844 phone overflow on ${routeHash}: expected scrollWidth <= 390, got ${sw}px`
+        );
+      }
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.waitForTimeout(150);
 
       // 3. Open /otel B&W walkthrough, switch tabs, verify validator & deep link into 3D Trace Theatre
       await page.goto(`${preview.url}/#/otel`, { waitUntil: 'networkidle' });

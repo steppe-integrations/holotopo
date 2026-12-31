@@ -163,6 +163,7 @@ ATTRIBUTION_ALLOWED_EXACT = frozenset(
         "README.md",
         "RECEIPTS.md",
         "frontend/index.html",
+        "frontend/public/guide-offline.html",
         "frontend/src/components/site/SiteFooter.tsx",
         "frontend/src/pages/LandingPage.tsx",
         "frontend/src/pages/GuidePage.tsx",
